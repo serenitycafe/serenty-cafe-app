@@ -2,7 +2,8 @@
 -- Başlangıç verisi; mevcut kayıtların üzerine yazmaz (on conflict do nothing).
 
 insert into public.app_settings (key, value, is_public, description) values
-  ('business.info', '{"name":"Serenity Cafe","slogan":"Keyfin en huzurlu hali.","instagram":"serentycafe","instagramUrl":"https://www.instagram.com/serentycafe/","phone":"0551 706 31 31","phoneTel":"tel:+905517063131","region":"Harbiye, Defne / Hatay","address":"Harbiye Mah., Defne / Hatay","mapsUrl":"https://maps.google.com/?q=Serenity+Cafe+Harbiye+Defne+Hatay","hours":[{"day":"Hafta içi","time":"08:00 – 00:00"},{"day":"Hafta sonu","time":"09:00 – 01:00"}]}'::jsonb, true, 'İşletme bilgileri (ana sayfa, profil, iletişim)'),
+  ('business.info', '{"name":"Serenity Cafe","slogan":"Keyfin en huzurlu hali.","instagram":"serentycafe","instagramUrl":"https://www.instagram.com/serentycafe/","phone":"0551 706 31 31","phoneTel":"tel:+905517063131","region":"Harbiye, Defne / Hatay","address":"Harbiye, D420 No:31080, 31000 Defne/Hatay","mapsUrl":"https://maps.app.goo.gl/BVhpEwNRpMk43iDV9","hours":[{"day":"Hafta içi","time":"08:00 – 00:00"},{"day":"Hafta sonu","time":"09:00 – 01:00"}]}'::jsonb, true, 'İşletme bilgileri (ana sayfa, profil, iletişim)'),
+  ('company.info', '{"legalName":"","tradeName":"Serenity Cafe","address":"Harbiye, D420 No:31080, 31000 Defne/Hatay","taxOffice":"","taxNumber":"","email":"serenitycafeoriginal@gmail.com","phone":"0551 706 31 31"}'::jsonb, true, 'Şirket bilgileri (web sitesi, yasal metinler)'),
   ('loyalty.stamp_goal', '8'::jsonb, true, 'Kaç yaprakta 1 ücretsiz kahve'),
   ('loyalty.welcome_stamps', '0'::jsonb, true, 'Yeni üyeye hoş geldin yaprağı'),
   ('loyalty.qr_ttl_seconds', '120'::jsonb, false, 'Kasa QR kodunun geçerlilik süresi (sn, 30–900)'),
@@ -138,20 +139,18 @@ insert into public.wheel_prizes (id, icon, value, label, title, detail, weight, 
 on conflict do nothing;
 
 insert into public.legal_documents (slug, title, body_md, version, sort) values
-  ('kullanim-kosullari', 'Kullanım Koşulları', 'Bu Kullanım Koşulları; Serenity Cafe mobil uygulamasının ("Uygulama") ve https://serenitycafetr.com web sitesinin ("Site") kullanımına ilişkin kuralları belirler. Uygulamayı ve Site''yi [Ticari unvan girilecek] ("Serenity Cafe", "biz") işletir. Uygulamaya üye olarak veya Uygulamayı kullanarak bu koşulları okuduğunuzu ve kabul ettiğinizi beyan edersiniz. Kabul etmiyorsanız lütfen Uygulamayı kullanmayın.
+  ('kullanim-kosullari', 'Kullanım Koşulları', 'Bu Kullanım Koşulları; {{app.name}} mobil uygulamasının ("Uygulama") ve {{siteUrl}} web sitesinin ("Site") kullanımına ilişkin kuralları belirler. Uygulamayı ve Site''yi {{company.legalName}} ("Serenity Cafe", "biz") işletir. Uygulamaya üye olarak veya Uygulamayı kullanarak bu koşulları okuduğunuzu ve kabul ettiğinizi beyan edersiniz. Kabul etmiyorsanız lütfen Uygulamayı kullanmayın.
 
 Kişisel verilerinizin nasıl işlendiği [Gizlilik Politikası](/gizlilik-politikasi/) ve [KVKK Aydınlatma Metni](/kvkk-aydinlatma-metni/) içinde, Uygulamadaki davranış kuralları ise [Topluluk Kuralları](/topluluk-kurallari/) içinde anlatılır. Bu belgeler Kullanım Koşulları''nın ayrılmaz parçasıdır.
 
 ## 1. Taraflar ve iletişim
 
-- **İşletmeci:** [Ticari unvan girilecek]
-- **İşletme adı:** Serenity Cafe
-- **Adres:** [Açık adres girilecek]
-- **Vergi dairesi / numarası:** [Vergi dairesi girilecek] / [Vergi numarası girilecek]
-- **MERSİS numarası:** [MERSİS numarası girilecek]
-- **E-posta:** [E-posta adresi girilecek]
-- **KEP adresi:** [KEP adresi girilecek]
-- **Telefon:** 0551 706 31 31
+- **İşletmeci:** {{company.legalName}}
+- **İşletme adı:** {{app.name}}
+- **Adres:** {{company.address}}
+- **Vergi dairesi / numarası:** {{company.taxOffice}} / {{company.taxNumber}}
+- **E-posta:** {{company.email}}
+- **Telefon:** {{company.phone}}
 
 ## 2. Hizmetin kapsamı
 
@@ -180,7 +179,7 @@ Her kişi yalnızca **bir** hesap açabilir. Hesap kişiseldir; başkasına devr
 
 ### 3.3 Hesap güvenliği
 
-Şifrenizi ve cihazınızın güvenliğini korumak sizin sorumluluğunuzdadır. Hesabınızın izniniz dışında kullanıldığını düşünüyorsanız hemen şifrenizi değiştirin ve bize [E-posta adresi girilecek] adresinden haber verin. Serenity Cafe çalışanları sizden hiçbir zaman şifrenizi istemez.
+Şifrenizi ve cihazınızın güvenliğini korumak sizin sorumluluğunuzdadır. Hesabınızın izniniz dışında kullanıldığını düşünüyorsanız hemen şifrenizi değiştirin ve bize {{company.email}} adresinden haber verin. Serenity Cafe çalışanları sizden hiçbir zaman şifrenizi istemez.
 
 ### 3.4 Üyeliğin sona ermesi
 
@@ -220,7 +219,7 @@ Aşağıdaki durumlarda ilgili yaprakları, ödülleri ve kuponları iptal edebi
 - Uygulamanın, oyunların veya sunucuların otomasyon, değiştirilmiş yazılım ya da başka teknik yollarla manipüle edilmesi;
 - çalışanlara veya diğer kullanıcılara yönelik taciz, tehdit veya [Topluluk Kuralları](/topluluk-kurallari/) ihlalleri.
 
-Hesabı askıya almadan önce, durumun niteliği elverdiği ölçüde sizi bilgilendirir ve açıklama yapma imkânı tanırız. Kararımıza [E-posta adresi girilecek] adresinden itiraz edebilirsiniz.
+Hesabı askıya almadan önce, durumun niteliği elverdiği ölçüde sizi bilgilendirir ve açıklama yapma imkânı tanırız. Kararımıza {{company.email}} adresinden itiraz edebilirsiniz.
 
 ### 4.6 Programın değiştirilmesi veya sona erdirilmesi
 
@@ -274,7 +273,7 @@ Uygulama, Site, "Serenity Cafe" adı ve logosu, tasarımlar, metinler, oyunlar, 
 
 ## 13. Koşullardaki değişiklikler
 
-Bu Koşulları; mevzuat değişiklikleri, yeni özellikler veya hizmetin işleyişindeki değişiklikler nedeniyle güncelleyebiliriz. Güncel metin her zaman https://serenitycafetr.com/kullanim-kosullari/ adresinde ve Uygulamada yayımlanır; sürüm numarası ve "Son güncelleme" tarihi değişir. Haklarınızı esaslı biçimde etkileyen değişiklikleri yürürlüğe girmeden **en az 15 gün önce** Uygulama içinde veya e-posta ile duyururuz. Değişiklikleri kabul etmiyorsanız hesabınızı silebilirsiniz; yürürlük tarihinden sonra Uygulamayı kullanmaya devam etmeniz yeni Koşulları kabul ettiğiniz anlamına gelir.
+Bu Koşulları; mevzuat değişiklikleri, yeni özellikler veya hizmetin işleyişindeki değişiklikler nedeniyle güncelleyebiliriz. Güncel metin her zaman {{siteUrl}}/kullanim-kosullari/ adresinde ve Uygulamada yayımlanır; sürüm numarası ve "Son güncelleme" tarihi değişir. Haklarınızı esaslı biçimde etkileyen değişiklikleri yürürlüğe girmeden **en az 15 gün önce** Uygulama içinde veya e-posta ile duyururuz. Değişiklikleri kabul etmiyorsanız hesabınızı silebilirsiniz; yürürlük tarihinden sonra Uygulamayı kullanmaya devam etmeniz yeni Koşulları kabul ettiğiniz anlamına gelir.
 
 ## 14. Uygulanacak hukuk ve uyuşmazlıklar
 
@@ -286,9 +285,9 @@ Bu Koşullar **Türkiye Cumhuriyeti hukukuna** tabidir. Uyuşmazlıklarda **Hata
 - Bir hakkımızı kullanmamamız, o haktan vazgeçtiğimiz anlamına gelmez.
 - Apple App Store veya Google Play üzerinden indirdiğiniz Uygulama için bu mağazaların kullanım koşulları da geçerlidir. Apple ve Google, Uygulamanın sağlayıcısı değildir; Uygulamaya ilişkin destek ve sorumluluk Serenity Cafe''ye aittir.
 
-Sorularınız için: [E-posta adresi girilecek] · 0551 706 31 31
+Sorularınız için: {{company.email}} · {{company.phone}}
 ', '1.0', 0),
-  ('gizlilik-politikasi', 'Gizlilik Politikası', 'Bu Gizlilik Politikası; Serenity Cafe mobil uygulamasını ("Uygulama") ve https://serenitycafetr.com web sitesini ("Site") kullandığınızda hangi kişisel verilerinizi, neden ve nasıl işlediğimizi, kimlerle paylaştığımızı, ne kadar sakladığımızı ve haklarınızı sade bir dille anlatır. 6698 sayılı Kişisel Verilerin Korunması Kanunu ("KVKK") kapsamındaki resmi bilgilendirmemiz [KVKK Aydınlatma Metni](/kvkk-aydinlatma-metni/)''ndedir.
+  ('gizlilik-politikasi', 'Gizlilik Politikası', 'Bu Gizlilik Politikası; {{app.name}} mobil uygulamasını ("Uygulama") ve {{siteUrl}} web sitesini ("Site") kullandığınızda hangi kişisel verilerinizi, neden ve nasıl işlediğimizi, kimlerle paylaştığımızı, ne kadar sakladığımızı ve haklarınızı sade bir dille anlatır. 6698 sayılı Kişisel Verilerin Korunması Kanunu ("KVKK") kapsamındaki resmi bilgilendirmemiz [KVKK Aydınlatma Metni](/kvkk-aydinlatma-metni/)''ndedir.
 
 ## 1. Kısaca
 
@@ -300,12 +299,11 @@ Sorularınız için: [E-posta adresi girilecek] · 0551 706 31 31
 
 ## 2. Veri sorumlusu
 
-Kişisel verileriniz, veri sorumlusu sıfatıyla **[Ticari unvan girilecek]** ("Serenity Cafe", "biz") tarafından işlenir.
+Kişisel verileriniz, veri sorumlusu sıfatıyla **{{company.legalName}}** ("Serenity Cafe", "biz") tarafından işlenir.
 
-- **Adres:** [Açık adres girilecek]
-- **E-posta:** [E-posta adresi girilecek]
-- **KEP adresi:** [KEP adresi girilecek]
-- **Telefon:** 0551 706 31 31
+- **Adres:** {{company.address}}
+- **E-posta:** {{company.email}}
+- **Telefon:** {{company.phone}}
 
 ## 3. Hangi verileri topluyoruz
 
@@ -388,7 +386,7 @@ Verileriniz aktarım sırasında TLS ile şifrelenir. Veritabanında satır düz
 
 ## 10. Çocuklar
 
-Uygulama 13 yaşından küçük çocuklara yönelik değildir ve bilerek 13 yaş altı çocukların verilerini toplamayız. 18 yaşından küçükseniz Uygulamayı anne, baba veya vasinizin izniyle kullanmalısınız. 13 yaşından küçük bir çocuğun hesap açtığını fark ederseniz bize [E-posta adresi girilecek] adresinden bildirin; hesabı ve verileri sileriz.
+Uygulama 13 yaşından küçük çocuklara yönelik değildir ve bilerek 13 yaş altı çocukların verilerini toplamayız. 18 yaşından küçükseniz Uygulamayı anne, baba veya vasinizin izniyle kullanmalısınız. 13 yaşından küçük bir çocuğun hesap açtığını fark ederseniz bize {{company.email}} adresinden bildirin; hesabı ve verileri sileriz.
 
 ## 11. Bildirimler ve pazarlama izni
 
@@ -396,12 +394,12 @@ Uygulama 13 yaşından küçük çocuklara yönelik değildir ve bilerek 13 yaş
 
 ## 12. Haklarınız
 
-KVKK''nın 11. maddesi uyarınca; verilerinizin işlenip işlenmediğini öğrenme, bilgi ve kopya isteme, düzeltme, silme, itiraz etme ve zararın giderilmesini talep etme haklarına sahipsiniz. Bilgilerinizin çoğunu Uygulamada **Profil** bölümünden kendiniz görüntüleyip düzeltebilirsiniz. Diğer talepleriniz için [E-posta adresi girilecek] adresine yazabilirsiniz; en geç **30 gün** içinde ücretsiz yanıt veririz. Başvuru yolları [KVKK Aydınlatma Metni](/kvkk-aydinlatma-metni/)''nde anlatılmıştır.
+KVKK''nın 11. maddesi uyarınca; verilerinizin işlenip işlenmediğini öğrenme, bilgi ve kopya isteme, düzeltme, silme, itiraz etme ve zararın giderilmesini talep etme haklarına sahipsiniz. Bilgilerinizin çoğunu Uygulamada **Profil** bölümünden kendiniz görüntüleyip düzeltebilirsiniz. Diğer talepleriniz için {{company.email}} adresine yazabilirsiniz; en geç **30 gün** içinde ücretsiz yanıt veririz. Başvuru yolları [KVKK Aydınlatma Metni](/kvkk-aydinlatma-metni/)''nde anlatılmıştır.
 
 ## 13. Hesabınızı ve verilerinizi silme
 
 - **Uygulamada:** **Profil → Hesap → Hesabımı sil** adımlarını izleyip onaylayın. Hesabınız ve verileriniz hemen silinir.
-- **E-postayla:** Uygulamaya erişemiyorsanız, hesabınıza kayıtlı e-posta adresinden [E-posta adresi girilecek] adresine "Hesap silme talebi" konulu bir e-posta gönderin. Talebinizi en geç 30 gün içinde sonuçlandırırız.
+- **E-postayla:** Uygulamaya erişemiyorsanız, hesabınıza kayıtlı e-posta adresinden {{company.email}} adresine "Hesap silme talebi" konulu bir e-posta gönderin. Talebinizi en geç 30 gün içinde sonuçlandırırız.
 
 Hangi verilerin silindiği ve hangilerinin ne kadar saklandığı [Hesap Silme](/hesap-silme/) sayfasında ayrıntılı olarak anlatılmıştır.
 
@@ -411,23 +409,21 @@ Bu web sitesi çerez kullanmaz, ziyaretçi analitiği veya reklam izleyicisi iç
 
 ## 15. Değişiklikler
 
-Bu politikayı güncelleyebiliriz. Güncel metin her zaman https://serenitycafetr.com/gizlilik-politikasi/ adresinde ve Uygulamada yayımlanır; sürüm numarası ve "Son güncelleme" tarihi değişir. Önemli değişiklikleri Uygulama içinde veya e-posta ile önceden duyururuz.
+Bu politikayı güncelleyebiliriz. Güncel metin her zaman {{siteUrl}}/gizlilik-politikasi/ adresinde ve Uygulamada yayımlanır; sürüm numarası ve "Son güncelleme" tarihi değişir. Önemli değişiklikleri Uygulama içinde veya e-posta ile önceden duyururuz.
 
 ## 16. İletişim
 
-Gizlilikle ilgili her türlü soru için: **[E-posta adresi girilecek]** · 0551 706 31 31 · [Açık adres girilecek]
+Gizlilikle ilgili her türlü soru için: **{{company.email}}** · {{company.phone}} · {{company.address}}
 ', '1.0', 10),
-  ('kvkk-aydinlatma-metni', 'KVKK Aydınlatma Metni', 'Bu metin, 6698 sayılı Kişisel Verilerin Korunması Kanunu''nun ("Kanun") 10. maddesi ve Aydınlatma Yükümlülüğünün Yerine Getirilmesinde Uyulacak Usul ve Esaslar Hakkında Tebliğ uyarınca; Serenity Cafe mobil uygulamasının ("Uygulama") ve https://serenitycafetr.com web sitesinin kullanıcılarını, kişisel verilerinin işlenmesi hakkında bilgilendirmek amacıyla hazırlanmıştır.
+  ('kvkk-aydinlatma-metni', 'KVKK Aydınlatma Metni', 'Bu metin, 6698 sayılı Kişisel Verilerin Korunması Kanunu''nun ("Kanun") 10. maddesi ve Aydınlatma Yükümlülüğünün Yerine Getirilmesinde Uyulacak Usul ve Esaslar Hakkında Tebliğ uyarınca; {{app.name}} mobil uygulamasının ("Uygulama") ve {{siteUrl}} web sitesinin kullanıcılarını, kişisel verilerinin işlenmesi hakkında bilgilendirmek amacıyla hazırlanmıştır.
 
 ## 1. Veri sorumlusu
 
-- **Veri sorumlusu:** [Ticari unvan girilecek] ("Serenity Cafe")
-- **Adres:** [Açık adres girilecek]
-- **MERSİS numarası:** [MERSİS numarası girilecek]
-- **Vergi dairesi / numarası:** [Vergi dairesi girilecek] / [Vergi numarası girilecek]
-- **E-posta:** [E-posta adresi girilecek]
-- **KEP adresi:** [KEP adresi girilecek]
-- **Telefon:** 0551 706 31 31
+- **Veri sorumlusu:** {{company.legalName}} ("Serenity Cafe")
+- **Adres:** {{company.address}}
+- **Vergi dairesi / numarası:** {{company.taxOffice}} / {{company.taxNumber}}
+- **E-posta:** {{company.email}}
+- **Telefon:** {{company.phone}}
 
 ## 2. İşlenen kişisel veri kategorileri
 
@@ -507,9 +503,8 @@ haklarına sahipsiniz.
 
 Veri Sorumlusuna Başvuru Usul ve Esasları Hakkında Tebliğ uyarınca başvurunuzu Türkçe olarak:
 
-- ıslak imzalı bir dilekçeyle şahsen veya noter aracılığıyla **[Açık adres girilecek]** adresine,
-- **kayıtlı elektronik posta (KEP)** ile **[KEP adresi girilecek]** adresine, güvenli elektronik imza veya mobil imza ile,
-- daha önce bize bildirdiğiniz ve sistemimizde kayıtlı olan (Uygulama hesabınıza ait) e-posta adresinizden **[E-posta adresi girilecek]** adresine
+- ıslak imzalı bir dilekçeyle şahsen veya noter aracılığıyla **{{company.address}}** adresine,
+- daha önce bize bildirdiğiniz ve sistemimizde kayıtlı olan (Uygulama hesabınıza ait) e-posta adresinizden **{{company.email}}** adresine
 
 iletebilirsiniz.
 
@@ -517,18 +512,17 @@ Başvurunuzda; adınız, soyadınız, yazılı başvurularda imzanız, Türkiye 
 
 Başvurunuz, talebin niteliğine göre **en kısa sürede ve en geç 30 gün içinde ücretsiz** olarak sonuçlandırılır. İşlemin ayrıca bir maliyet gerektirmesi halinde, Kurul''ca belirlenen tarifedeki ücret alınabilir. Başvurunuzun reddedilmesi, verilen cevabı yetersiz bulmanız veya süresinde cevap verilmemesi hallerinde; cevabı öğrendiğiniz tarihten itibaren 30 gün ve her halde başvuru tarihinden itibaren 60 gün içinde **Kişisel Verileri Koruma Kurulu''na** şikâyette bulunabilirsiniz (Kanun md. 14).
 ', '1.0', 20),
-  ('acik-riza-metni', 'Açık Rıza ve Ticari Elektronik İleti Metni', 'Bu metin; Serenity Cafe uygulamasında **isteğe bağlı** olarak verebileceğiniz pazarlama iznini açıklar. İzin vermeseniz de üye olabilir, yaprak toplayabilir, ücretsiz kahve kazanabilir ve Uygulamanın tüm özelliklerini kullanabilirsiniz. İzin kutusu önceden işaretli gelmez; yalnızca siz işaretlerseniz izin vermiş olursunuz.
+  ('acik-riza-metni', 'Açık Rıza ve Ticari Elektronik İleti Metni', 'Bu metin; {{app.name}} uygulamasında **isteğe bağlı** olarak verebileceğiniz pazarlama iznini açıklar. İzin vermeseniz de üye olabilir, yaprak toplayabilir, ücretsiz kahve kazanabilir ve Uygulamanın tüm özelliklerini kullanabilirsiniz. İzin kutusu önceden işaretli gelmez; yalnızca siz işaretlerseniz izin vermiş olursunuz.
 
 İzin; 6563 sayılı Elektronik Ticaretin Düzenlenmesi Hakkında Kanun ile Ticari İletişim ve Ticari Elektronik İletiler Hakkında Yönetmelik kapsamındaki **ticari elektronik ileti onayını** ve 6698 sayılı Kişisel Verilerin Korunması Kanunu ("KVKK") kapsamındaki **açık rızanızı** birlikte içerir. Kişisel verilerinizin işlenmesine ilişkin genel bilgilendirme [KVKK Aydınlatma Metni](/kvkk-aydinlatma-metni/)''nde yer alır.
 
 ## 1. İletiyi gönderen
 
-- **Hizmet sağlayıcı:** [Ticari unvan girilecek] ("Serenity Cafe")
-- **MERSİS numarası:** [MERSİS numarası girilecek]
-- **Vergi dairesi / numarası:** [Vergi dairesi girilecek] / [Vergi numarası girilecek]
-- **Adres:** [Açık adres girilecek]
-- **E-posta:** [E-posta adresi girilecek]
-- **Telefon:** 0551 706 31 31
+- **Hizmet sağlayıcı:** {{company.legalName}} ("Serenity Cafe")
+- **Vergi dairesi / numarası:** {{company.taxOffice}} / {{company.taxNumber}}
+- **Adres:** {{company.address}}
+- **E-posta:** {{company.email}}
+- **Telefon:** {{company.phone}}
 
 ## 2. Onay verdiğinizde ne gönderiyoruz
 
@@ -559,7 +553,7 @@ Onayınızı **dilediğiniz zaman, hiçbir gerekçe göstermeden ve ücretsiz** 
 - Uygulamada **Profil → Bildirimler** bölümündeki kampanya ve pazarlama seçeneklerini kapatarak,
 - e-postalarımızdaki **"abonelikten çık"** bağlantısıyla,
 - İYS üzerinden,
-- [E-posta adresi girilecek] adresine yazarak.
+- {{company.email}} adresine yazarak.
 
 Ret talebiniz en geç **3 iş günü** içinde işleme alınır. Onayın geri alınması, geri alma tarihine kadar yapılan işlemlerin hukuka uygunluğunu etkilemez. Ret sonrasında yalnızca hizmetin işleyişi için gerekli **işlemsel bildirimleri** (ör. yaprak kazandınız, hediye aldınız, kuponunuzun süresi doluyor, hesap güvenliği) almaya devam edersiniz; bunlar ticari elektronik ileti değildir. Push bildirimlerinin tamamını cihaz ayarlarından kapatabilirsiniz.
 
@@ -573,9 +567,9 @@ Onay ve ret kayıtlarınız, mevzuat gereği onayın geçerliliğinin sona erdi�
 
 ## 8. Onay beyanı
 
-Uygulamadaki izin kutusunu işaretleyerek: bu metni okuduğumu ve anladığımı; [Ticari unvan girilecek] tarafından yukarıda belirtilen kanallardan tarafıma ticari elektronik ileti gönderilmesine onay verdiğimi ve kişisel verilerimin bu metinde açıklanan pazarlama ve kampanya kişiselleştirme amaçlarıyla işlenmesine ve bu amaçla yurt dışındaki hizmet sağlayıcılarına aktarılmasına özgür irademle açık rıza gösterdiğimi; onayımı her zaman geri alabileceğimi kabul ve beyan ederim.
+Uygulamadaki izin kutusunu işaretleyerek: bu metni okuduğumu ve anladığımı; {{company.legalName}} tarafından yukarıda belirtilen kanallardan tarafıma ticari elektronik ileti gönderilmesine onay verdiğimi ve kişisel verilerimin bu metinde açıklanan pazarlama ve kampanya kişiselleştirme amaçlarıyla işlenmesine ve bu amaçla yurt dışındaki hizmet sağlayıcılarına aktarılmasına özgür irademle açık rıza gösterdiğimi; onayımı her zaman geri alabileceğimi kabul ve beyan ederim.
 ', '1.0', 30),
-  ('cerez-politikasi', 'Çerez Politikası', 'Bu politika; https://serenitycafetr.com web sitesinin ("Site") ve Serenity Cafe mobil uygulamasının ("Uygulama") çerez ve benzeri teknolojileri nasıl kullandığını açıklar. Site ve Uygulama [Ticari unvan girilecek] tarafından işletilir.
+  ('cerez-politikasi', 'Çerez Politikası', 'Bu politika; {{siteUrl}} web sitesinin ("Site") ve {{app.name}} mobil uygulamasının ("Uygulama") çerez ve benzeri teknolojileri nasıl kullandığını açıklar. Site ve Uygulama {{company.legalName}} tarafından işletilir.
 
 ## 1. Kısaca
 
@@ -615,9 +609,9 @@ Tarayıcınızın ayarlarından çerezleri ve site verilerini dilediğiniz zaman
 
 ## 7. İletişim
 
-Sorularınız için: [E-posta adresi girilecek]. Kişisel verilerinizle ilgili ayrıntılar: [Gizlilik Politikası](/gizlilik-politikasi/) ve [KVKK Aydınlatma Metni](/kvkk-aydinlatma-metni/).
+Sorularınız için: {{company.email}}. Kişisel verilerinizle ilgili ayrıntılar: [Gizlilik Politikası](/gizlilik-politikasi/) ve [KVKK Aydınlatma Metni](/kvkk-aydinlatma-metni/).
 ', '1.0', 40),
-  ('topluluk-kurallari', 'Topluluk Kuralları', 'Serenity Cafe''nin sakin, saygılı ve adil bir yer olmasını istiyoruz. Bu kurallar Serenity Cafe uygulamasındaki herkes için geçerlidir ve [Kullanım Koşulları](/kullanim-kosullari/)''nın parçasıdır.
+  ('topluluk-kurallari', 'Topluluk Kuralları', 'Serenity Cafe''nin sakin, saygılı ve adil bir yer olmasını istiyoruz. Bu kurallar {{app.name}} uygulamasındaki herkes için geçerlidir ve [Kullanım Koşulları](/kullanim-kosullari/)''nın parçasıdır.
 
 ## 1. Kapsam
 
@@ -671,28 +665,28 @@ Aşağıdakiler hile sayılır ve yasaktır:
 - hesabı geçici olarak askıya almak;
 - ağır veya tekrarlanan ihlallerde hesabı kalıcı olarak kapatmak.
 
-Suç teşkil edebilecek durumları yetkili makamlara bildirebiliriz. Kararlarımızı mümkün olduğunda gerekçesiyle size iletiriz; itirazınızı [E-posta adresi girilecek] adresine yazabilirsiniz, itirazlar bir çalışanımız tarafından incelenir.
+Suç teşkil edebilecek durumları yetkili makamlara bildirebiliriz. Kararlarımızı mümkün olduğunda gerekçesiyle size iletiriz; itirazınızı {{company.email}} adresine yazabilirsiniz, itirazlar bir çalışanımız tarafından incelenir.
 
 ## 7. Nasıl bildirirsiniz
 
 Kurallara aykırı bir ad, not, davranış veya hile fark ederseniz:
 
 - Uygulamada **Profil → Görüş & öneri** bölümünden bize yazın, ya da
-- **[E-posta adresi girilecek]** adresine e-posta gönderin.
+- **{{company.email}}** adresine e-posta gönderin.
 
 Lütfen ilgili kişinin liderlik tablosunda görünen adını, oyunu veya tarihi ve kısa bir açıklama ekleyin. Bildirimleri gizli tutarız ve makul sürede, genellikle 7 gün içinde inceleriz. Acil bir güvenlik durumu varsa lütfen önce yetkili makamlara başvurun.
 
 ## 8. Değişiklikler
 
-Bu kuralları gerektiğinde güncelleriz. Güncel metin her zaman https://serenitycafetr.com/topluluk-kurallari/ adresinde ve Uygulamada yer alır.
+Bu kuralları gerektiğinde güncelleriz. Güncel metin her zaman {{siteUrl}}/topluluk-kurallari/ adresinde ve Uygulamada yer alır.
 ', '1.0', 50),
-  ('hesap-silme', 'Hesap Silme', 'Bu sayfa, **Serenity Cafe** mobil uygulamasındaki (iOS ve Android) hesabınızı ve hesabınıza bağlı kişisel verilerinizi nasıl silebileceğinizi açıklar. Uygulamanın geliştiricisi ve veri sorumlusu **[Ticari unvan girilecek]**''dır.
+  ('hesap-silme', 'Hesap Silme', 'Bu sayfa, **{{app.name}}** mobil uygulamasındaki (iOS ve Android) hesabınızı ve hesabınıza bağlı kişisel verilerinizi nasıl silebileceğinizi açıklar. Uygulamanın geliştiricisi ve veri sorumlusu **{{company.legalName}}**''dır.
 
 Hesabınızı iki yoldan silebilirsiniz: **Uygulama içinden hemen** veya **e-postayla talep ederek.** Uygulamayı yeniden indirmeniz gerekmez.
 
 ## 1. Uygulama içinden silme (hemen)
 
-1. Serenity Cafe uygulamasını açın ve hesabınıza giriş yapın.
+1. {{app.name}} uygulamasını açın ve hesabınıza giriş yapın.
 2. Alt menüden **Profil** sekmesine dokunun.
 3. **Hesap** bölümüne girin.
 4. **Hesabımı sil** seçeneğine dokunun.
@@ -706,7 +700,7 @@ Apple ile giriş yaptıysanız, hesabınızı sildiğimizde Apple ile Giriş Yap
 
 Uygulamaya erişemiyorsanız (ör. telefonunuzu değiştirdiyseniz veya Uygulamayı kaldırdıysanız):
 
-1. Hesabınıza **kayıtlı e-posta adresinizden** [E-posta adresi girilecek] adresine **"Hesap silme talebi"** konulu bir e-posta gönderin.
+1. Hesabınıza **kayıtlı e-posta adresinizden** [{{company.email}}](mailto:{{company.email}}?subject=Hesap%20silme%20talebi) adresine **"Hesap silme talebi"** konulu bir e-posta gönderin.
 2. E-postada hesabınıza kayıtlı **e-posta adresini** ve **adınızı soyadınızı** belirtin. Biliyorsanız 6 haneli üye kodunuzu da ekleyebilirsiniz.
 3. Talebin size ait olduğunu doğrulamak için kayıtlı e-posta adresinize bir onay iletisi gönderebiliriz.
 
@@ -746,15 +740,15 @@ Bazı bilgileri, yalnızca aşağıdaki amaçlarla ve sınırlı süre saklamam�
 
 ## 6. Hesabı silmeden verileri silmek
 
-Hesabınızı korumak ama bazı verileri silmek isterseniz: telefon numaranızı ve doğum tarihinizi **Profil** bölümünden kaldırabilir, pazarlama iznini ve bildirimleri **Profil → Bildirimler** bölümünden kapatabilirsiniz. Diğer verilerin silinmesi için [E-posta adresi girilecek] adresine yazabilirsiniz.
+Hesabınızı korumak ama bazı verileri silmek isterseniz: telefon numaranızı ve doğum tarihinizi **Profil** bölümünden kaldırabilir, pazarlama iznini ve bildirimleri **Profil → Bildirimler** bölümünden kapatabilirsiniz. Diğer verilerin silinmesi için {{company.email}} adresine yazabilirsiniz.
 
 ## 7. İletişim
 
-- **Uygulama:** Serenity Cafe (iOS ve Android)
-- **Geliştirici / veri sorumlusu:** [Ticari unvan girilecek]
-- **Adres:** [Açık adres girilecek]
-- **E-posta:** [E-posta adresi girilecek]
-- **Telefon:** 0551 706 31 31
+- **Uygulama:** {{app.name}} (iOS ve Android)
+- **Geliştirici / veri sorumlusu:** {{company.legalName}}
+- **Adres:** {{company.address}}
+- **E-posta:** {{company.email}}
+- **Telefon:** {{company.phone}}
 
 Kişisel verilerinize ilişkin diğer haklarınız için [KVKK Aydınlatma Metni](/kvkk-aydinlatma-metni/) ve [Gizlilik Politikası](/gizlilik-politikasi/) sayfalarına bakabilirsiniz.
 ', '1.0', 60)

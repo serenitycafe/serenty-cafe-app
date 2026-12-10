@@ -69,7 +69,8 @@ out.push(rows('wheel_prizes', ['id', 'icon', 'value', 'label', 'title', 'detail'
 const legalHelper = join(root, '..', 'serentycafe-landing', 'scripts', 'legal.mjs');
 if (existsSync(legalHelper)) {
   const { loadLegalDocs } = await import(pathToFileURL(legalHelper).href);
-  const docs = await loadLegalDocs();
+  // Şablon olarak yazılır: {{company.*}} yer tutucularını public.legal_fill() doldurur.
+  const docs = await loadLegalDocs({ fill: false });
   out.push(rows('legal_documents', ['slug', 'title', 'body_md', 'version', 'sort'],
     docs.map((d, i) => [q(d.slug), q(d.title), q(d.markdown), q(String(d.version)), q(i * 10)])));
   console.log(`yasal metin: ${docs.length}`);

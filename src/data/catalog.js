@@ -12,8 +12,8 @@ export const BUSINESS = {
   "phone": "0551 706 31 31",
   "phoneTel": "tel:+905517063131",
   "region": "Harbiye, Defne / Hatay",
-  "address": "Harbiye Mah., Defne / Hatay",
-  "mapsUrl": "https://maps.google.com/?q=Serenity+Cafe+Harbiye+Defne+Hatay",
+  "address": "Harbiye, D420 No:31080, 31000 Defne/Hatay",
+  "mapsUrl": "https://maps.app.goo.gl/BVhpEwNRpMk43iDV9",
   "hours": [
     {
       "day": "Hafta içi",
@@ -908,6 +908,7 @@ export const GIFT_NOTE_MAX = 80;
 // Sunucu ayarları (app_settings). public: uygulama okuyabilir.
 export const SETTINGS = [
   { key: 'business.info', public: true, description: 'İşletme bilgileri (ana sayfa, profil, iletişim)', value: BUSINESS },
+  { key: 'company.info', public: true, description: 'Şirket bilgileri (web sitesi, yasal metinler)', value: { legalName: '', tradeName: 'Serenity Cafe', address: BUSINESS.address, taxOffice: '', taxNumber: '', email: 'serenitycafeoriginal@gmail.com', phone: BUSINESS.phone } },
   { key: 'loyalty.stamp_goal', public: true, description: 'Kaç yaprakta 1 ücretsiz kahve', value: STAMP_GOAL },
   { key: 'loyalty.welcome_stamps', public: true, description: 'Yeni üyeye hoş geldin yaprağı', value: 0 },
   { key: 'loyalty.qr_ttl_seconds', public: false, description: 'Kasa QR kodunun geçerlilik süresi (sn, 30–900)', value: 120 },

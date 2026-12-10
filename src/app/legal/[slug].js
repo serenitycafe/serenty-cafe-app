@@ -31,13 +31,13 @@ export default function LegalDoc() {
       setState({ loading: false, doc: null, error: true });
       return undefined;
     }
+    // RPC: şirket bilgileri (unvan, adres, e-posta…) panelden gelir ve metne yerleştirilmiş döner.
     supabase
-      .from('legal_documents')
-      .select('slug, title, body_md, version, published_at')
-      .eq('slug', key)
-      .eq('is_active', true)
-      .maybeSingle()
-      .then(({ data, error }) => alive && setState({ loading: false, doc: data, error: !!error || !data }))
+      .rpc('legal_documents_public', { p_slug: key })
+      .then(({ data, error }) => {
+        const doc = Array.isArray(data) ? data[0] || null : null;
+        if (alive) setState({ loading: false, doc, error: !!error || !doc });
+      })
       .catch(() => alive && setState({ loading: false, doc: null, error: true }));
     return () => {
       alive = false;
