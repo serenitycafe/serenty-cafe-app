@@ -3,7 +3,7 @@
  * Kaynak: app_settings (is_public) → katalog deposu `publicSettings` (önbellekli, çevrimdışı da okunur).
  *
  *   splash.config      { image_url, duration_ms, background_color }
- *   onboarding.config  { enabled, show_skip, auth_title, labels{continue,finish,skip}, slides[] }
+ *   onboarding.config  { enabled, show_skip, auth_title, labels{swipe,continue,finish,skip}, slides[] }
  *   campaign.timed     { active, title, text, emoji, startHour, endHour, days[] }
  *   app.ota            { critical_after }
  * Sunucu: supabase/migrations/20261212100400_settings_parity.sql
@@ -75,6 +75,7 @@ export function normalizeOnboarding(raw) {
     showSkip: r.show_skip !== false,
     authTitle: typeof r.auth_title === 'string' && r.auth_title.trim() ? r.auth_title.trim() : null,
     labels: {
+      swipe: (typeof l.swipe === 'string' && l.swipe.trim()) || null,
       continue: (typeof l.continue === 'string' && l.continue.trim()) || null,
       finish: (typeof l.finish === 'string' && l.finish.trim()) || null,
       skip: (typeof l.skip === 'string' && l.skip.trim()) || null,

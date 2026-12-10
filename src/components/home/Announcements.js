@@ -2,10 +2,9 @@
 // Her duyuru kendi yumuşak zemininde; tonlar paletin açık akrabalarından sırayla dağıtılır
 // (sayfanın asıl vurgularıyla — Huzur Kartı, ücretsiz kahve şeridi — yarışmasın diye soluk).
 // Metinler {damga} / {bedava} yer tutucularını destekler (sunucudaki sadakat ayarıyla çözülür).
-import { memo, useEffect, useMemo } from 'react';
+import { memo, useCallback, useEffect, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
-import { useCallback } from 'react';
 import { colors, radius, space } from '../../theme';
 import { liveAnnouncements, useHomeContentStore } from '../../state/homeContent';
 import { Icon, SectionHeader, T } from '../ui';

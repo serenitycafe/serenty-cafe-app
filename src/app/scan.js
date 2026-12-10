@@ -11,6 +11,7 @@ import { errorMessage } from '../lib/api';
 import { Button, Icon, IconButton, Tag, haptic } from '../components/ui';
 import Celebrate from '../components/Celebrate';
 import { BIRTHDAY_ERRORS, claimBirthdayQr, useBirthdayReward } from '../lib/birthday';
+import { fetchMicroPromo, microPromoLine } from '../lib/smartModules';
 import { useLevelStore } from '../state/level';
 
 const ND = Platform.OS !== 'web';
@@ -121,6 +122,8 @@ export default function Scan() {
       setState('found');
       haptic('success');
       Animated.spring(ok, { toValue: 1, useNativeDriver: ND, bounciness: 12 }).start();
+      // Akıllı Modüller: okutma bir hava kampanyasına denk geldiyse ödül satırı sonuca eklenir.
+      if (r.mode !== 'birthday' && r.mode !== 'redeem' && r.mode !== 'coupon') fetchMicroPromo(token).then((p) => p && setResult((x) => (x ? { ...x, stamps: x.kind === 'stamp' && p.stamps >= (x.stamps ?? 0) ? p.stamps : x.stamps, text: [x.text, microPromoLine(p)].filter(Boolean).join('\n') } : x)));
       if (r.mode === 'birthday') setResult({ kind: 'birthday' });
       else if (r.mode === 'redeem') setResult({ kind: 'redeem' });
       else if (r.mode === 'coupon') setResult({ kind: 'coupon', text: `Kuponun kullanıldı: ${r.prize?.title || couponPrize(coupon).title}. Afiyet olsun!` });

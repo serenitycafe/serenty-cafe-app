@@ -440,7 +440,7 @@ export function useResponsive() {
 }
 
 // Ekran iskeleti: güvenli alan, tablet için ortalanmış içerik genişliği, klavye uyumu.
-export function Screen({ children, header, scroll = true, tabBar, keyboard, contentStyle, bg = colors.bg, refreshControl, scrollRef, footer, topInset = !header }) {
+export function Screen({ children, header, scroll = true, tabBar, keyboard, contentStyle, bg = colors.bg, refreshControl, scrollRef, footer, topInset = !header, onScroll }) {
   const insets = useSafeAreaInsets();
   const bottom = (tabBar ? layout.tabBarHeight + Math.max(insets.bottom, 8) : insets.bottom) + space.xl;
   const inner = [{ width: '100%', maxWidth: layout.maxWidth + layout.gutter * 2, alignSelf: 'center', paddingHorizontal: layout.gutter }, contentStyle];
@@ -451,6 +451,8 @@ export function Screen({ children, header, scroll = true, tabBar, keyboard, cont
       keyboardDismissMode="interactive"
       showsVerticalScrollIndicator={false}
       refreshControl={refreshControl}
+      onScroll={onScroll}
+      scrollEventThrottle={onScroll ? 100 : undefined}
       contentContainerStyle={{ paddingTop: topInset ? insets.top + space.xs : space.xs, paddingBottom: footer ? space.xl : bottom }}
     >
       <View style={inner}>{children}</View>

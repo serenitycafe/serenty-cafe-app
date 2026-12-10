@@ -78,6 +78,9 @@ function fromServer(t) {
     publishedAt: p.published_at,
     minutes: p.minutes,
     paragraphs: Array.isArray(p.body) ? p.body : [],
+    // Journal etiketleri (ilgili yazılar) ve yazı sonu soru (yorumlar) — …_content_analytics_parity.sql
+    tags: Array.isArray(p.tags) ? p.tags : [],
+    question: p.question || '',
     featured: p.featured,
   }));
   return {
@@ -165,7 +168,7 @@ export const useCatalogStore = create((set, get) => ({
         sel('product_picks', 'product_id, reason, note, sort'),
         sel('campaigns', 'id, eyebrow, title, text, detail, colors, icon, badge, image_key, image_url, starts_at, ends_at, sort'),
         sel('offers', 'id, campaign_id, eyebrow, title, text, expires_label, highlight, min_tier, image_key, image_url, starts_at, ends_at, sort'),
-        supabase.from('posts').select('id, category, title, excerpt, author, author_role, minutes, body, image_key, image_url, featured, published_at').eq('is_active', true).lte('published_at', new Date().toISOString()).order('published_at', { ascending: false }),
+        supabase.from('posts').select('id, category, title, excerpt, author, author_role, minutes, body, image_key, image_url, featured, published_at, tags, question').eq('is_active', true).lte('published_at', new Date().toISOString()).order('published_at', { ascending: false }),
         sel('stories', 'id, eyebrow, title, post_id, image_key, image_url, sort'),
         sel('tiers', 'id, name, min_coffee, perk, icon, sort, discount, color, is_student', 'min_coffee'),
         sel('achievements', 'id, name, description, icon, metric, target, sort'),

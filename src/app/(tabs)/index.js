@@ -18,7 +18,11 @@ import { FalPromo } from '../../components/FalParts';
 import DailyQuests from '../../components/DailyQuests';
 import { useHomePerf } from '../../lib/health/telemetry';
 import LoyaltyCard from '../../components/LoyaltyCard';
+import Announcements from '../../components/home/Announcements';
+import HowItWorks from '../../components/home/HowItWorks';
+import { useHomeContentStore } from '../../state/homeContent';
 import HomeSettingsCards from '../../components/HomeSettingsCards';
+import SmartHomeSection from '../../components/SmartHomeSection';
 
 
 const SEP = StyleSheet.hairlineWidth * 2;
@@ -227,7 +231,7 @@ function TryNext({ items, products, contentWidth, side }) {
 function StoryCard({ s, width }) {
   return (
     <PressableScale
-      onPress={() => (s.postId ? router.push(`/blog/${s.postId}`) : null)}
+      onPress={() => (s.postId ? router.push({ pathname: '/blog/[id]', params: { id: s.postId, from: 'story' } }) : null)}
       scaleTo={0.97}
       accessibilityLabel={`${s.eyebrow}: ${s.title}`}
       accessibilityHint="Hikâyeyi açar"
@@ -248,7 +252,7 @@ function StoryCard({ s, width }) {
 function FeaturedPost({ p, style }) {
   return (
     <PressableScale
-      onPress={() => router.push(`/blog/${p.id}`)}
+      onPress={() => router.push({ pathname: '/blog/[id]', params: { id: p.id, from: 'home' } })}
       scaleTo={0.985}
       accessibilityLabel={`${p.category}. ${p.title}. ${p.minutes} dakikalık okuma. ${p.author}.`}
       accessibilityHint="Yazıyı açar"
@@ -269,7 +273,7 @@ function FeaturedPost({ p, style }) {
 function PostRow({ p, first }) {
   return (
     <PressableScale
-      onPress={() => router.push(`/blog/${p.id}`)}
+      onPress={() => router.push({ pathname: '/blog/[id]', params: { id: p.id, from: 'home' } })}
       scaleTo={0.99}
       hapticKind="select"
       accessibilityLabel={`${p.category}. ${p.title}. ${p.minutes} dakikalık okuma.`}
@@ -314,6 +318,8 @@ export default function Home() {
   useHomePerf(); // Uygulama Sağlığı: açılış süresi
   const { unread, totalCoffees, freeCoffees, tier, nextTier, user } = useApp();
   const { offers: allOffers, tiers, tryNext, products, stories, posts, journal, business, prize, games } = useCatalog();
+  const { publicSettings, stampGoal } = useCatalog();
+  const freePerCard = Number(publicSettings?.['loyalty.free_per_card']) || 1;
   const { isTablet, contentWidth, width } = useResponsive();
   const [refreshing, setRefreshing] = useState(false);
   // yatay şeritler ve latte bandı tablette de ekran kenarına kadar taşar
@@ -343,7 +349,7 @@ export default function Home() {
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await Promise.all([syncUser({ force: true }), useCatalogStore.getState().refresh({ force: true })]).catch(() => {});
+    await Promise.all([syncUser({ force: true }), useCatalogStore.getState().refresh({ force: true }), useHomeContentStore.getState().refresh({ force: true })]).catch(() => {});
     setRefreshing(false);
   };
 
@@ -403,6 +409,9 @@ export default function Home() {
         ))}
       </View>
 
+      {/* Akıllı Modüller: hava fırsatı · seni özledik (panelde modül kapalıyken null) */}
+      <SmartHomeSection style={{ marginTop: space.xl }} />
+
       {/* Günün Çarkı: 24 saatte bir indirim kuponu */}
       <WheelPromo style={{ marginTop: space.xl }} />
       <FalPromo style={{ marginTop: space.xl }} />
@@ -435,6 +444,9 @@ export default function Home() {
         </ScrollView>
       </View>
       ) : null}
+
+      {/* Duyurular (panel: Anasayfa İçeriği → Duyurular) */}
+      <Announcements stampGoal={stampGoal} freePerCard={freePerCard} style={styles.section} />
 
       {/* Arcade */}
       <PressableScale
@@ -471,6 +483,9 @@ export default function Home() {
           ))}
         </View>
       </View>
+
+      {/* Huzur Kartı Nasıl Çalışır? (panel: Anasayfa İçeriği → Nasıl Çalışır) */}
+      <HowItWorks config={publicSettings?.['home.how_it_works']} stampGoal={stampGoal} freePerCard={freePerCard} width={contentWidth} style={styles.section} />
 
       {/* Üyelik */}
       <View style={styles.tier} accessible accessibilityLabel={`${tier.name} üye. ${nextTier ? `${nextTier.name} seviyesine ${nextTier.min - totalCoffees} kahve kaldı. ${nextTier.perk}` : 'En yüksek seviyedesin.'}`}>
