@@ -1,0 +1,802 @@
+// Serenity UI kiti — tüm ekranlar yalnızca bu bileşenleri ve theme tokenlarını kullanır.
+import { useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Animated,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch as RNSwitch,
+  Text,
+  TextInput,
+  View,
+  useWindowDimensions,
+} from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
+import { router } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
+import { LinearGradient } from 'expo-linear-gradient';
+import { colors, elevation, fonts, layout, motion, radius, space, type } from '../theme';
+import { LUCIDE } from './icons.generated';
+
+const ND = Platform.OS !== 'web';
+// Dynamic Type desteklenir; aşırı büyütmede yerleşim kırılmasın diye üst sınır
+export const MAX_FONT_SCALE = 1.6;
+
+/* ------------------------------------------------------------------ ikon */
+
+// Marka logoları Lucide'da yok → MaterialCommunityIcons
+const BRAND_ICONS = { instagram: 'instagram', apple: 'apple', google: 'google' };
+// Eski (MaterialCommunityIcons) adlarından Lucide karşılıklarına
+const LEGACY = {
+  'trophy-outline': 'trophy', qrcode: 'qr-code', 'qrcode-scan': 'scan-line', 'gift-outline': 'gift', 'hand-heart-outline': 'hand-heart',
+  close: 'x', 'account-multiple-plus-outline': 'user-plus', 'account-heart-outline': 'heart', 'weather-sunny': 'sun',
+  'message-reply-text-outline': 'message-square-text', 'medal-outline': 'medal', 'map-marker-outline': 'map-pin',
+  'food-croissant': 'croissant', 'cake-variant-outline': 'cake-slice', 'bell-outline': 'bell', 'weather-sunset-up': 'sunset',
+  'weather-night': 'moon', 'volume-high': 'volume-2', 'view-grid-outline': 'layout-grid', 'vector-polyline': 'route',
+  tree: 'tree-deciduous', 'pine-tree': 'trees', 'silverware-spoon': 'utensils', 'silverware-fork-knife': 'utensils',
+  'share-variant': 'share-2', 'school-outline': 'award', refresh: 'refresh-cw', 'phone-outline': 'phone', 'party-popper': 'party-popper',
+  'message-text-outline': 'message-square-text', magnify: 'search', logout: 'log-out', login: 'log-out', 'layers-triple-outline': 'layers',
+  'information-outline': 'info', 'heart-outline': 'heart', 'ghost-outline': 'ghost', 'gesture-tap': 'pointer', fire: 'flame',
+  'crown-outline': 'crown', 'coffee-outline': 'coffee', 'coffee-off-outline': 'coffee', 'close-circle': 'circle-x',
+  'clock-outline': 'clock', 'card-account-details-outline': 'id-card', card: 'credit-card', 'bell-sleep-outline': 'bell-off',
+  'arrow-top-right': 'arrow-up-right', 'account-circle': 'circle-user', 'gamepad-variant': 'gamepad-2', 'gamepad-variant-outline': 'gamepad-2',
+  'rocket-launch-outline': 'rocket', 'home-variant-outline': 'house', 'home-variant': 'house', 'account-circle-outline': 'circle-user',
+  'check-all': 'check-check', scan: 'scan-line', 'hand-heart': 'hand-heart', 'flashlight-off': 'flashlight-off',
+};
+
+// Lucide'da olmayan, Lucide çizgi diliyle (24px ızgara, yuvarlak uç) çizilmiş özel ikonlar
+const CUSTOM = {
+  // nargile: lüle + köz tablası + gövde + şişe + hortum
+  hookah: [
+    'M9.5 2.5h5l-.8 3h-3.4z',
+    'M7.5 7.5h9',
+    'M12 7.5v5',
+    'M10.5 10h3',
+    'M9.5 13.5c-2.6 1.3-3.4 3.6-2.7 6a2 2 0 0 0 1.9 1.5h6.6a2 2 0 0 0 1.9-1.5c.7-2.4-.1-4.7-2.7-6z',
+    'M16.6 16c2.3.2 4.4-1.1 4.4-3.8V10',
+    'M20 10h2',
+  ],
+};
+
+export function Icon({ name, size = 22, color = colors.text, strokeWidth = 1.75, fill = 'none', style }) {
+  if (CUSTOM[name]) {
+    return (
+      <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" style={style}>
+        {CUSTOM[name].map((d, i) => (
+          <Path key={i} d={d} fill={i === 0 && fill !== 'none' ? fill : 'none'} />
+        ))}
+      </Svg>
+    );
+  }
+  if (BRAND_ICONS[name]) return <MaterialCommunityIcons name={BRAND_ICONS[name]} size={size} color={color} style={style} />;
+  const C = LUCIDE[name] || LUCIDE[LEGACY[name]];
+  if (!C) {
+    if (__DEV__) console.warn(`[Icon] bilinmeyen ikon: ${name} — scripts/gen-icons.js listesine ekleyin`);
+    return <View style={[{ width: size, height: size }, style]} />;
+  }
+  // stroke kalınlığı ikon boyutundan bağımsız sabit kalsın
+  return <C size={size} color={color} strokeWidth={strokeWidth} fill={fill} style={style} />;
+}
+
+/* --------------------------------------------------------------- haptik */
+
+let hapticsEnabled = true;
+/** Ayarlar → Titreşim tercihi (state/AppState çağırır). */
+export function setHapticsEnabled(on) {
+  hapticsEnabled = on !== false;
+}
+
+export function haptic(kind = 'light') {
+  if (Platform.OS === 'web' || !hapticsEnabled) return;
+  try {
+    if (kind === 'success') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    else if (kind === 'error') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    else if (kind === 'select') Haptics.selectionAsync();
+    else if (kind === 'warning') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+    else Haptics.impactAsync({ heavy: Haptics.ImpactFeedbackStyle.Heavy, medium: Haptics.ImpactFeedbackStyle.Medium, rigid: Haptics.ImpactFeedbackStyle.Rigid, soft: Haptics.ImpactFeedbackStyle.Soft }[kind] || Haptics.ImpactFeedbackStyle.Light);
+  } catch {
+    // cihaz desteklemiyor
+  }
+}
+
+/* ------------------------------------------------------------ tipografi */
+
+const LEGACY_T = {
+  display: type.largeTitle,
+  h1: type.largeTitle,
+  h2: type.title,
+  h3: type.headline,
+  small: type.footnote,
+  label: type.overline,
+  price: { fontFamily: fonts.bold, fontSize: 15, lineHeight: 20, color: colors.primary },
+};
+
+// Türkçe büyük harf: CSS/RN textTransform "i" → "I" yapar; overline için "İ" doğru üretilir
+const trUpper = (c) => (typeof c === 'string' ? c.toLocaleUpperCase('tr-TR') : Array.isArray(c) ? c.map(trUpper) : c);
+
+export function T({ v = 'body', style, children, ...rest }) {
+  if (v === 'overline' || v === 'label') children = trUpper(children);
+  return (
+    <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={[type[v] || LEGACY_T[v], style]} {...rest}>
+      {children}
+    </Text>
+  );
+}
+
+/* --------------------------------------------------------- etkileşim */
+
+// Basma geri bildirimi: hafif ölçek + opaklık. Erişilebilirlik rolü varsayılan "button".
+export function PressableScale({
+  onPress,
+  style,
+  containerStyle,
+  children,
+  scaleTo = 0.97,
+  hapticKind = 'light',
+  disabled,
+  accessibilityRole = 'button',
+  accessibilityLabel,
+  accessibilityHint,
+  accessibilityState,
+  hitSlop,
+  ...rest
+}) {
+  const v = useRef(new Animated.Value(0)).current;
+  const to = (x) => Animated.timing(v, { toValue: x, duration: x ? 90 : motion.fast, useNativeDriver: ND }).start();
+  return (
+    <Pressable
+      style={containerStyle}
+      disabled={disabled}
+      hitSlop={hitSlop}
+      accessibilityRole={accessibilityRole}
+      accessibilityLabel={accessibilityLabel}
+      accessibilityHint={accessibilityHint}
+      accessibilityState={{ disabled: !!disabled, ...accessibilityState }}
+      onPressIn={() => to(1)}
+      onPressOut={() => to(0)}
+      onPress={(e) => {
+        if (hapticKind) haptic(hapticKind);
+        onPress && onPress(e);
+      }}
+      {...rest}
+    >
+      <Animated.View
+        style={[
+          style,
+          {
+            opacity: v.interpolate({ inputRange: [0, 1], outputRange: [1, 0.86] }),
+            transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, scaleTo] }) }],
+          },
+        ]}
+      >
+        {children}
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+const BTN = {
+  primary: { bg: colors.primary, fg: colors.textOnPrimary, border: colors.primary },
+  secondary: { bg: colors.surface, fg: colors.primary, border: colors.hairlineStrong },
+  tertiary: { bg: 'transparent', fg: colors.primary, border: 'transparent' },
+  inverse: { bg: colors.cream, fg: colors.forest, border: colors.cream },
+  accent: { bg: colors.accent, fg: colors.forest, border: colors.accent },
+  danger: { bg: colors.surface, fg: colors.danger, border: colors.hairlineStrong },
+};
+const BTN_ALIAS = { dark: 'primary', ghost: 'secondary', light: 'inverse', white: 'inverse', gold: 'accent' };
+
+export function Button({ title, onPress, variant = 'primary', icon, iconRight, style, disabled, loading, small, accessibilityLabel, accessibilityHint }) {
+  const v = BTN[BTN_ALIAS[variant] || variant] || BTN.primary;
+  return (
+    <PressableScale
+      onPress={onPress}
+      disabled={disabled || loading}
+      containerStyle={[style, disabled && { opacity: 0.4 }]}
+      accessibilityLabel={accessibilityLabel || title}
+      accessibilityHint={accessibilityHint}
+      accessibilityState={{ busy: !!loading }}
+      style={[styles.btn, small && styles.btnSmall, { backgroundColor: v.bg, borderColor: v.border }]}
+    >
+      {loading ? (
+        <ActivityIndicator color={v.fg} />
+      ) : (
+        <>
+          {icon ? <Icon name={icon} size={small ? 18 : 20} color={v.fg} /> : null}
+          <Text maxFontSizeMultiplier={1.4} numberOfLines={1} style={[styles.btnText, small && { fontSize: 15 }, { color: v.fg }]}>
+            {title}
+          </Text>
+          {iconRight ? <Icon name={iconRight} size={small ? 18 : 20} color={v.fg} /> : null}
+        </>
+      )}
+    </PressableScale>
+  );
+}
+
+// 44×44 dokunma alanı garanti; görsel boyut küçük olabilir
+export function IconButton({ name, onPress, label, variant = 'plain', size = 44, iconSize = 22, color, style, badge }) {
+  const V = {
+    plain: { bg: 'transparent', border: 'transparent', fg: colors.text },
+    outline: { bg: colors.surface, border: colors.hairline, fg: colors.text },
+    soft: { bg: colors.surfaceMuted, border: colors.surfaceMuted, fg: colors.text },
+    inverse: { bg: 'rgba(247,243,234,0.12)', border: 'transparent', fg: colors.cream },
+    primary: { bg: colors.primary, border: colors.primary, fg: colors.cream },
+    // fotoğraf üzerinde yüzen düğme: krem zemin + yumuşak gölge, her fotoğrafta okunur
+    glass: { bg: 'rgba(247,243,234,0.94)', border: 'transparent', fg: colors.textStrong },
+  }[variant];
+  return (
+    <PressableScale
+      onPress={onPress}
+      accessibilityLabel={label}
+      hapticKind="select"
+      hitSlop={size < 44 ? (44 - size) / 2 : undefined}
+      containerStyle={style}
+      style={[{ width: size, height: size, borderRadius: size / 2, backgroundColor: V.bg, borderWidth: 1, borderColor: V.border, alignItems: 'center', justifyContent: 'center' }, variant === 'glass' && elevation.soft]}
+    >
+      <Icon name={name} size={iconSize} color={color || V.fg} />
+      {badge ? <View style={styles.dotBadge} accessibilityElementsHidden /> : null}
+    </PressableScale>
+  );
+}
+
+/* ----------------------------------------------------------- yüzeyler */
+
+export function Card({ style, children, onPress, accessibilityLabel }) {
+  if (onPress)
+    return (
+      <PressableScale onPress={onPress} accessibilityLabel={accessibilityLabel} style={[styles.card, style]} scaleTo={0.98}>
+        {children}
+      </PressableScale>
+    );
+  return <View style={[styles.card, style]}>{children}</View>;
+}
+
+// serif: editoryal bölümler (ana sayfa, blog) için Playfair başlık; varsayılan Manrope
+export function SectionHeader({ title, eyebrow, action, onAction, style, light, serif }) {
+  return (
+    <View style={[styles.sectionHeader, style]}>
+      <View style={{ flex: 1 }}>
+        {eyebrow ? <T v="overline" style={[{ marginBottom: serif ? 4 : 2 }, light && { color: colors.textOnInverseSecondary }]}>{eyebrow}</T> : null}
+        <T v={serif ? 'title' : 'headline'} accessibilityRole="header" style={[serif ? { fontSize: 24, lineHeight: 30 } : { fontSize: 18, lineHeight: 24, color: colors.textStrong }, light && { color: colors.cream }]}>
+          {title}
+        </T>
+      </View>
+      {action ? (
+        <Pressable onPress={onAction} accessibilityRole="link" accessibilityLabel={`${title}: ${action}`} hitSlop={12} style={styles.sectionAction}>
+          <Text maxFontSizeMultiplier={1.4} style={[styles.sectionActionText, light && { color: colors.accentOnInverse }]}>{action}</Text>
+          <Icon name="chevron-right" size={16} color={light ? colors.accentOnInverse : colors.primary} strokeWidth={2} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+// Gruplanmış liste (iOS inset grouped)
+export function ListGroup({ children, style, title, footer }) {
+  const items = (Array.isArray(children) ? children : [children]).flat().filter(Boolean);
+  return (
+    <View style={style}>
+      {title ? <T v="overline" style={styles.groupTitle} accessibilityRole="header">{title}</T> : null}
+      <View style={styles.group}>
+        {items.map((c, i) => (
+          <View key={i}>
+            {c}
+            {i < items.length - 1 ? <View style={styles.rowSep} /> : null}
+          </View>
+        ))}
+      </View>
+      {footer ? <T v="footnote" style={styles.groupFooter}>{footer}</T> : null}
+    </View>
+  );
+}
+
+export function ListRow({ icon, iconColor, title, subtitle, value, onPress, right, chevron = !!onPress, destructive, accessibilityLabel, accessibilityHint }) {
+  const content = (
+    <View style={styles.row}>
+      {icon ? (
+        <View style={[styles.rowIcon, destructive && { backgroundColor: colors.dangerSoft }]}>
+          <Icon name={icon} size={20} color={destructive ? colors.danger : iconColor || colors.primary} />
+        </View>
+      ) : null}
+      <View style={{ flex: 1, paddingVertical: 12 }}>
+        <T v="callout" style={[{ fontFamily: fonts.semibold }, destructive && { color: colors.danger }]}>{title}</T>
+        {subtitle ? <T v="footnote" style={{ marginTop: 2 }}>{subtitle}</T> : null}
+      </View>
+      {value ? <T v="subhead" style={{ color: colors.textSecondary, fontFamily: fonts.medium }}>{value}</T> : null}
+      {right}
+      {chevron ? <Icon name="chevron-right" size={18} color={colors.textTertiary} /> : null}
+    </View>
+  );
+  if (!onPress) return content;
+  return (
+    <PressableScale onPress={onPress} scaleTo={1} hapticKind="select" accessibilityLabel={accessibilityLabel || [title, subtitle, value].filter(Boolean).join(', ')} accessibilityHint={accessibilityHint}>
+      {content}
+    </PressableScale>
+  );
+}
+
+export function Switch({ value, onValueChange, label }) {
+  return (
+    <RNSwitch
+      value={value}
+      onValueChange={(v) => {
+        haptic('select');
+        onValueChange(v);
+      }}
+      accessibilityLabel={label}
+      trackColor={{ false: colors.hairlineStrong, true: colors.primary }}
+      thumbColor={colors.white}
+      ios_backgroundColor={colors.hairlineStrong}
+      {...(Platform.OS === 'web' ? { activeThumbColor: colors.white } : null)}
+    />
+  );
+}
+
+/* ------------------------------------------------------- seçim öğeleri */
+
+export function Chip({ label, active, onPress, icon, style, count, multi }) {
+  return (
+    <PressableScale
+      onPress={onPress}
+      hapticKind="select"
+      hitSlop={4}
+      accessibilityRole={multi ? 'checkbox' : 'tab'}
+      accessibilityState={multi ? { checked: !!active } : { selected: !!active }}
+      accessibilityLabel={label}
+      containerStyle={style}
+      style={[styles.chip, active && styles.chipActive]}
+    >
+      {icon ? <Icon name={icon} size={16} color={active ? colors.cream : colors.text} /> : null}
+      <Text maxFontSizeMultiplier={1.3} style={[styles.chipText, active && { color: colors.cream }]}>{label}</Text>
+      {count != null ? <Text maxFontSizeMultiplier={1.3} style={[styles.chipCount, active && { color: colors.textOnInverseSecondary }]}>{count}</Text> : null}
+    </PressableScale>
+  );
+}
+
+export function SegmentedControl({ options, value, onChange, style }) {
+  const [w, setW] = useState(0);
+  const idx = Math.max(0, options.findIndex((o) => o.value === value));
+  const x = useRef(new Animated.Value(idx)).current;
+  useEffect(() => {
+    Animated.spring(x, { toValue: idx, useNativeDriver: ND, speed: 22, bounciness: 0 }).start();
+  }, [idx, x]);
+  const segW = w ? (w - 8) / options.length : 0;
+  return (
+    <View style={[styles.seg, style]} onLayout={(e) => setW(e.nativeEvent.layout.width)} accessibilityRole="tablist">
+      {segW ? <Animated.View style={[styles.segThumb, { width: segW, transform: [{ translateX: x.interpolate({ inputRange: [0, 1], outputRange: [0, segW] }) }] }]} /> : null}
+      {options.map((o) => {
+        const on = o.value === value;
+        return (
+          <Pressable
+            key={o.value}
+            onPress={() => {
+              haptic('select');
+              onChange(o.value);
+            }}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: on }}
+            accessibilityLabel={o.label}
+            style={styles.segItem}
+          >
+            {o.icon ? <Icon name={o.icon} size={17} color={on ? colors.textStrong : colors.textSecondary} /> : null}
+            <Text maxFontSizeMultiplier={1.3} style={[styles.segText, on && { color: colors.textStrong }]}>{o.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/* ------------------------------------------------------------ form */
+
+export function TextField({ label, error, helper, style, inputStyle, icon, right, ...input }) {
+  const [focus, setFocus] = useState(false);
+  return (
+    <View style={style}>
+      {label ? <T v="subhead" style={{ marginBottom: 8 }}>{label}</T> : null}
+      <View style={[styles.field, focus && { borderColor: colors.primary }, error && { borderColor: colors.danger }]}>
+        {icon ? <Icon name={icon} size={20} color={colors.textSecondary} /> : null}
+        <TextInput
+          placeholderTextColor={colors.textTertiary}
+          maxFontSizeMultiplier={1.4}
+          accessibilityLabel={label || input.placeholder}
+          {...input}
+          onFocus={(e) => {
+            setFocus(true);
+            input.onFocus && input.onFocus(e);
+          }}
+          onBlur={(e) => {
+            setFocus(false);
+            input.onBlur && input.onBlur(e);
+          }}
+          style={[styles.fieldInput, Platform.OS === 'web' && { outlineStyle: 'none' }, inputStyle]}
+        />
+        {right}
+      </View>
+      {error ? (
+        <View style={styles.fieldMsg} accessibilityLiveRegion="polite">
+          <Icon name="triangle-alert" size={14} color={colors.danger} />
+          <T v="footnote" style={{ color: colors.danger, flex: 1 }}>{error}</T>
+        </View>
+      ) : helper ? (
+        <T v="footnote" style={{ marginTop: 6 }}>{helper}</T>
+      ) : null}
+    </View>
+  );
+}
+
+/* --------------------------------------------------------- yerleşim */
+
+export function useResponsive() {
+  const { width, height } = useWindowDimensions();
+  const isTablet = width >= 700;
+  const contentWidth = Math.min(width, layout.maxWidth + layout.gutter * 2) - layout.gutter * 2;
+  return { width, height, isTablet, contentWidth, gutter: layout.gutter };
+}
+
+// Ekran iskeleti: güvenli alan, tablet için ortalanmış içerik genişliği, klavye uyumu.
+export function Screen({ children, header, scroll = true, tabBar, keyboard, contentStyle, bg = colors.bg, refreshControl, scrollRef, footer, topInset = !header }) {
+  const insets = useSafeAreaInsets();
+  const bottom = (tabBar ? layout.tabBarHeight + Math.max(insets.bottom, 8) : insets.bottom) + space.xl;
+  const inner = [{ width: '100%', maxWidth: layout.maxWidth + layout.gutter * 2, alignSelf: 'center', paddingHorizontal: layout.gutter }, contentStyle];
+  const body = scroll ? (
+    <ScrollView
+      ref={scrollRef}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="interactive"
+      showsVerticalScrollIndicator={false}
+      refreshControl={refreshControl}
+      contentContainerStyle={{ paddingTop: topInset ? insets.top + space.xs : space.xs, paddingBottom: footer ? space.xl : bottom }}
+    >
+      <View style={inner}>{children}</View>
+    </ScrollView>
+  ) : (
+    <View style={[{ flex: 1, paddingTop: topInset ? insets.top : 0 }, inner]}>{children}</View>
+  );
+  const main = (
+    <View style={{ flex: 1, backgroundColor: bg }}>
+      {header}
+      {body}
+      {footer ? (
+        <View style={[styles.footer, { paddingBottom: insets.bottom + space.sm }]}>
+          <View style={{ width: '100%', maxWidth: layout.maxWidth, alignSelf: 'center' }}>{footer}</View>
+        </View>
+      ) : null}
+    </View>
+  );
+  if (!keyboard) return main;
+  return (
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      {main}
+    </KeyboardAvoidingView>
+  );
+}
+
+// Sekme ekranlarının büyük başlığı
+export function PageTitle({ overline, title, subtitle, right, style }) {
+  return (
+    <View style={[styles.pageTitle, style]}>
+      <View style={{ flex: 1 }}>
+        {overline ? <T v="overline" style={{ marginBottom: 4 }}>{overline}</T> : null}
+        <T v="largeTitle" accessibilityRole="header">{title}</T>
+        {subtitle ? <T v="callout" style={{ color: colors.textSecondary, marginTop: 4 }}>{subtitle}</T> : null}
+      </View>
+      {right ? <View style={{ flexDirection: 'row', gap: 4, marginTop: 2 }}>{right}</View> : null}
+    </View>
+  );
+}
+
+// Stack ekranları için kompakt gezinme çubuğu
+export function ScreenHeader({ title, subtitle, right, dark, onBack, transparent, close }) {
+  const insets = useSafeAreaInsets();
+  const back = onBack || (() => (router.canGoBack() ? router.back() : router.replace('/')));
+  return (
+    <View style={[styles.header, { paddingTop: insets.top + 4 }, transparent ? null : { backgroundColor: dark ? colors.forest : colors.bg }]}>
+      <IconButton name={close ? 'x' : 'chevron-left'} label={close ? 'Kapat' : 'Geri'} onPress={back} variant={dark ? 'inverse' : 'plain'} iconSize={close ? 22 : 26} color={dark ? colors.cream : colors.textStrong} />
+      <View style={{ flex: 1, alignItems: 'center' }}>
+        {title ? (
+          <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" numberOfLines={1} style={[styles.headerTitle, dark && { color: colors.cream }]}>
+            {title}
+          </Text>
+        ) : null}
+        {subtitle ? <T v="caption" numberOfLines={1} style={dark && { color: colors.textOnInverseSecondary }}>{subtitle}</T> : null}
+      </View>
+      <View style={{ minWidth: 44, alignItems: 'flex-end' }}>{right}</View>
+    </View>
+  );
+}
+
+/* ---------------------------------------------------------- durumlar */
+
+export function EmptyState({ icon = 'inbox', title, body, action, onAction, style }) {
+  return (
+    <View style={[styles.empty, style]} accessibilityLiveRegion="polite">
+      <View style={styles.emptyIcon}>
+        <Icon name={icon} size={28} color={colors.primary} strokeWidth={1.5} />
+      </View>
+      <T v="headline" style={{ textAlign: 'center', marginTop: space.md }}>{title}</T>
+      {body ? <T v="footnote" style={{ textAlign: 'center', marginTop: 4, maxWidth: 280 }}>{body}</T> : null}
+      {action ? <Button title={action} variant="secondary" small onPress={onAction} style={{ marginTop: space.md }} /> : null}
+    </View>
+  );
+}
+
+export function Skeleton({ width = '100%', height = 16, radius: r = radius.sm, style }) {
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(v, { toValue: 1, duration: 700, useNativeDriver: ND }),
+        Animated.timing(v, { toValue: 0, duration: 700, useNativeDriver: ND }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [v]);
+  return <Animated.View accessibilityElementsHidden style={[{ width, height, borderRadius: r, backgroundColor: colors.surfaceMuted, opacity: v.interpolate({ inputRange: [0, 1], outputRange: [1, 0.55] }) }, style]} />;
+}
+
+// Demo için kısa yükleme durumu (gerçek API gelince kaldırılır)
+export function useFakeLoading(ms = 650) {
+  const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    const t = setTimeout(() => setLoading(false), ms);
+    return () => clearTimeout(t);
+  }, [ms]);
+  return loading;
+}
+
+/* ----------------------------------------------------------- küçükler */
+
+export function Tag({ label, tone = 'neutral', icon, style }) {
+  const t = {
+    neutral: { bg: colors.surfaceMuted, fg: colors.textSecondary },
+    primary: { bg: colors.primarySoft, fg: colors.primary },
+    accent: { bg: colors.accentSoft, fg: colors.accentText },
+    inverse: { bg: 'rgba(247,243,234,0.12)', fg: colors.cream },
+  }[tone];
+  return (
+    <View style={[styles.tag, { backgroundColor: t.bg }, style]}>
+      {icon ? <Icon name={icon} size={12} color={t.fg} strokeWidth={2} /> : null}
+      <Text maxFontSizeMultiplier={1.3} style={[styles.tagText, { color: t.fg }]}>{label}</Text>
+    </View>
+  );
+}
+
+/** Yuvarlak kimlik rozeti. `icon` verilirse baş harfler yerine sabit kullanıcı ikonu gösterilir (profil fotoğrafı yok). */
+export function Avatar({ name = '', size = 44, tone = 'soft', icon = false }) {
+  const dark = tone === 'dark';
+  if (icon) {
+    return (
+      <View accessibilityElementsHidden style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: dark ? colors.forest : colors.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+        <Icon name="user" size={Math.round(size * 0.5)} color={dark ? colors.cream : colors.primary} strokeWidth={1.8} />
+      </View>
+    );
+  }
+  const initials = name
+    .split(' ')
+    .map((s) => s[0])
+    .filter(Boolean)
+    .slice(0, 2)
+    .join('')
+    .toUpperCase();
+  return (
+    <View accessibilityElementsHidden style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: dark ? colors.forest : colors.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+      <Text maxFontSizeMultiplier={1} style={{ fontFamily: fonts.bold, fontSize: size * 0.36, color: dark ? colors.cream : colors.primary }}>{initials}</Text>
+    </View>
+  );
+}
+
+export function IconBadge({ name, size = 44, bg = colors.primarySoft, color = colors.primary, radiusV = radius.md, iconSize }) {
+  return (
+    <View style={{ width: size, height: size, borderRadius: radiusV, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
+      <Icon name={name} size={iconSize || Math.round(size * 0.48)} color={color} />
+    </View>
+  );
+}
+
+export function Divider({ style, inset = 0 }) {
+  return <View style={[{ height: StyleSheet.hairlineWidth * 2, backgroundColor: colors.hairline, marginLeft: inset }, style]} />;
+}
+
+export function ProgressBar({ value, color = colors.primary, track = colors.surfaceMuted, height = 6, style, label }) {
+  const pct = Math.round(Math.max(0, Math.min(1, value)) * 100);
+  return (
+    <View
+      accessibilityRole="progressbar"
+      accessibilityLabel={label}
+      accessibilityValue={{ min: 0, max: 100, now: pct }}
+      style={[{ height, borderRadius: height, backgroundColor: track, overflow: 'hidden' }, style]}
+    >
+      <View style={{ width: `${pct}%`, height: '100%', backgroundColor: color, borderRadius: height }} />
+    </View>
+  );
+}
+
+// Defne yaprağı dalı — marka süsü (yalnızca dekor, ekran okuyucudan gizli)
+export function LaurelSprig({ size = 60, color = colors.gold, opacity = 1, style, flip }) {
+  return (
+    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none" style={[{ width: size, height: size, opacity }, flip && { transform: [{ scaleX: -1 }] }, style]}>
+    <Svg width={size} height={size} viewBox="0 0 64 64">
+      <Path d="M10 56 C 26 44, 40 30, 52 8" stroke={color} strokeWidth={1.5} fill="none" strokeLinecap="round" />
+      <Path d="M18 49 C 10 47, 6 41, 6 35 C 13 36, 18 41, 18 49 Z" fill={color} />
+      <Path d="M18 49 C 22 42, 28 41, 32 42 C 30 48, 24 51, 18 49 Z" fill={color} />
+      <Path d="M28 38 C 20 36, 17 30, 17 24 C 24 25, 28 31, 28 38 Z" fill={color} />
+      <Path d="M28 38 C 32 31, 38 30, 42 31 C 40 37, 34 40, 28 38 Z" fill={color} />
+      <Path d="M38 26 C 31 23, 29 17, 30 11 C 36 13, 39 19, 38 26 Z" fill={color} />
+      <Path d="M38 26 C 42 20, 48 19, 51 21 C 48 26, 43 28, 38 26 Z" fill={color} />
+    </Svg>
+    </View>
+  );
+}
+
+export function LeafMark({ size = 22, color = colors.cream, filled }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M5 19c0-8 5-13 14-14-1 9-6 14-14 14z" fill={filled ? color : 'none'} stroke={color} strokeWidth={1.6} strokeLinejoin="round" />
+      <Path d="M5 19 13 11" stroke={filled ? colors.forest : color} strokeWidth={1.6} strokeLinecap="round" />
+    </Svg>
+  );
+}
+
+/* ----------------------------------------------------------- marka */
+
+// Defne yaprağı işareti (marka). Dekoratif; Wordmark içinde ekran okuyucudan gizlenir.
+export function BrandLeaf({ size = 20, color = colors.primary }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M4 22C8.5 17 12.5 11.5 19.5 3.5" stroke={color} strokeWidth={1.4} strokeLinecap="round" fill="none" />
+      <Path d="M19.5 3.5C12.6 3.6 9.6 8.6 11.2 14.2 16.6 13 19.8 8.9 19.5 3.5Z" fill={color} />
+      <Path d="M8.6 17C3.9 16.4 1.8 12.6 2.6 8.9 6.6 9.6 9 12.6 8.6 17Z" fill={color} opacity={0.72} />
+    </Svg>
+  );
+}
+
+const WM = {
+  xs: { fs: 17, cafe: 8, leaf: 18, line: 10, gap: 4 },
+  sm: { fs: 22, cafe: 9, leaf: 24, line: 12, gap: 5 },
+  md: { fs: 30, cafe: 10, leaf: 32, line: 16, gap: 6 },
+  lg: { fs: 42, cafe: 12, leaf: 44, line: 22, gap: 8 },
+};
+
+// "Serenity" (Playfair) + defne yaprağı + aralıklı "CAFE" — logodaki kilit düzenin sade hali.
+// tone: dark (açık zemin) | light (koyu zemin / fotoğraf). Ekran okuyucu: "Serenity Cafe".
+export function Wordmark({ size = 'md', tone = 'dark', mark = true, align = 'left', style }) {
+  const S = WM[size] || WM.md;
+  const light = tone === 'light';
+  const fg = light ? colors.cream : colors.textStrong;
+  const sub = light ? colors.accentOnInverse : colors.accentText; // 7.8:1 / 5.6:1
+  const leaf = light ? colors.accent : colors.primary;
+  return (
+    <View
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel="Serenity Cafe"
+      style={[{ flexDirection: 'row', alignItems: 'flex-start', gap: S.gap, alignSelf: align === 'center' ? 'center' : 'flex-start' }, style]}
+    >
+      {mark ? (
+        <View style={{ height: Math.round(S.fs * 1.12), justifyContent: 'center', marginTop: -S.fs * 0.08 }}>
+          <BrandLeaf size={S.leaf} color={leaf} />
+        </View>
+      ) : null}
+      <View style={{ alignItems: 'center' }}>
+        <Text maxFontSizeMultiplier={1.2} style={{ fontFamily: fonts.serif, fontSize: S.fs, lineHeight: Math.round(S.fs * 1.12), letterSpacing: 0.2, color: fg }}>
+          Serenity
+        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.cafe * 0.6, marginTop: S.fs * 0.02 }}>
+          <View style={{ width: S.line, height: 1, backgroundColor: sub, opacity: 0.7 }} />
+          <Text maxFontSizeMultiplier={1.2} style={{ fontFamily: fonts.bold, fontSize: S.cafe, lineHeight: S.cafe + 4, letterSpacing: S.cafe * 0.55, paddingLeft: S.cafe * 0.55, color: sub }}>
+            CAFE
+          </Text>
+          <View style={{ width: S.line, height: 1, backgroundColor: sub, opacity: 0.7 }} />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/* ----------------------------------------------------------- görseller */
+
+// Fotoğraf okunurluğu için espresso tonlu scrim (gradient yalnızca burada kullanılır).
+// position="bottom": metin alt %45'e yerleşir (opaklık ≥ 0.72). position="top": yüzen düğmeler için.
+export function Scrim({ position = 'bottom', style }) {
+  const top = position === 'top';
+  return (
+    <LinearGradient
+      pointerEvents="none"
+      colors={top ? [colors.scrimTop, 'rgba(28,20,14,0)'] : colors.scrim}
+      locations={top ? [0, 1] : [0, 0.3, 0.55, 1]}
+      style={[StyleSheet.absoluteFill, top && { bottom: undefined, height: 120 }, style]}
+    />
+  );
+}
+
+// Fotoğraf: yüklenene kadar sıcak yer tutucu (iskelet), sonra yumuşak belirme.
+// Kapsayıcı boyutu style / ratio ile verilir; children fotoğrafın üstüne çizilir.
+export function Photo({ source, ratio, style, imageStyle, children, rounded, accessibilityLabel }) {
+  const o = useRef(new Animated.Value(0)).current;
+  const [loaded, setLoaded] = useState(false);
+  const shown = useRef(false);
+  const reveal = () => {
+    if (shown.current) return;
+    shown.current = true;
+    setLoaded(true);
+    Animated.timing(o, { toValue: 1, duration: motion.base, useNativeDriver: ND }).start();
+  };
+  // onLoad gelmezse (önbellek / platform farkı) görsel yine de görünür olsun
+  useEffect(() => {
+    const t = setTimeout(reveal, 1200);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return (
+    <View
+      accessible={!!accessibilityLabel}
+      accessibilityRole={accessibilityLabel ? 'image' : undefined}
+      accessibilityLabel={accessibilityLabel}
+      accessibilityIgnoresInvertColors
+      style={[styles.photo, ratio ? { aspectRatio: ratio } : null, rounded ? { borderRadius: radius[rounded] ?? rounded } : null, style]}
+    >
+      {!loaded ? <Skeleton height="100%" radius={0} style={StyleSheet.absoluteFill} /> : null}
+      <Animated.Image source={source} resizeMode="cover" onLoad={reveal} style={[StyleSheet.absoluteFill, { width: '100%', height: '100%', opacity: o }, imageStyle]} />
+      {children}
+    </View>
+  );
+}
+
+// Sayfalama noktaları: kaydırma konumuna bağlı (x: Animated.Value, step: sayfa genişliği)
+export function PageDots({ count, x, step, style, light }) {
+  const on = light ? colors.cream : colors.primary;
+  const off = light ? 'rgba(247,243,234,0.4)' : colors.hairlineStrong;
+  return (
+    <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 8 }, style]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {Array.from({ length: count }).map((_, i) => {
+        const range = [(i - 1) * step, i * step, (i + 1) * step];
+        const width = x.interpolate({ inputRange: range, outputRange: [6, 22, 6], extrapolate: 'clamp' });
+        const backgroundColor = x.interpolate({ inputRange: range, outputRange: [off, on, off], extrapolate: 'clamp' });
+        return <Animated.View key={i} style={{ width, height: 6, borderRadius: 3, backgroundColor }} />;
+      })}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  btn: { minHeight: 52, borderRadius: radius.md, borderWidth: 1, paddingHorizontal: space.lg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.xs },
+  btnSmall: { minHeight: 44, paddingHorizontal: space.md },
+  btnText: { fontFamily: fonts.bold, fontSize: 16, letterSpacing: 0.1 },
+  card: { backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.hairline, padding: space.md },
+  sectionHeader: { flexDirection: 'row', alignItems: 'flex-end', marginBottom: space.sm },
+  sectionAction: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 32 },
+  sectionActionText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.primary },
+  group: { backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.hairline, overflow: 'hidden' },
+  groupTitle: { marginBottom: space.xs, marginLeft: space.xxs },
+  groupFooter: { marginTop: space.xs, marginHorizontal: space.xxs },
+  row: { minHeight: 56, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.md, gap: space.sm },
+  rowIcon: { width: 32, height: 32, borderRadius: radius.sm, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
+  rowSep: { height: StyleSheet.hairlineWidth * 2, backgroundColor: colors.hairline, marginLeft: 60 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hairline },
+  chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  chipText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.text },
+  chipCount: { fontFamily: fonts.semibold, fontSize: 12, color: colors.textSecondary },
+  seg: { flexDirection: 'row', backgroundColor: colors.surfaceMuted, borderRadius: radius.md, padding: 4, minHeight: 44 },
+  segThumb: { position: 'absolute', top: 4, bottom: 4, left: 4, backgroundColor: colors.surface, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.hairline },
+  segItem: { flex: 1, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', minHeight: 36 },
+  segText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.textSecondary },
+  field: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: space.md, backgroundColor: colors.surface, borderRadius: radius.md, borderWidth: 1, borderColor: colors.hairlineStrong },
+  fieldInput: { flex: 1, minHeight: 50, fontFamily: fonts.medium, fontSize: 16, color: colors.text },
+  fieldMsg: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 },
+  footer: { paddingHorizontal: layout.gutter, paddingTop: space.sm, backgroundColor: colors.bg, borderTopWidth: 1, borderTopColor: colors.hairline },
+  pageTitle: { flexDirection: 'row', alignItems: 'flex-start', paddingTop: space.xs, paddingBottom: space.lg },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.xs, paddingBottom: space.xxs, gap: space.xxs, minHeight: 52 },
+  headerTitle: { fontFamily: fonts.bold, fontSize: 17, lineHeight: 22, color: colors.textStrong },
+  empty: { alignItems: 'center', paddingVertical: space.xxxl, paddingHorizontal: space.xl },
+  emptyIcon: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
+  tag: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', height: 22, paddingHorizontal: 8, borderRadius: radius.xs },
+  tagText: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.3 },
+  photo: { overflow: 'hidden', backgroundColor: colors.surfaceOat },
+  dotBadge: { position: 'absolute', top: 10, right: 11, width: 8, height: 8, borderRadius: 4, backgroundColor: colors.danger, borderWidth: 1.5, borderColor: colors.bg },
+});

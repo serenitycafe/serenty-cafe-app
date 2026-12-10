@@ -1,0 +1,51 @@
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html,body{width:100%;height:100%;overflow:hidden;background:#193B24;overscroll-behavior:none;touch-action:none}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#F7F3EA}
+canvas{position:fixed;left:0;top:0;display:block;touch-action:none}
+.serif{font-family:"Playfair Display",Georgia,"Times New Roman",serif}
+#hud{position:fixed;left:0;right:0;top:0;padding:calc(var(--st,0px) + 10px) 14px 0;display:flex;align-items:flex-start;justify-content:space-between;pointer-events:none;z-index:5;transition:opacity .25s}
+#hud.hidden{opacity:0}
+.hbtn{pointer-events:auto;width:44px;height:44px;border-radius:22px;background:rgba(25,59,36,.55);border:1px solid rgba(247,243,234,.16);display:flex;align-items:center;justify-content:center;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);cursor:pointer}
+.hbtn:active{transform:scale(.92)}
+.hbtn svg{width:20px;height:20px;stroke:#F7F3EA;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.hgroup{display:flex;gap:8px}
+#scorebox{text-align:center;margin-top:-2px}
+#score{font-family:"Playfair Display",Georgia,serif;font-weight:800;font-size:40px;line-height:44px;color:#FFFFFF;text-shadow:0 2px 0 rgba(0,0,0,.18),0 4px 18px rgba(0,0,0,.25);transition:transform .12s}
+#score.pop{transform:scale(1.18)}
+#sub{display:flex;gap:6px;justify-content:center;margin-top:2px}
+.chip{white-space:nowrap;font-size:11px;font-weight:700;letter-spacing:.4px;padding:3px 9px;border-radius:20px;background:rgba(25,59,36,.55);color:#F7F3EA;border:1px solid rgba(247,243,234,.14)}
+.chip.gold{color:#193B24;background:#C5A46D;border-color:#C5A46D}
+.ov{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(14,34,20,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);opacity:0;pointer-events:none;transition:opacity .25s}
+.ov.show{opacity:1;pointer-events:auto}
+.card{width:100%;max-width:360px;border-radius:24px;background:#F7F3EA;color:#233026;padding:24px 20px 20px;box-shadow:0 12px 32px rgba(15,38,23,.25);transform:translateY(18px) scale(.97);transition:transform .35s cubic-bezier(.2,.9,.3,1.2);position:relative;overflow:hidden}
+.ov.show .card{transform:none}
+.card:before{content:"";position:absolute;left:-40px;top:-60px;width:180px;height:180px;border-radius:50%;background:none}
+.eyebrow{font-size:11px;font-weight:800;letter-spacing:2.4px;color:#78936A;text-transform:uppercase;text-align:center}
+.ttl{font-family:"Playfair Display",Georgia,serif;font-weight:800;font-size:30px;line-height:36px;text-align:center;color:#193B24;margin-top:6px}
+.tag{font-size:14px;color:#5b6b5e;text-align:center;margin-top:6px;line-height:20px}
+.howto{margin:18px 0 6px;display:flex;flex-direction:column;gap:9px}
+.howto div{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;line-height:19px;color:#233026}
+.howto b{flex:0 0 22px;height:22px;border-radius:8px;background:#2D5925;color:#F7F3EA;font-size:11px;display:flex;align-items:center;justify-content:center;margin-top:-1px}
+.bestline{margin-top:12px;text-align:center;font-size:12.5px;color:#78936A;font-weight:700}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:52px;border-radius:14px;border:0;font-size:16px;font-weight:700;letter-spacing:.1px;margin-top:14px;cursor:pointer;color:#F7F3EA;background:#2D5925;box-shadow:none}
+.btn:active{transform:scale(.97)}
+.btn.ghost{background:transparent;color:#2D5925;box-shadow:none;border:1px solid #C9D4C3;background:#FFFFFF;height:48px;margin-top:10px}
+.btn.gold{background:#C5A46D;color:#193B24;box-shadow:none}
+.big{font-family:"Playfair Display",Georgia,serif;font-weight:800;font-size:64px;line-height:70px;text-align:center;color:#193B24;margin-top:4px}
+.ribbon{margin:6px auto 0;width:max-content;padding:5px 14px;border-radius:20px;background:#C5A46D;color:#193B24;font-weight:800;font-size:12px;letter-spacing:1px;display:none}
+.ribbon.show{display:block;animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.07)}}
+.stats{display:flex;gap:8px;margin-top:14px}
+.stat{flex:1;border-radius:14px;background:#FFFFFF;border:1px solid #DDE5D8;padding:10px 6px;text-align:center}
+.stat .v{font-weight:800;font-size:18px;color:#2D5925}
+.stat .l{font-size:10.5px;color:#78936A;font-weight:700;letter-spacing:.5px;margin-top:2px;text-transform:uppercase}
+.reward{margin-top:12px;border-radius:14px;padding:10px 12px;background:#193B24;color:#F7F3EA;font-size:12.5px;line-height:17px;display:flex;gap:10px;align-items:center}
+.reward i{font-style:normal;display:flex;align-items:center}
+.logo{width:54px;height:54px;border-radius:50%;margin:0 auto 6px;background:#2D5925;display:flex;align-items:center;justify-content:center;color:#fff;font-family:"Playfair Display",Georgia,serif;font-weight:800;font-size:11px;letter-spacing:1px;border:0;box-shadow:none}
+#toast{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%) scale(.8);z-index:6;pointer-events:none;font-family:"Playfair Display",Georgia,serif;font-weight:800;font-size:30px;color:#fff;text-shadow:0 3px 14px rgba(0,0,0,.4);opacity:0;transition:all .3s;text-align:center;white-space:nowrap}
+#toast.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#toast small{display:block;font-family:-apple-system,Roboto,sans-serif;font-size:13px;font-weight:700;letter-spacing:2px;color:#C5A46D;margin-bottom:2px}
+#count{position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:center;font-family:"Playfair Display",Georgia,serif;font-weight:800;font-size:96px;color:#fff;text-shadow:0 6px 30px rgba(0,0,0,.4);pointer-events:none}
+
+/* Playfair eski stil rakamları ("0" → "O") yerine hizalı rakamlar */
+#score,#count,.big,.stat .v,#toast{font-variant-numeric:lining-nums tabular-nums;font-feature-settings:"lnum" 1,"tnum" 1}

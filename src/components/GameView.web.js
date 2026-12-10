@@ -1,0 +1,26 @@
+import { useEffect, useRef } from 'react';
+import { colors } from '../theme';
+
+// Web: oyun HTML'i iframe (srcDoc) içinde çalışır; iletişim window.postMessage ile.
+export default function GameView({ html, onMessage }) {
+  const ref = useRef(null);
+  const cb = useRef(onMessage);
+  cb.current = onMessage;
+  useEffect(() => {
+    const h = (e) => {
+      if (e.source !== ref.current?.contentWindow) return;
+      if (e.data && e.data.__serenity) cb.current(e.data.data);
+    };
+    window.addEventListener('message', h);
+    return () => window.removeEventListener('message', h);
+  }, []);
+  return (
+    <iframe
+      ref={ref}
+      title="game"
+      srcDoc={html}
+      style={{ border: 0, width: '100%', height: '100%', display: 'block', background: colors.forest }}
+      allow="autoplay"
+    />
+  );
+}

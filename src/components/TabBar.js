@@ -1,0 +1,282 @@
+import { useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, Animated, Easing, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { router } from 'expo-router';
+import { colors, elevation, fonts, layout, motion, radius, space } from '../theme';
+import { useApp } from '../state/AppState';
+import { Icon, PressableScale, T, haptic } from './ui';
+import CardSheet, { useReduceMotion } from './CardSheet';
+
+const ND = Platform.OS !== 'web';
+const ICONS = { index: 'house', menu: 'coffee', games: 'gamepad-2', profile: 'circle-user' };
+
+// Ölçüler. Çubuğun satır yüksekliği layout.tabBarHeight'tır (Screen tabBar aynı değeri kullanır).
+// Ortadaki düğme çubuğun üst kenarından LIFT kadar taşar; LIFT ≤ space.xl olduğu için
+// Screen'in alt boşluğu (tabBarHeight + güvenli alan + space.xl) taşan kısmı da karşılar.
+const BAR = layout.tabBarHeight; // 64
+const FAB = 66; // yeşil daire + beyaz yaka (dış çap)
+const COLLAR = 4; // çubukla birleşen beyaz halka
+const LIFT = 18; // + hale (4) < space.xl: Screen alt boşluğu düğmeyi de karşılar
+const LABEL_H = 15;
+const LABEL_PAD = 1; // etiketlerin alt boşluğu (satır içinde)
+
+/* ------------------------------------------------------------ sekme */
+
+function Item({ route, label, focused, onPress }) {
+  const v = useRef(new Animated.Value(focused ? 1 : 0)).current;
+  useEffect(() => {
+    Animated.timing(v, { toValue: focused ? 1 : 0, duration: 180, useNativeDriver: ND }).start();
+  }, [focused, v]);
+  return (
+    <Pressable onPress={onPress} accessibilityRole="tab" accessibilityState={{ selected: focused }} accessibilityLabel={label} style={styles.item}>
+      <Animated.View style={[styles.indicator, { opacity: v, transform: [{ scaleX: v }] }]} />
+      <View style={styles.iconWrap}>
+        <Icon name={ICONS[route.name]} size={23} color={focused ? colors.primary : colors.textSecondary} strokeWidth={focused ? 2 : 1.6} />
+      </View>
+      <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={[styles.label, focused && styles.labelOn]}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+/* ------------------------------------------------- ortadaki QR düğmesi */
+
+// Büyük, yükseltilmiş QR düğmesi: sekme değil, "Kartım" seçeneklerini açan eylem.
+// Açılışta birkaç kez yavaş bir halka yayılır, sonra durur ("Hareketi azalt" açıksa hiç oynamaz).
+function QrButton({ label, onPress, free, expanded, pulseKey, reduce }) {
+  const pulse = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (reduce || pulseKey === 0) return undefined;
+    pulse.setValue(0);
+    const anim = Animated.sequence([
+      Animated.delay(700),
+      Animated.loop(Animated.timing(pulse, { toValue: 1, duration: 1800, easing: Easing.out(Easing.quad), useNativeDriver: ND }), { iterations: 3, resetBeforeIteration: true }),
+    ]);
+    anim.start(() => pulse.setValue(0));
+    return () => {
+      anim.stop();
+      pulse.setValue(0);
+    };
+  }, [pulseKey, reduce, pulse]);
+
+  return (
+    <View style={styles.item} pointerEvents="box-none">
+      <PressableScale
+        onPress={onPress}
+        hapticKind={null}
+        scaleTo={0.94}
+        accessibilityRole="button"
+        accessibilityLabel={`${label}. Kartım${free > 0 ? `, ${free} ücretsiz kahven var` : ''}`}
+        accessibilityHint="Kasadaki QR'ı okutma, kartını gösterme ve kahve hediye etme seçeneklerini açar"
+        accessibilityState={{ expanded: !!expanded }}
+        containerStyle={styles.fabHit}
+        style={styles.fabBox}
+      >
+        <View pointerEvents="none" style={styles.halo} />
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.pulse,
+            {
+              opacity: pulse.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0, 0.4, 0] }),
+              transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.45] }) }],
+            },
+          ]}
+        />
+        <View style={styles.fab}>
+          <Icon name="scan-qr-code" size={30} color={colors.cream} strokeWidth={1.9} />
+        </View>
+        {free > 0 ? (
+          <View style={styles.freeBadge} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <Text maxFontSizeMultiplier={1} style={styles.freeText}>{free}</Text>
+          </View>
+        ) : null}
+      </PressableScale>
+      <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={[styles.label, styles.fabLabel]} accessibilityElementsHidden importantForAccessibility="no">
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+/* ------------------------------------------------- ilk açılış ipucu */
+
+// QR düğmesinin hemen üstünde küçük ipucu balonu (tek satır + küçük ok). Kapatılana (×) ya da
+// QR düğmesine dokunulana kadar kalır. Her açılışta yeniden görünür: AppState.tipsSeen yalnızca bellekte tutulur.
+function QrTip({ visible, bottom, onDismiss, reduce }) {
+  const { width } = useWindowDimensions();
+  const a = useRef(new Animated.Value(0)).current;
+  const [shown, setShown] = useState(false);
+
+  useEffect(() => {
+    if (visible) {
+      const t = setTimeout(() => {
+        setShown(true);
+        a.setValue(0);
+        Animated.timing(a, { toValue: 1, duration: reduce ? motion.fast : 320, easing: Easing.out(Easing.cubic), useNativeDriver: ND }).start();
+        AccessibilityInfo.announceForAccessibility?.("İpucu: Kahve aldığında, alttaki ortadaki QR Okut düğmesinden kasadaki QR'ı okut.");
+      }, 700);
+      return () => clearTimeout(t);
+    }
+    Animated.timing(a, { toValue: 0, duration: motion.fast, useNativeDriver: ND }).start(() => setShown(false));
+    return undefined;
+  }, [visible, reduce, a]);
+
+  if (!shown) return null;
+  return (
+    <View pointerEvents="box-none" style={[styles.tipDock, { bottom }]}>
+      <Animated.View
+        accessibilityLiveRegion="polite"
+        style={[
+          styles.tip,
+          { maxWidth: width - layout.gutter * 2, opacity: a, transform: [{ translateY: reduce ? 0 : a.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }] },
+        ]}
+      >
+        <View style={styles.tipArrow} />
+        <Icon name="scan-qr-code" size={16} color={colors.accentOnInverse} strokeWidth={2} />
+        <T v="subhead" style={styles.tipText} accessibilityLabel="İpucu: Kahve aldığında QR'ı buradan okut">
+          Kahve aldığında QR&apos;ı buradan okut
+        </T>
+        <Pressable
+          onPress={() => {
+            haptic('select');
+            onDismiss();
+          }}
+          hitSlop={10}
+          accessibilityRole="button"
+          accessibilityLabel="İpucunu kapat"
+          style={styles.tipClose}
+        >
+          <Icon name="x" size={14} color={colors.textOnInverseSecondary} strokeWidth={2.25} />
+        </Pressable>
+      </Animated.View>
+    </View>
+  );
+}
+
+/* ------------------------------------------------------------ çubuk */
+
+// Doğal mobil sekme çubuğu: açık yüzey, ince üst çizgi, aktif sekme yeşil + üst gösterge.
+// Ortadaki "QR Okut" sekme değil, Kartım alt sayfasını (CardSheet) açan eylemdir; (tabs)/qr asla açılmaz.
+export default function TabBar({ state, descriptors, navigation }) {
+  const insets = useSafeAreaInsets();
+  const bottom = Math.max(insets.bottom, 8);
+  const reduce = useReduceMotion();
+  const { loaded, onboarded, tipsSeen, freeCoffees, markTipSeen } = useApp();
+  const [sheet, setSheet] = useState(false);
+  const current = state.routes[state.index]?.name;
+  // Her açılışta (oturum başına) sekmelerde görünür; kapatılınca bu oturumda gizlenir.
+  const tipVisible = !!(loaded && onboarded && !tipsSeen.qr && current !== 'qr' && !sheet);
+
+  // nabız: açılışta bir kez, ipucu (yeniden) göründüğünde bir kez daha
+  const [pulseKey, setPulseKey] = useState(1);
+  const prevTip = useRef(tipVisible);
+  useEffect(() => {
+    if (tipVisible && !prevTip.current) setPulseKey((k) => k + 1);
+    prevTip.current = tipVisible;
+  }, [tipVisible]);
+
+  const openSheet = () => {
+    if (!tipsSeen.qr) markTipSeen('qr');
+    setSheet(true);
+  };
+
+  return (
+    <>
+      <QrTip visible={tipVisible} reduce={reduce} bottom={bottom + BAR + LIFT + space.sm + 2} onDismiss={() => markTipSeen('qr')} />
+
+      {/* Taşan düğme dokunmaları Android'de de alsın diye kapsayıcı LIFT kadar yüksek; boş kısmı dokunmayı geçirir */}
+      <View pointerEvents="box-none" style={[styles.wrap, { paddingBottom: bottom }]}>
+        <View pointerEvents="none" style={[styles.bg, { top: LIFT }]} />
+        <View style={styles.row} accessibilityRole="tablist" pointerEvents="box-none">
+          {state.routes.map((route, index) => {
+            const { options } = descriptors[route.key];
+            if (route.name === 'qr') {
+              return <QrButton key={route.key} label={options.title} onPress={openSheet} free={freeCoffees} expanded={sheet} pulseKey={pulseKey} reduce={reduce} />;
+            }
+            const focused = state.index === index;
+            const onPress = () => {
+              haptic('select');
+              if (focused) return;
+              if (navigation && navigation.navigate) navigation.navigate(route.name);
+              else router.navigate(route.name === 'index' ? '/' : `/${route.name}`);
+            };
+            return <Item key={route.key} route={route} label={options.title} focused={focused} onPress={onPress} />;
+          })}
+        </View>
+      </View>
+
+      <CardSheet visible={sheet} onClose={() => setSheet(false)} />
+    </>
+  );
+}
+
+const ICON_H = 30;
+
+const styles = StyleSheet.create({
+  wrap: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: LIFT },
+  bg: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.hairline },
+  row: { flexDirection: 'row', height: BAR, width: '100%', maxWidth: 560, alignSelf: 'center' },
+
+  // Etiketler satırın altına hizalı; tüm sekmelerde aynı taban çizgisi
+  item: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: LABEL_PAD, minHeight: 48 },
+  iconWrap: { height: ICON_H, width: 48, alignItems: 'center', justifyContent: 'center', marginBottom: 3 },
+  // aktif gösterge çubuğun üst kenarına yaslı
+  indicator: { position: 'absolute', top: 0, width: 24, height: 3, borderBottomLeftRadius: 2, borderBottomRightRadius: 2, backgroundColor: colors.primary },
+  label: { fontFamily: fonts.medium, fontSize: 11, lineHeight: LABEL_H, color: colors.textSecondary },
+  labelOn: { color: colors.primary, fontFamily: fonts.bold },
+
+  // QR düğmesi: satırın üstünden LIFT kadar taşar, etiketi diğerleriyle aynı hizada
+  fabHit: { position: 'absolute', top: -LIFT, alignSelf: 'center' },
+  fabBox: { width: FAB, height: FAB, alignItems: 'center', justifyContent: 'center' },
+  fab: {
+    width: FAB,
+    height: FAB,
+    borderRadius: FAB / 2,
+    backgroundColor: colors.primary,
+    borderWidth: COLLAR,
+    borderColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...elevation.soft,
+  },
+  // sabit yumuşak hale + açılışta düğmeden yayılan yeşil halka
+  halo: { position: 'absolute', width: FAB + 8, height: FAB + 8, borderRadius: (FAB + 8) / 2, backgroundColor: 'rgba(45,89,37,0.12)' },
+  pulse: { position: 'absolute', width: FAB, height: FAB, borderRadius: FAB / 2, backgroundColor: colors.primary },
+  fabLabel: { color: colors.primary, fontFamily: fonts.bold },
+  freeBadge: {
+    position: 'absolute',
+    top: 0,
+    right: -2,
+    minWidth: 22,
+    height: 22,
+    paddingHorizontal: 5,
+    borderRadius: 11,
+    backgroundColor: colors.accent,
+    borderWidth: 2,
+    borderColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  freeText: { fontFamily: fonts.bold, fontSize: 11, lineHeight: 14, color: colors.forest },
+
+  // ipucu balonu: koyu orman zemin, krem metin, düğmeyi gösteren küçük ok
+  tipDock: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
+  tip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+    paddingLeft: space.sm,
+    paddingRight: space.xxs,
+    paddingVertical: space.xxs,
+    minHeight: 36,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surfaceInverse,
+    boxShadow: '0px 8px 20px -8px rgba(25,59,36,0.45)',
+  },
+  tipText: { color: colors.cream, flexShrink: 1 },
+  // 28pt görsel + hitSlop 10 → 48pt dokunma alanı
+  tipClose: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  tipArrow: { position: 'absolute', bottom: -5, left: '50%', marginLeft: -6, width: 12, height: 12, borderRadius: 2, backgroundColor: colors.surfaceInverse, transform: [{ rotate: '45deg' }] },
+});

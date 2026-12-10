@@ -1,0 +1,350 @@
+/**
+ * Uygulama durumu (sunucu destekli).
+ *
+ * - Kişisel veriler (kart, ödüller, geçmiş, kuponlar, favoriler, oyun skorları, rozet ölçütleri) yalnız sunucudan gelir:
+ *   get_my_state tek çağrıda hepsini döndürür (lib/session.js çağırır). Cihazda yalnız son durumun önbelleği tutulur,
+ *   böylece uygulama çevrimdışı da açılır; değerli alanlar istemcide asla değiştirilmez.
+ * - Cihaz tercihleri (onboarding görüldü, ses, titreşim) yerel kalır.
+ * - Ekranlar useApp() ile okur; eylemler sunucu RPC'lerini çağırır ve hata koduyla döner.
+ */
+import { useEffect, useMemo, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { create } from 'zustand';
+
+import { rpc, run } from '../lib/api';
+import { supabase } from '../lib/supabase';
+import { tierFor, useCatalogStore } from './catalog';
+import { setHapticsEnabled } from '../components/ui';
+
+const PREFS_KEY = 'serenity_prefs_v1';
+const CACHE_KEY = 'serenity_me_v1';
+
+const emptyServer = {
+  userId: null,
+  profile: null,
+  account: { stamps: 0, rewards: 0, total_coffee: 0, rewards_redeemed: 0 },
+  favorites: [],
+  events: [],
+  coupons: [],
+  wheelNextAt: null,
+  best: {},
+  metrics: {},
+  giftRecipients: [],
+  invitees: [],
+  giftsReceived: 0,
+  unreadNotifications: 0,
+  unreadFeedback: 0,
+  clockSkew: 0, // sunucu saati − cihaz saati (ms)
+  synced: false,
+};
+
+// loyalty_events.kind → geçmiş satır tipi
+const EVENT_TYPE = {
+  purchase: 'earn',
+  reward_earned: 'full',
+  reward_redeemed: 'redeem',
+  reward_refund: 'admin',
+  gift_sent: 'gift',
+  gift_received: 'giftIn',
+  referral: 'invite',
+  game_prize: 'game',
+  wheel_won: 'wheel',
+  coupon_used: 'coupon',
+  admin_adjust: 'admin',
+  welcome: 'welcome',
+};
+
+function historyOf(events) {
+  return (events || []).map((e) => {
+    const parts = [];
+    if (e.stamps_delta) parts.push(`${e.stamps_delta > 0 ? '+' : ''}${e.stamps_delta} yaprak`);
+    if (e.rewards_delta) parts.push(`${e.rewards_delta > 0 ? '+' : ''}${e.rewards_delta} ücretsiz kahve`);
+    return {
+      id: String(e.id),
+      type: EVENT_TYPE[e.kind] || 'admin',
+      kind: e.kind,
+      title: e.title || 'Hareket',
+      sub: e.description || parts.join(' · '),
+      stamps: e.stamps_delta || 0,
+      rewards: e.rewards_delta || 0,
+      at: e.created_at,
+    };
+  });
+}
+
+function couponsOf(rows) {
+  return (rows || []).map((c) => ({
+    id: c.id,
+    prizeId: c.prize_id,
+    prize: c.prize || null,
+    wonAt: Date.parse(c.won_at),
+    expiresAt: Date.parse(c.expires_at),
+    usedAt: c.used_at ? Date.parse(c.used_at) : null,
+  }));
+}
+
+export const useAppStore = create((set, get) => ({
+  loaded: false,
+  // Cihaz tercihleri
+  onboarded: false,
+  muted: false,
+  haptics: true,
+  tipsSeen: {}, // bu oturumda kapatılan ipuçları (kalıcı değil)
+  ...emptyServer,
+
+  async load() {
+    try {
+      const [prefs, cache] = await Promise.all([AsyncStorage.getItem(PREFS_KEY), AsyncStorage.getItem(CACHE_KEY)]);
+      const p = prefs ? JSON.parse(prefs) : {};
+      const c = cache ? JSON.parse(cache) : null;
+      setHapticsEnabled(p.haptics !== false);
+      set({
+        onboarded: !!p.onboarded,
+        muted: !!p.muted,
+        haptics: p.haptics !== false,
+        ...(c && c.userId ? { ...emptyServer, ...c, synced: false } : null),
+        loaded: true,
+      });
+    } catch {
+      set({ loaded: true });
+    }
+  },
+
+  setPrefs(patch) {
+    set(patch);
+    const { onboarded, muted, haptics } = get();
+    setHapticsEnabled(haptics);
+    AsyncStorage.setItem(PREFS_KEY, JSON.stringify({ onboarded, muted, haptics })).catch(() => {});
+  },
+
+  applyServerState(s, userId) {
+    const serverNow = Date.parse(s.server_now);
+    const next = {
+      userId,
+      profile: s.profile || null,
+      account: s.account || emptyServer.account,
+      favorites: s.favorites || [],
+      events: s.events || [],
+      coupons: s.coupons || [],
+      wheelNextAt: s.wheel_next_at || null,
+      best: s.game_bests || {},
+      metrics: s.metrics || {},
+      giftRecipients: s.gift_recipients || [],
+      invitees: s.invitees || [],
+      giftsReceived: s.gifts_received || 0,
+      unreadNotifications: s.unread_notifications || 0,
+      unreadFeedback: s.unread_feedback || 0,
+      clockSkew: Number.isFinite(serverNow) ? serverNow - Date.now() : 0,
+    };
+    set({ ...next, synced: true });
+    AsyncStorage.setItem(CACHE_KEY, JSON.stringify(next)).catch(() => {});
+  },
+
+  patchAccount(row) {
+    if (!row || row.user_id !== get().userId) return;
+    set({ account: { ...get().account, ...row } });
+  },
+
+  patch(p) {
+    set(typeof p === 'function' ? p(get()) : p);
+  },
+
+  wipe() {
+    set({ ...emptyServer });
+    AsyncStorage.removeItem(CACHE_KEY).catch(() => {});
+  },
+}));
+
+// ---------------------------------------------------------------------------
+// Eylemler (sunucu). Her biri { ok, code?, ... } döndürür ya da ApiError fırlatır.
+// ---------------------------------------------------------------------------
+const store = () => useAppStore.getState();
+const resync = () => require('../lib/session').syncUser({ force: true, quiet: true });
+
+export async function toggleFavorite(productId) {
+  const { favorites, userId } = store();
+  if (!userId) return;
+  const has = favorites.includes(productId);
+  store().patch({ favorites: has ? favorites.filter((x) => x !== productId) : [productId, ...favorites] });
+  try {
+    if (has) await run(supabase.from('user_favorites').delete().eq('user_id', userId).eq('product_id', productId));
+    else await run(supabase.from('user_favorites').insert({ user_id: userId, product_id: productId }));
+  } catch {
+    // geri al
+    store().patch({ favorites });
+  }
+}
+
+export async function spinWheel() {
+  const r = await rpc('spin_wheel');
+  if (r?.ok) {
+    store().patch((s) => ({ wheelNextAt: r.next_at, coupons: r.coupon ? [r.coupon, ...s.coupons] : s.coupons }));
+    resync();
+  } else if (r?.next_at) {
+    store().patch({ wheelNextAt: r.next_at });
+  }
+  return r;
+}
+
+export async function claimQr(token, mode = 'stamp', couponId = null) {
+  const r = await rpc('claim_qr_token', { p_token: token, p_mode: mode, p_coupon: couponId });
+  if (r?.ok) await resync();
+  return r;
+}
+
+export async function giftFreeCoffee(memberCode, note) {
+  const r = await rpc('gift_free_coffee', { p_member_code: memberCode, p_note: note || null });
+  if (r?.ok) await resync();
+  return r;
+}
+
+export const lookupMember = (memberCode) => rpc('lookup_member', { p_member_code: memberCode });
+
+export async function applyInviteCode(code) {
+  const r = await rpc('apply_invite_code', { p_code: String(code || '').trim().toUpperCase() });
+  if (r?.ok) await resync();
+  return r;
+}
+
+export async function submitScore(gameId, score) {
+  const r = await rpc('submit_game_score', { p_game: gameId, p_score: Math.floor(score) });
+  if (r?.ok) store().patch((s) => ({ best: { ...s.best, [gameId]: r.best } }));
+  return r;
+}
+
+export const fetchLeaderboard = (gameId, limit = 50) => rpc('game_leaderboard', { p_game: gameId, p_month: null, p_limit: limit });
+
+export async function updateProfile(fields) {
+  const { userId } = store();
+  if (!userId) return;
+  const allowed = ['first_name', 'last_name', 'phone', 'birth_date', 'notification_prefs', 'show_on_leaderboard'];
+  const patch = Object.fromEntries(Object.entries(fields).filter(([k]) => allowed.includes(k)));
+  const rows = await run(supabase.from('profiles').update(patch).eq('id', userId).select().single());
+  if (rows) store().patch((s) => ({ profile: { ...s.profile, ...rows } }));
+  return rows;
+}
+
+export async function setMarketingConsent(on) {
+  const r = await rpc('set_marketing_consent', { p_on: !!on });
+  store().patch((s) => ({ profile: { ...s.profile, marketing_consent_at: on ? new Date().toISOString() : null } }));
+  return r;
+}
+
+// ---------------------------------------------------------------------------
+// Hook'lar
+// ---------------------------------------------------------------------------
+
+/** Ekranların kullandığı birleşik görünüm. */
+export function useApp() {
+  const s = useAppStore();
+  const tiers = useCatalogStore((c) => c.tiers);
+  return useMemo(() => {
+    const p = s.profile || {};
+    const total = s.account?.total_coffee || 0;
+    const { tier, nextTier } = tierFor(total, tiers);
+    const createdAt = p.created_at ? new Date(p.created_at) : null;
+    const user = {
+      id: s.userId,
+      firstName: p.first_name || '',
+      lastName: p.last_name || '',
+      fullName: [p.first_name, p.last_name].filter(Boolean).join(' '),
+      email: p.email || '',
+      phone: p.phone || '',
+      birthDate: p.birth_date || null,
+      memberCode: p.member_code || '',
+      inviteCode: p.invite_code || '',
+      memberSince: createdAt ? createdAt.toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' }) : '',
+      notificationPrefs: p.notification_prefs || { campaign: true, loyalty: true, game: true },
+      showOnLeaderboard: p.show_on_leaderboard !== false,
+      marketing: !!p.marketing_consent_at,
+      termsVersion: p.terms_version || null,
+      role: p.role || 'customer',
+      referredBy: p.referred_by || null,
+      canApplyInvite: !p.referred_by && !p.referral_rewarded_at && total === 0,
+      needsProfile: !!s.userId && s.synced && !p.first_name,
+    };
+    return {
+      ...s,
+      user,
+      stamps: s.account?.stamps || 0,
+      freeCoffees: s.account?.rewards || 0,
+      totalCoffees: total,
+      rewardsRedeemed: s.account?.rewards_redeemed || 0,
+      history: historyOf(s.events),
+      couponList: couponsOf(s.coupons),
+      tier,
+      nextTier,
+      unread: s.unreadNotifications,
+      set: s.setPrefs,
+      toggleFavorite,
+      markTipSeen: (id) => useAppStore.setState((x) => (x.tipsSeen[id] ? x : { tipsSeen: { ...x.tipsSeen, [id]: true } })),
+    };
+  }, [s, tiers]);
+}
+
+/** Sunucu saatine göre şimdiki zaman (ms). */
+export const serverNow = () => Date.now() + (useAppStore.getState().clockSkew || 0);
+
+/**
+ * Çark durumu: hak var mı, yeniden ne zaman, aktif (kullanılmamış, süresi geçmemiş) kuponlar.
+ * Yalnız hak yokken saniyede bir yenilenir.
+ */
+export function useWheel() {
+  const wheelNextAt = useAppStore((s) => s.wheelNextAt);
+  const coupons = useAppStore((s) => s.coupons);
+  const [now, setNow] = useState(serverNow());
+  const nextAt = wheelNextAt ? Date.parse(wheelNextAt) : 0;
+  const ready = !nextAt || now >= nextAt;
+  useEffect(() => {
+    setNow(serverNow());
+    if (ready) return undefined;
+    const t = setInterval(() => setNow(serverNow()), 1000);
+    return () => clearInterval(t);
+  }, [ready, nextAt]);
+  const active = useMemo(() => couponsOf(coupons).filter((c) => !c.usedAt && c.expiresAt > now), [coupons, now]);
+  return { ready, nextAt, left: Math.max(0, nextAt - now), active, now };
+}
+
+/** Bu ayın liderlik tablosu (sunucu). */
+export function useLeaderboard(gameId, limit = 50) {
+  const best = useAppStore((s) => s.best[gameId] || 0);
+  const [state, setState] = useState({ loading: true, rows: [], me: null, total: 0, error: null });
+  const [nonce, setNonce] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    if (!gameId) return undefined;
+    setState((p) => ({ ...p, loading: true, error: null }));
+    fetchLeaderboard(gameId, limit)
+      .then((r) => alive && setState({ loading: false, rows: r?.rows || [], me: r?.me || null, total: r?.total || 0, error: null }))
+      .catch((e) => alive && setState((p) => ({ ...p, loading: false, error: e })));
+    return () => {
+      alive = false;
+    };
+  }, [gameId, limit, best, nonce]);
+  return { ...state, reload: () => setNonce((n) => n + 1) };
+}
+
+// 23:41:05 biçiminde kalan süre
+export function formatLeft(ms) {
+  const t = Math.max(0, Math.ceil(ms / 1000));
+  const h = Math.floor(t / 3600);
+  const m = Math.floor((t % 3600) / 60);
+  const sec = t % 60;
+  return [h, m, sec].map((n) => String(n).padStart(2, '0')).join(':');
+}
+
+const MONTHS = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+/** "Şimdi", "12 dk önce", "Bugün 14:05", "Dün 09:10", "3 Ara 15:03" */
+export function relTime(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const now = new Date(serverNow());
+  const diff = (now - d) / 60000;
+  const hm = d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+  if (diff < 1) return 'Şimdi';
+  if (diff < 60) return `${Math.floor(diff)} dk önce`;
+  const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  if (d.getTime() >= startToday) return `Bugün ${hm}`;
+  if (d.getTime() >= startToday - 86400000) return `Dün ${hm}`;
+  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${hm}`;
+}

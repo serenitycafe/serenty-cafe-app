@@ -1,0 +1,237 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Animated, Platform, RefreshControl, StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
+import { colors, fonts, motion, radius, space } from '../theme';
+import { rpc } from '../lib/api';
+import { toast } from '../lib/toast';
+import { relTime, serverNow, useAppStore } from '../state/AppState';
+import { EmptyState, Icon, IconButton, PressableScale, Screen, ScreenHeader, Skeleton, T } from '../components/ui';
+
+const ND = Platform.OS !== 'web';
+
+// Bildirim türüne göre varsayılan hedef ekran (href yoksa) ve ikon
+const TARGET = { loyalty: '/history', game: '/leaderboard' };
+const KIND_ICON = { loyalty: 'leaf', game: 'trophy', campaign: 'ticket-percent', system: 'info' };
+// Uygulama içi yol mu? (dış bağlantılar açılmaz)
+const safeHref = (h) => (typeof h === 'string' && /^\/[A-Za-z0-9/_\-?=&.[\]]*$/.test(h) ? h : null);
+
+// Kaynak veride kalmış emoji vb. sembolleri ayıkla (tasarım kuralı: emoji yok)
+const clean = (s = '') => s.replace(/[\p{Extended_Pictographic}️‍]/gu, '').trim();
+
+const startOfToday = () => {
+  const d = new Date(serverNow());
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+};
+
+// Sunucu satırı → liste öğesi
+const toItem = (n) => ({
+  id: n.id,
+  kind: n.type,
+  icon: n.icon,
+  title: n.title || '',
+  text: n.body || '',
+  href: safeHref(n.href),
+  sentAt: n.sent_at,
+  time: relTime(n.sent_at),
+  unread: !n.read,
+});
+
+function NotificationRow({ n, onOpen, onRemove, last }) {
+  const v = useRef(new Animated.Value(1)).current;
+  const remove = () => {
+    // kaldırma: satır sağa kayarak söner, sonra listeden çıkar
+    Animated.timing(v, { toValue: 0, duration: motion.base, useNativeDriver: ND }).start(() => onRemove(n.id));
+  };
+  const title = clean(n.title);
+  return (
+    <Animated.View style={{ opacity: v, transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [space.xxxl, 0] }) }] }}>
+      <View style={styles.row}>
+        <PressableScale
+          onPress={() => onOpen(n)}
+          scaleTo={1}
+          hapticKind="select"
+          containerStyle={styles.rowMain}
+          style={styles.rowInner}
+          accessibilityLabel={`${n.unread ? 'Okunmamış. ' : ''}${title}. ${n.text} ${n.time}`}
+          accessibilityHint={n.href || TARGET[n.kind] ? 'Okundu sayar ve ilgili ekranı açar' : 'Okundu sayar'}
+        >
+          <View style={[styles.icon, !n.unread && styles.iconRead]}>
+            <Icon name={n.icon || KIND_ICON[n.kind] || 'bell'} size={20} color={n.unread ? colors.primary : colors.textSecondary} />
+            {n.unread ? <View style={styles.dot} /> : null}
+          </View>
+          <View style={styles.body}>
+            <T v="callout" numberOfLines={2} style={[styles.title, n.unread && styles.titleUnread]}>{title}</T>
+            <T v="footnote" numberOfLines={3} style={styles.text}>{n.text}</T>
+            <T v="caption" style={styles.time}>{n.time}</T>
+          </View>
+        </PressableScale>
+        <IconButton name="x" label={`${title} bildirimini kaldır`} iconSize={18} color={colors.textTertiary} onPress={remove} style={styles.remove} />
+      </View>
+      {!last ? <View style={styles.sep} /> : null}
+    </Animated.View>
+  );
+}
+
+function Group({ title, items, onOpen, onRemove }) {
+  if (!items.length) return null;
+  return (
+    <View style={styles.group}>
+      <T v="overline" accessibilityRole="header" style={styles.groupTitle}>{title}</T>
+      <View style={styles.list}>
+        {items.map((n, i) => (
+          <NotificationRow key={n.id} n={n} last={i === items.length - 1} onOpen={onOpen} onRemove={onRemove} />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+function LoadingList() {
+  return (
+    <View style={[styles.list, styles.group]}>
+      {[0, 1, 2, 3].map((i) => (
+        <View key={i} style={[styles.rowInner, styles.skelRow]}>
+          <Skeleton width={40} height={40} radius={radius.sm} />
+          <View style={{ flex: 1, gap: space.xs }}>
+            <Skeleton width="60%" height={14} />
+            <Skeleton width="90%" height={12} />
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+export default function Notifications() {
+  const [items, setItems] = useState(null); // null = ilk yükleme
+  const [error, setError] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const unread = items ? items.filter((n) => n.unread).length : useAppStore.getState().unreadNotifications;
+
+  const syncUnread = (list) => useAppStore.getState().patch({ unreadNotifications: list.filter((n) => n.unread).length });
+
+  const load = useCallback(async () => {
+    try {
+      const rows = await rpc('my_notifications', { p_limit: 100 });
+      const list = (Array.isArray(rows) ? rows : []).map(toItem);
+      setItems(list);
+      setError(false);
+      syncUnread(list);
+    } catch {
+      setError(true);
+      setItems((p) => p || []);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const update = (fn) =>
+    setItems((p) => {
+      const next = fn(p || []);
+      syncUnread(next);
+      return next;
+    });
+
+  const open = (n) => {
+    if (n.unread) {
+      update((list) => list.map((x) => (x.id === n.id ? { ...x, unread: false } : x)));
+      rpc('mark_notifications_read', { p_ids: [n.id] }).catch(() => {});
+    }
+    const href = n.href || TARGET[n.kind];
+    if (href) router.push(href);
+  };
+
+  const markAllRead = async () => {
+    const prev = items;
+    update((list) => list.map((x) => ({ ...x, unread: false })));
+    try {
+      await rpc('mark_all_notifications_read');
+    } catch {
+      if (prev) update(() => prev);
+      toast.error('Kaydedilemedi', 'İnternet bağlantını kontrol et.');
+    }
+  };
+
+  const remove = async (id) => {
+    update((list) => list.filter((x) => x.id !== id));
+    try {
+      await rpc('hide_notification', { p_id: id });
+    } catch {
+      load();
+    }
+  };
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  };
+
+  const today0 = startOfToday();
+  const list = items || [];
+  const today = list.filter((n) => Date.parse(n.sentAt) >= today0);
+  const earlier = list.filter((n) => !(Date.parse(n.sentAt) >= today0));
+
+  return (
+    <Screen
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
+      header={
+        <ScreenHeader
+          title="Bildirimler"
+          subtitle={unread > 0 ? `${unread} okunmamış` : undefined}
+          right={unread > 0 && items ? <IconButton name="check-check" label="Tümünü okundu say" onPress={markAllRead} color={colors.primary} /> : null}
+        />
+      }
+    >
+      {items === null ? (
+        <LoadingList />
+      ) : error && list.length === 0 ? (
+        <EmptyState icon="wifi-off" title="Bildirimler yüklenemedi" body="İnternet bağlantını kontrol edip tekrar dene." action="Tekrar dene" onAction={load} style={styles.empty} />
+      ) : list.length === 0 ? (
+        <EmptyState
+          icon="bell-off"
+          title="Bildirimin yok"
+          body="Yeni yaprak, kampanya ve ödül haberleri burada görünecek."
+          action="Ana sayfaya dön"
+          onAction={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))}
+          style={styles.empty}
+        />
+      ) : (
+        <>
+          <Group title="Bugün" items={today} onOpen={open} onRemove={remove} />
+          <Group title="Daha önce" items={earlier} onOpen={open} onRemove={remove} />
+          {unread === 0 ? (
+            <View style={styles.allRead} accessibilityLiveRegion="polite">
+              <Icon name="circle-check" size={16} color={colors.primary} />
+              <T v="footnote">Hepsini okudun</T>
+            </View>
+          ) : null}
+        </>
+      )}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  group: { marginTop: space.md },
+  groupTitle: { marginBottom: space.xs, marginLeft: space.xxs },
+  list: { backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.hairline, overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'flex-start' },
+  rowMain: { flex: 1 },
+  rowInner: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm, paddingLeft: space.md, paddingVertical: space.md, minHeight: 56 },
+  skelRow: { paddingRight: space.md, alignItems: 'center' },
+  icon: { width: 40, height: 40, borderRadius: radius.sm, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
+  iconRead: { backgroundColor: colors.surfaceMuted },
+  dot: { position: 'absolute', top: 0, right: 0, width: 10, height: 10, borderRadius: radius.pill, backgroundColor: colors.primary, borderWidth: 2, borderColor: colors.surface },
+  body: { flex: 1 },
+  title: { fontFamily: fonts.semibold, color: colors.text },
+  titleUnread: { fontFamily: fonts.bold, color: colors.textStrong },
+  text: { marginTop: 0 },
+  time: { marginTop: space.xs },
+  remove: { marginTop: space.xs, marginRight: space.xxs },
+  sep: { height: StyleSheet.hairlineWidth * 2, backgroundColor: colors.hairline, marginLeft: space.md + 40 + space.sm },
+  empty: { marginTop: space.huge },
+  allRead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.xs, marginTop: space.xl },
+});

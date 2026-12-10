@@ -1,0 +1,7 @@
+{
+  "compilerOptions": { "strict": true },
+  "lint": {
+    "exclude": ["_shared/fortune/"],
+    "rules": { "exclude": ["no-explicit-any", "no-import-prefix"] }
+  }
+}
