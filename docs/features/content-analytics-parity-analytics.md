@@ -1,6 +1,6 @@
 # Analiz: AI kampanyalar, kayıtlar/kurulumlar, oyun detayı (Koordinat eşitliği)
 
-Migration: `supabase/migrations/20261212100700_content_analytics_parity_2.sql`
+Migration: `supabase/migrations/20261212100750_content_analytics_parity_2.sql`
 Edge function: `supabase/functions/ai-campaigns`, `supabase/functions/installs-sync`
 Panel: `panel/src/components/AiCampaigns.jsx`, `AcquisitionInsights.jsx`, `GameInsights.jsx` (Analiz sayfası)
 Mobil: `src/lib/installs.js` (kurulum kaydı), `src/lib/gameSession.js` (oyun turu / ekran oturumu)

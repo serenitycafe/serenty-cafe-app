@@ -4,7 +4,7 @@
 -- Koordinat kaynakları: home_content.sql (Duyurular + Nasıl Çalışır), blog.sql (yorumlar,
 -- etiketler, yazı sonu soru), analytics_blog.sql (okunma analizi), akilli_moduller.sql
 -- (İçerik Takvimi'nin panel tarafı). AI kampanyalar / kurulumlar / oyun detayı:
--- 20261212100700_content_analytics_parity_2.sql.
+-- 20261212100750_content_analytics_parity_2.sql.
 --
 --   home_announcements      Anasayfa "Duyurular" satırları (panel: Anasayfa İçeriği → Duyurular).
 --                           starts_at / ends_at: İçerik Takvimi açıkken panelde planlanır;
