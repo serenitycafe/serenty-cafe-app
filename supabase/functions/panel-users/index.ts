@@ -8,6 +8,7 @@ import { adminClient, corsHeaders, json, log, readJson, userClient } from '../_s
 const MODULES = new Set([
   'dashboard', 'qr', 'activity', 'customers', 'loyalty', 'analytics', 'menu', 'campaigns', 'content',
   'wheel', 'games', 'notifications', 'feedback', 'legal', 'settings', 'audit',
+  'students', 'discounts', 'app_health',
 ]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,24}$/;
