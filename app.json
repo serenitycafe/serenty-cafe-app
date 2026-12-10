@@ -15,8 +15,14 @@
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "CFBundleDevelopmentRegion": "tr",
-        "CFBundleLocalizations": ["tr"],
-        "LSApplicationQueriesSchemes": ["instagram", "whatsapp", "comgooglemaps"]
+        "CFBundleLocalizations": [
+          "tr"
+        ],
+        "LSApplicationQueriesSchemes": [
+          "instagram",
+          "whatsapp",
+          "comgooglemaps"
+        ]
       }
     },
     "android": {
@@ -27,7 +33,10 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "permissions": ["android.permission.CAMERA", "android.permission.VIBRATE"],
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.VIBRATE"
+      ],
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
         "android.permission.ACCESS_FINE_LOCATION",
@@ -71,7 +80,15 @@
       "expo-apple-authentication"
     ],
     "extra": {
-      "router": {}
-    }
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "f079bac7-c29e-46e8-8ef9-60f8c83c6193"
+      }
+    },
+    "owner": "serenitycafe"
   }
 }
