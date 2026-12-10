@@ -23,7 +23,8 @@
           "whatsapp",
           "comgooglemaps"
         ]
-      }
+      },
+      "appleTeamId": "WL49B3L974"
     },
     "android": {
       "package": "com.serenitycafe.app",

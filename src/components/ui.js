@@ -184,6 +184,7 @@ const BTN = {
   primary: { bg: colors.primary, fg: colors.textOnPrimary, border: colors.primary },
   secondary: { bg: colors.surface, fg: colors.primary, border: colors.hairlineStrong },
   tertiary: { bg: 'transparent', fg: colors.primary, border: 'transparent' },
+  soft: { bg: colors.primarySoft, fg: colors.primary, border: colors.primarySoft },
   inverse: { bg: colors.cream, fg: colors.forest, border: colors.cream },
   accent: { bg: colors.accent, fg: colors.forest, border: colors.accent },
   danger: { bg: colors.surface, fg: colors.danger, border: colors.hairlineStrong },
