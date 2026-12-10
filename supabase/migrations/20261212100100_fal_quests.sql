@@ -59,7 +59,7 @@ on conflict (key) do nothing;
 -- 2) Fal tabloları
 -- -----------------------------------------------------------------------------
 -- Birikmeli fal kredisi (günlük ücretsiz hak bitince harcanır). İstemci yazamaz.
-create table public.fal_wallets (
+create table if not exists public.fal_wallets (
   user_id uuid primary key references public.profiles (id) on delete cascade,
   credits int not null default 0 check (credits >= 0),
   earned_total int not null default 0 check (earned_total >= 0),
@@ -75,7 +75,7 @@ create policy fal_wallets_read on public.fal_wallets for select to authenticated
 revoke all on public.fal_wallets from anon, authenticated;
 grant select on public.fal_wallets to authenticated;
 
-create table public.fal_readings (
+create table if not exists public.fal_readings (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles (id) on delete cascade,
   fal_type text not null check (fal_type in ('coffee', 'tarot')),
@@ -88,15 +88,15 @@ create table public.fal_readings (
   created_at timestamptz not null default now()
 );
 alter table public.fal_readings enable row level security;
-create index fal_readings_user_idx on public.fal_readings (user_id, created_at desc);
-create index fal_readings_created_idx on public.fal_readings (created_at desc);
+create index if not exists fal_readings_user_idx on public.fal_readings (user_id, created_at desc);
+create index if not exists fal_readings_created_idx on public.fal_readings (created_at desc);
 drop policy if exists fal_readings_read on public.fal_readings;
 create policy fal_readings_read on public.fal_readings for select to authenticated
   using (user_id = auth.uid() and not pending);
 revoke all on public.fal_readings from anon, authenticated;
 grant select on public.fal_readings to authenticated;
 
-create table public.quest_claims (
+create table if not exists public.quest_claims (
   id bigint generated always as identity primary key,
   user_id uuid not null references public.profiles (id) on delete cascade,
   claim_date date not null,
@@ -106,7 +106,7 @@ create table public.quest_claims (
   unique (user_id, claim_date)
 );
 alter table public.quest_claims enable row level security;
-create index quest_claims_date_idx on public.quest_claims (claim_date desc);
+create index if not exists quest_claims_date_idx on public.quest_claims (claim_date desc);
 drop policy if exists quest_claims_read on public.quest_claims;
 create policy quest_claims_read on public.quest_claims for select to authenticated
   using (user_id = auth.uid() or public.has_panel_perm('analytics'));
@@ -371,7 +371,7 @@ end $$;
 -- =============================================================================
 
 -- Her skor gönderimi (dönem sıralaması ve şüpheli skor silme için).
-create table public.game_scores (
+create table if not exists public.game_scores (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles (id) on delete cascade,
   game_id text not null references public.games (id) on update cascade on delete cascade,
@@ -379,9 +379,9 @@ create table public.game_scores (
   created_at timestamptz not null default now()
 );
 alter table public.game_scores enable row level security;
-create index game_scores_board_idx on public.game_scores (game_id, created_at);
-create index game_scores_user_idx on public.game_scores (user_id, game_id, created_at desc);
-create index game_scores_created_idx on public.game_scores (created_at);
+create index if not exists game_scores_board_idx on public.game_scores (game_id, created_at);
+create index if not exists game_scores_user_idx on public.game_scores (user_id, game_id, created_at desc);
+create index if not exists game_scores_created_idx on public.game_scores (created_at);
 drop policy if exists game_scores_read on public.game_scores;
 create policy game_scores_read on public.game_scores for select to authenticated
   using (user_id = auth.uid() or public.has_panel_perm_any(array['games', 'analytics']));
@@ -389,10 +389,13 @@ revoke all on public.game_scores from anon, authenticated;
 grant select on public.game_scores to authenticated;
 
 -- Bu ayın mevcut en iyileri dönem sıralamasına taşınır (geçiş anındaki tablo boş açılmasın).
+-- Yalnız ilk kurulumda (tablo boşken): tekrar çalıştırmada skorlar çoğalmasın.
 insert into public.game_scores (user_id, game_id, score, created_at)
-select b.user_id, b.game_id, b.best, b.best_at from public.game_bests b where b.month = public.tr_month() and b.best > 0;
+select b.user_id, b.game_id, b.best, b.best_at from public.game_bests b
+ where b.month = public.tr_month() and b.best > 0
+   and not exists (select 1 from public.game_scores);
 
-create table public.game_award_runs (
+create table if not exists public.game_award_runs (
   id bigint generated always as identity primary key,
   period_start timestamptz not null,
   period_end timestamptz not null,
@@ -403,8 +406,8 @@ create table public.game_award_runs (
   results jsonb not null default '[]'::jsonb,
   created_at timestamptz not null default now()
 );
-create unique index game_award_runs_scheduled_uniq on public.game_award_runs (scheduled_for) where scheduled_for is not null;
-create index game_award_runs_end_idx on public.game_award_runs (period_end desc);
+create unique index if not exists game_award_runs_scheduled_uniq on public.game_award_runs (scheduled_for) where scheduled_for is not null;
+create index if not exists game_award_runs_end_idx on public.game_award_runs (period_end desc);
 alter table public.game_award_runs enable row level security;
 drop policy if exists game_award_runs_read on public.game_award_runs;
 create policy game_award_runs_read on public.game_award_runs for select to authenticated
@@ -413,16 +416,23 @@ revoke all on public.game_award_runs from anon, authenticated;
 grant select on public.game_award_runs to authenticated;
 
 -- game_awards → dönem bazlı (ayda birden çok dağıtım olabilir).
-alter table public.game_awards drop constraint game_awards_pkey;
+-- Tekrar çalıştırılabilir: anahtar değişimi yalnız id sütunu henüz yokken yapılır.
+do $$
+begin
+  if not exists (select 1 from information_schema.columns
+                  where table_schema = 'public' and table_name = 'game_awards' and column_name = 'id') then
+    alter table public.game_awards drop constraint if exists game_awards_pkey;
+    alter table public.game_awards add column id bigint generated always as identity;
+    alter table public.game_awards add primary key (id);
+  end if;
+end $$;
 alter table public.game_awards
-  add column id bigint generated always as identity,
-  add column run_id bigint references public.game_award_runs (id) on delete set null,
-  add column period_start timestamptz,
-  add column period_end timestamptz;
-alter table public.game_awards add primary key (id);
-create unique index game_awards_run_game_uniq on public.game_awards (run_id, game_id) where run_id is not null;
-create index game_awards_month_idx on public.game_awards (month desc, game_id);
-create index game_awards_awarded_idx on public.game_awards (awarded_at desc);
+  add column if not exists run_id bigint references public.game_award_runs (id) on delete set null,
+  add column if not exists period_start timestamptz,
+  add column if not exists period_end timestamptz;
+create unique index if not exists game_awards_run_game_uniq on public.game_awards (run_id, game_id) where run_id is not null;
+create index if not exists game_awards_month_idx on public.game_awards (month desc, game_id);
+create index if not exists game_awards_awarded_idx on public.game_awards (awarded_at desc);
 update public.game_awards
    set period_start = month::timestamp at time zone 'Europe/Istanbul',
        period_end = (month + interval '1 month')::timestamp at time zone 'Europe/Istanbul'

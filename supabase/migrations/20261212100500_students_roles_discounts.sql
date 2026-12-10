@@ -456,6 +456,8 @@ begin
 end $$;
 
 -- Panel listesi: başvuru + kullanıcı adı.
+-- (20261212100900_student_validity dönüş tipini genişletir; tekrar çalıştırmada tip çakışmasın diye önce düşürülür.)
+drop function if exists public.admin_list_student_verifications(text, int);
 create or replace function public.admin_list_student_verifications(p_status text default 'pending', p_limit int default 100)
 returns table (id uuid, user_id uuid, first_name text, last_name text, email text, member_code text, status text,
   file_size int, file_type text, reject_reason text, created_at timestamptz, reviewed_at timestamptz, prior_rejections int)
