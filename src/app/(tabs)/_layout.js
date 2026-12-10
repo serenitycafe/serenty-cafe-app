@@ -1,7 +1,10 @@
 import { Tabs } from 'expo-router';
 import TabBar from '../../components/TabBar';
+import { useOnlinePresence } from '../../lib/chatPresence';
 
 export default function TabsLayout() {
+  // Uygulama öndeyken müşteri "online:<id>" kanalında görünür (panel Öneri & Şikayet: Çevrimiçi).
+  useOnlinePresence();
   return (
     <Tabs tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false }}>
       <Tabs.Screen name="index" options={{ title: 'Ana Sayfa' }} />

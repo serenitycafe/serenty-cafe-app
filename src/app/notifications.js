@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, Platform, RefreshControl, StyleSheet, View } from 'react-native';
+import { Animated, Image, Linking, Platform, RefreshControl, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { colors, fonts, motion, radius, space } from '../theme';
 import { rpc } from '../lib/api';
 import { toast } from '../lib/toast';
 import { relTime, serverNow, useAppStore } from '../state/AppState';
-import { EmptyState, Icon, IconButton, PressableScale, Screen, ScreenHeader, Skeleton, T } from '../components/ui';
+import { Button, EmptyState, Icon, IconButton, PressableScale, Screen, ScreenHeader, Skeleton, T } from '../components/ui';
 
 const ND = Platform.OS !== 'web';
 
@@ -14,6 +14,11 @@ const TARGET = { loyalty: '/history', game: '/leaderboard' };
 const KIND_ICON = { loyalty: 'leaf', game: 'trophy', campaign: 'ticket-percent', system: 'info' };
 // Uygulama içi yol mu? (dış bağlantılar açılmaz)
 const safeHref = (h) => (typeof h === 'string' && /^\/[A-Za-z0-9/_\-?=&.[\]]*$/.test(h) ? h : null);
+
+// Panelden "Web sayfası" hedefiyle gönderilen bağlantı (yalnız https) — bildirim
+// detayından açılır (Koordinat'taki gibi; push'a dokununca değil).
+const safeLink = (u) => (typeof u === 'string' && /^https:\/\/[^\s<>]+$/i.test(u) ? u : null);
+const safeImage = (u) => (typeof u === 'string' && /^https:\/\//.test(u) ? u : null);
 
 // Kaynak veride kalmış emoji vb. sembolleri ayıkla (tasarım kuralı: emoji yok)
 const clean = (s = '') => s.replace(/[\p{Extended_Pictographic}️‍]/gu, '').trim();
@@ -29,14 +34,19 @@ const toItem = (n) => ({
   kind: n.type,
   icon: n.icon,
   title: n.title || '',
+  subtitle: n.subtitle || '',
   text: n.body || '',
+  image: safeImage(n.image_url),
+  link: safeLink(n.link_url),
   href: safeHref(n.href),
   sentAt: n.sent_at,
   time: relTime(n.sent_at),
   unread: !n.read,
 });
 
-function NotificationRow({ n, onOpen, onRemove, last }) {
+// Detay: hedef ekranı olmayan bildirime dokununca satır açılır — tam metin,
+// büyük görsel ve (varsa) web bağlantısı.
+function NotificationRow({ n, onOpen, onRemove, last, expanded }) {
   const v = useRef(new Animated.Value(1)).current;
   const remove = () => {
     // kaldırma: satır sağa kayarak söner, sonra listeden çıkar
@@ -53,33 +63,41 @@ function NotificationRow({ n, onOpen, onRemove, last }) {
           containerStyle={styles.rowMain}
           style={styles.rowInner}
           accessibilityLabel={`${n.unread ? 'Okunmamış. ' : ''}${title}. ${n.text} ${n.time}`}
-          accessibilityHint={n.href || TARGET[n.kind] ? 'Okundu sayar ve ilgili ekranı açar' : 'Okundu sayar'}
+          accessibilityHint={n.href || TARGET[n.kind] ? 'Okundu sayar ve ilgili ekranı açar' : 'Okundu sayar ve ayrıntıyı gösterir'}
+          accessibilityState={{ expanded: !!expanded }}
         >
           <View style={[styles.icon, !n.unread && styles.iconRead]}>
             <Icon name={n.icon || KIND_ICON[n.kind] || 'bell'} size={20} color={n.unread ? colors.primary : colors.textSecondary} />
             {n.unread ? <View style={styles.dot} /> : null}
           </View>
           <View style={styles.body}>
-            <T v="callout" numberOfLines={2} style={[styles.title, n.unread && styles.titleUnread]}>{title}</T>
-            <T v="footnote" numberOfLines={3} style={styles.text}>{n.text}</T>
+            <T v="callout" numberOfLines={expanded ? undefined : 2} style={[styles.title, n.unread && styles.titleUnread]}>{title}</T>
+            {n.subtitle ? <T v="footnote" numberOfLines={expanded ? undefined : 1} style={styles.subtitle}>{clean(n.subtitle)}</T> : null}
+            <T v="footnote" numberOfLines={expanded ? undefined : 3} style={styles.text}>{n.text}</T>
+            {expanded && n.image ? <Image source={{ uri: n.image }} style={styles.image} resizeMode="cover" accessibilityIgnoresInvertColors /> : null}
             <T v="caption" style={styles.time}>{n.time}</T>
           </View>
         </PressableScale>
         <IconButton name="x" label={`${title} bildirimini kaldır`} iconSize={18} color={colors.textTertiary} onPress={remove} style={styles.remove} />
       </View>
+      {expanded && n.link ? (
+        <View style={styles.linkRow}>
+          <Button title="Bağlantıyı aç" icon="external-link" small variant="secondary" onPress={() => Linking.openURL(n.link).catch(() => {})} accessibilityHint="Tarayıcıda açılır" />
+        </View>
+      ) : null}
       {!last ? <View style={styles.sep} /> : null}
     </Animated.View>
   );
 }
 
-function Group({ title, items, onOpen, onRemove }) {
+function Group({ title, items, onOpen, onRemove, expandedId }) {
   if (!items.length) return null;
   return (
     <View style={styles.group}>
       <T v="overline" accessibilityRole="header" style={styles.groupTitle}>{title}</T>
       <View style={styles.list}>
         {items.map((n, i) => (
-          <NotificationRow key={n.id} n={n} last={i === items.length - 1} onOpen={onOpen} onRemove={onRemove} />
+          <NotificationRow key={n.id} n={n} last={i === items.length - 1} onOpen={onOpen} onRemove={onRemove} expanded={expandedId === n.id} />
         ))}
       </View>
     </View>
@@ -106,6 +124,7 @@ export default function Notifications() {
   const [items, setItems] = useState(null); // null = ilk yükleme
   const [error, setError] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [expandedId, setExpandedId] = useState(null);
   const unread = items ? items.filter((n) => n.unread).length : useAppStore.getState().unreadNotifications;
 
   const syncUnread = (list) => useAppStore.getState().patch({ unreadNotifications: list.filter((n) => n.unread).length });
@@ -139,8 +158,12 @@ export default function Notifications() {
       update((list) => list.map((x) => (x.id === n.id ? { ...x, unread: false } : x)));
       rpc('mark_notifications_read', { p_ids: [n.id] }).catch(() => {});
     }
-    const href = n.href || TARGET[n.kind];
+    // Hedef ekranı olmayan (ya da yalnız web bağlantılı) bildirim: ayrıntı satırda açılır.
+    const own = n.href && n.href !== '/notifications' ? n.href : null;
+    const fallback = !n.href && !n.link && !n.image ? TARGET[n.kind] : null;
+    const href = own || fallback;
     if (href) router.push(href);
+    else setExpandedId((cur) => (cur === n.id ? null : n.id));
   };
 
   const markAllRead = async () => {
@@ -200,8 +223,8 @@ export default function Notifications() {
         />
       ) : (
         <>
-          <Group title="Bugün" items={today} onOpen={open} onRemove={remove} />
-          <Group title="Daha önce" items={earlier} onOpen={open} onRemove={remove} />
+          <Group title="Bugün" items={today} onOpen={open} onRemove={remove} expandedId={expandedId} />
+          <Group title="Daha önce" items={earlier} onOpen={open} onRemove={remove} expandedId={expandedId} />
           {unread === 0 ? (
             <View style={styles.allRead} accessibilityLiveRegion="polite">
               <Icon name="circle-check" size={16} color={colors.primary} />
@@ -229,6 +252,9 @@ const styles = StyleSheet.create({
   title: { fontFamily: fonts.semibold, color: colors.text },
   titleUnread: { fontFamily: fonts.bold, color: colors.textStrong },
   text: { marginTop: 0 },
+  subtitle: { color: colors.textStrong, fontFamily: fonts.medium },
+  image: { width: '100%', aspectRatio: 16 / 9, borderRadius: radius.md, marginTop: space.sm, backgroundColor: colors.surfaceMuted },
+  linkRow: { paddingLeft: space.md + 40 + space.sm, paddingBottom: space.md, alignItems: 'flex-start' },
   time: { marginTop: space.xs },
   remove: { marginTop: space.xs, marginRight: space.xxs },
   sep: { height: StyleSheet.hairlineWidth * 2, backgroundColor: colors.hairline, marginLeft: space.md + 40 + space.sm },

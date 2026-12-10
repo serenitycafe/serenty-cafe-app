@@ -78,7 +78,16 @@
         }
       ],
       "expo-secure-store",
-      "expo-apple-authentication"
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Serenity Cafe, öğrenci belgeni galeriden seçebilmen için fotoğraflarına erişir. Yalnız seçtiğin görsel yüklenir.",
+          "cameraPermission": "Serenity Cafe, kasadaki QR kodu okutmak ve öğrenci belgeni fotoğraflamak için kameranı kullanır.",
+          "microphonePermission": false
+        }
+      ],
+      "expo-apple-authentication",
+      "expo-video"
     ],
     "extra": {
       "router": {
@@ -90,6 +99,14 @@
         "projectId": "f079bac7-c29e-46e8-8ef9-60f8c83c6193"
       }
     },
-    "owner": "serenitycafe"
+    "owner": "serenitycafe",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/f079bac7-c29e-46e8-8ef9-60f8c83c6193",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    }
   }
 }

@@ -1,0 +1,172 @@
+// Kahve falı (Koordinat app/fal/[type]/welcome → capture → analyzing → result):
+// hazırlık → fincan fotoğrafı (kamera) → "falıma bak" → yorum hazırlanırken bekleme → yorum ekranı.
+// Fotoğraf yalnız ritüeldir: cihazdan çıkmaz, sunucuya ya da yapay zekâya GÖNDERİLMEZ.
+import { useRef, useState } from 'react';
+import { Image, StyleSheet, View } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { router, useIsFocused } from 'expo-router';
+import { CameraView, useCameraPermissions } from 'expo-camera';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { colors, fonts, radius, space } from '../../theme';
+import { DEFAULT_PERSONA, analyzeFal, loadFalPrefs, useFalStatus } from '../../lib/fal';
+import { errorMessage } from '../../lib/api';
+import { toast } from '../../lib/toast';
+import { Button, Icon, IconButton, PressableScale, T, haptic } from '../../components/ui';
+import { FalAnalyzing } from '../../components/FalParts';
+
+const STEPS = [
+  { icon: 'coffee', text: 'Türk kahveni iç; dibinde biraz telve kalsın.' },
+  { icon: 'sparkles', text: 'Fincanı tabağa kapat, niyetini tut.' },
+  { icon: 'hourglass', text: 'Birkaç dakika soğumasını bekle, sonra fincanı aç.' },
+  { icon: 'camera', text: 'Fincanın içini aydınlık bir yerde çek.' },
+];
+
+export default function CoffeeFal() {
+  const insets = useSafeAreaInsets();
+  const focused = useIsFocused();
+  const { data: status } = useFalStatus();
+  const persona = { ...DEFAULT_PERSONA, ...(status?.persona || {}) };
+  const [permission, requestPermission] = useCameraPermissions();
+  const [step, setStep] = useState('intro'); // intro | camera | preview | analyzing
+  const [photo, setPhoto] = useState(null);
+  const [shooting, setShooting] = useState(false);
+  const cam = useRef(null);
+
+  const close = () => (router.canGoBack() ? router.back() : router.replace('/fal'));
+
+  async function openCamera() {
+    if (!permission?.granted) {
+      const r = await requestPermission();
+      if (!r?.granted) {
+        toast.info('Kamera izni verilmedi', 'Fotoğrafsız da devam edebilirsin.');
+        return;
+      }
+    }
+    setStep('camera');
+  }
+
+  async function shoot() {
+    if (!cam.current || shooting) return;
+    setShooting(true);
+    try {
+      const pic = await cam.current.takePictureAsync({ quality: 0.4, shutterSound: false });
+      haptic('success');
+      setPhoto(pic?.uri || null);
+      setStep('preview');
+    } catch {
+      toast.error('Fotoğraf çekilemedi', 'Tekrar dene ya da fotoğrafsız devam et.');
+    } finally {
+      setShooting(false);
+    }
+  }
+
+  async function read() {
+    setStep('analyzing');
+    try {
+      const prefs = await loadFalPrefs();
+      const reading = await analyzeFal({ falType: 'coffee', prefs });
+      haptic('success');
+      router.replace(`/fal/${reading.id}`);
+    } catch (e) {
+      toast.error('Falına bakılamadı', errorMessage(e));
+      setStep(photo ? 'preview' : 'intro');
+    }
+  }
+
+  if (step === 'analyzing') {
+    return (
+      <View style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+        <StatusBar style="light" />
+        <FalAnalyzing type="coffee" persona={persona} />
+      </View>
+    );
+  }
+
+  if (step === 'camera') {
+    return (
+      <View style={styles.root}>
+        <StatusBar style="light" />
+        {focused ? <CameraView ref={cam} style={StyleSheet.absoluteFill} facing="back" /> : null}
+        <View style={[styles.camTop, { paddingTop: insets.top + space.xs }]}>
+          <IconButton name="x" label="Kameradan çık" variant="inverse" color={colors.cream} onPress={() => setStep('intro')} />
+        </View>
+        <View pointerEvents="none" style={styles.frameWrap}>
+          <View style={styles.frame} />
+          <T v="footnote" style={styles.frameHint}>Fincanın içi çerçeveye sığsın</T>
+        </View>
+        <View style={[styles.camBottom, { paddingBottom: insets.bottom + space.lg }]}>
+          <PressableScale onPress={shoot} disabled={shooting} accessibilityLabel="Fotoğraf çek" style={styles.shutter}>
+            <View style={styles.shutterInner} />
+          </PressableScale>
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <View style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom + space.md }]}>
+      <StatusBar style="light" />
+      <View style={styles.head}>
+        <IconButton name="x" label="Kapat" variant="inverse" color={colors.cream} onPress={close} />
+        <T v="overline" style={{ color: colors.accentOnInverse }}>Kahve falı</T>
+        <View style={{ width: 44 }} />
+      </View>
+
+      {step === 'preview' && photo ? (
+        <View style={styles.body}>
+          <View style={styles.photoWrap}>
+            <Image source={{ uri: photo }} style={styles.photo} resizeMode="cover" accessibilityLabel="Fincan fotoğrafın" />
+          </View>
+          <T v="title" style={styles.title}>Fincanın hazır</T>
+          <T v="callout" style={styles.sub}>{`${persona.name} telveye bakmaya hazır. Fotoğrafın cihazından çıkmaz.`}</T>
+          <View style={styles.actions}>
+            <Button title="Falıma bak" icon="sparkles" variant="accent" onPress={read} />
+            <Button title="Yeniden çek" icon="camera" variant="inverse" onPress={openCamera} />
+          </View>
+        </View>
+      ) : (
+        <View style={styles.body}>
+          <T v="title" style={styles.title}>{`${persona.name} fincanını bekliyor`}</T>
+          <T v="callout" style={styles.sub}>{persona.welcome}</T>
+          <View style={styles.steps}>
+            {STEPS.map((s, i) => (
+              <View key={s.text} style={styles.step}>
+                <View style={styles.stepNo}>
+                  <Icon name={s.icon} size={18} color={colors.accentOnInverse} strokeWidth={1.8} />
+                </View>
+                <T v="callout" style={{ flex: 1, color: colors.textOnInverse }}>{`${i + 1}. ${s.text}`}</T>
+              </View>
+            ))}
+          </View>
+          <View style={styles.actions}>
+            <Button title="Fincanı çek" icon="camera" variant="accent" onPress={openCamera} />
+            <Button title="Fotoğrafsız devam et" variant="inverse" onPress={read} />
+          </View>
+        </View>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.forest },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.md, paddingTop: space.xs },
+  body: { flex: 1, paddingHorizontal: space.lg, justifyContent: 'center', width: '100%', maxWidth: 560, alignSelf: 'center' },
+  title: { color: colors.textOnInverse, textAlign: 'center' },
+  sub: { color: colors.textOnInverseSecondary, textAlign: 'center', marginTop: space.xs },
+  steps: { marginTop: space.xl, gap: space.sm, backgroundColor: 'rgba(247,243,234,0.06)', borderRadius: radius.lg, padding: space.md },
+  step: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  stepNo: { width: 36, height: 36, borderRadius: radius.pill, borderWidth: 1, borderColor: 'rgba(227,203,154,0.4)', alignItems: 'center', justifyContent: 'center' },
+  actions: { gap: space.sm, marginTop: space.xl },
+  photoWrap: { alignSelf: 'center', width: 220, height: 220, borderRadius: 110, overflow: 'hidden', borderWidth: 2, borderColor: colors.accent, marginBottom: space.lg },
+  photo: { width: '100%', height: '100%' },
+
+  camTop: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: space.md },
+  frameWrap: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
+  frame: { width: 260, height: 260, borderRadius: 130, borderWidth: 2, borderColor: 'rgba(227,203,154,0.9)' },
+  frameHint: { color: colors.cream, marginTop: space.md, fontFamily: fonts.semibold, backgroundColor: 'rgba(15,38,23,0.6)', paddingHorizontal: space.sm, paddingVertical: 4, borderRadius: radius.pill, overflow: 'hidden' },
+  camBottom: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center' },
+  shutter: { width: 76, height: 76, borderRadius: 38, borderWidth: 4, borderColor: colors.cream, alignItems: 'center', justifyContent: 'center' },
+  shutterInner: { width: 58, height: 58, borderRadius: 29, backgroundColor: colors.cream },
+});

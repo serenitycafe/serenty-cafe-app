@@ -54,6 +54,8 @@ function defaults() {
     minVersion: null,
     storeUrls: { ios: null, android: null },
     prizeRewards: 1,
+    // Ham herkese açık ayarlar (splash.config, onboarding.config, campaign.timed, app.ota, birthday.*…).
+    publicSettings: {},
   };
 }
 
@@ -76,11 +78,18 @@ function fromServer(t) {
     publishedAt: p.published_at,
     minutes: p.minutes,
     paragraphs: Array.isArray(p.body) ? p.body : [],
+    // Journal etiketleri (ilgili yazılar) ve yazı sonu soru (yorumlar) — …_content_analytics_parity.sql
+    tags: Array.isArray(p.tags) ? p.tags : [],
+    question: p.question || '',
     featured: p.featured,
   }));
   return {
     business: { ...base.business, ...(s['business.info'] || {}) },
-    tiers: (t.tiers || []).map((x) => ({ id: x.id, name: x.name, min: x.min_coffee, perk: x.perk, icon: x.icon })),
+    tiers: (t.tiers || []).map((x) => ({
+      id: x.id, name: x.name, min: x.min_coffee, perk: x.perk, icon: x.icon,
+      // Seviye İndirimleri (panel): indirim %, renk, öğrenci seviyesi (kahveyle kazanılmaz).
+      discount: Number(x.discount) || 0, color: x.color || null, student: !!x.is_student,
+    })),
     stampGoal: Number(s['loyalty.stamp_goal']) || base.stampGoal,
     categories: [{ id: 'all', name: 'Tümü' }, ...(t.categories || []).map((c) => ({ id: c.key, name: c.label }))],
     products: (t.products || []).map((p) => ({
@@ -124,6 +133,7 @@ function fromServer(t) {
     termsVersion: typeof s['legal.terms_version'] === 'string' ? s['legal.terms_version'] : base.termsVersion,
     minVersion: s['app.min_version'] || null,
     storeUrls: s['app.store_urls'] || base.storeUrls,
+    publicSettings: s,
   };
 }
 
@@ -158,9 +168,9 @@ export const useCatalogStore = create((set, get) => ({
         sel('product_picks', 'product_id, reason, note, sort'),
         sel('campaigns', 'id, eyebrow, title, text, detail, colors, icon, badge, image_key, image_url, starts_at, ends_at, sort'),
         sel('offers', 'id, campaign_id, eyebrow, title, text, expires_label, highlight, min_tier, image_key, image_url, starts_at, ends_at, sort'),
-        supabase.from('posts').select('id, category, title, excerpt, author, author_role, minutes, body, image_key, image_url, featured, published_at').eq('is_active', true).lte('published_at', new Date().toISOString()).order('published_at', { ascending: false }),
+        supabase.from('posts').select('id, category, title, excerpt, author, author_role, minutes, body, image_key, image_url, featured, published_at, tags, question').eq('is_active', true).lte('published_at', new Date().toISOString()).order('published_at', { ascending: false }),
         sel('stories', 'id, eyebrow, title, post_id, image_key, image_url, sort'),
-        sel('tiers', 'id, name, min_coffee, perk, icon, sort', 'min_coffee'),
+        sel('tiers', 'id, name, min_coffee, perk, icon, sort, discount, color, is_student', 'min_coffee'),
         sel('achievements', 'id, name, description, icon, metric, target, sort'),
         sel('games', 'id, name, tagline, genre, colors, icon, badge, prize, sort'),
         supabase.from('wheel_prizes').select('id, icon, value, label, title, detail, weight, tone, sort').eq('is_active', true).order('sort').order('id'),
@@ -195,10 +205,15 @@ export const productById = (id) => getCatalog().products.find((p) => p.id === id
 export const prizeById = (id) => getCatalog().wheelPrizes.find((p) => p.id === id);
 
 /** Toplam kahveye göre seviye ve bir sonraki seviye */
-export function tierFor(total, tiers) {
-  const list = [...(tiers || [])].sort((a, b) => a.min - b.min);
-  const tier = [...list].reverse().find((t) => total >= t.min) || list[0] || { id: 'filiz', name: 'Filiz', min: 0, perk: '', icon: 'sprout' };
-  const nextTier = list.find((t) => t.min > total) || null;
+export function tierFor(total, tiers, overrideId = null) {
+  const all = [...(tiers || [])].sort((a, b) => a.min - b.min);
+  // Öğrenci seviyesi kahveyle kazanılmaz; yalnız onaylı öğrenciye sunucu atar (overrideId).
+  const list = all.filter((t) => !t.student);
+  let tier = [...list].reverse().find((t) => total >= t.min) || list[0] || { id: 'filiz', name: 'Filiz', min: 0, perk: '', icon: 'sprout' };
+  // Efektif seviye (rol / kişiye özel / öğrenci) kahve seviyesinden yüksekse o geçerli — kimse aşağı çekilmez.
+  const forced = overrideId ? all.find((t) => t.id === overrideId) : null;
+  if (forced && forced.min > tier.min) tier = forced;
+  const nextTier = list.find((t) => t.min > total && t.min > tier.min) || null;
   return { tier, nextTier };
 }
 

@@ -1,20 +1,45 @@
 // Serenity Journal yazısı: tam genişlik kapak fotoğrafı, editoryal tipografi,
-// okunabilir satır genişliği, alıntı ve ilgili yazılar. Gradient yalnızca
-// kapak üstündeki yüzen düğmenin okunurluğu için (Scrim).
-import { StyleSheet, View } from 'react-native';
+// okunabilir satır genişliği, alıntı, liste, metin içi görsel, yazı sonu soru +
+// yorumlar ve etiketlerle seçilen ilgili yazılar. Gradient yalnızca kapak
+// üstündeki yüzen düğmenin okunurluğu için (Scrim).
+// Okuma ölçümü (Analiz → Journal): açılış, kaydırma derinliği, sonuna kadar okuma
+// ve okuma oturumu (src/lib/journal.js).
+import { useEffect, useRef } from 'react';
+import { Image, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, fonts, layout, radius, space } from '../../theme';
 import { imageSource } from '../../lib/images';
 import { useCatalog } from '../../state/catalog';
+import { track } from '../../lib/analytics';
+import { DEFAULT_QUESTION, EVT, parseInline, relatedPosts, useJournalReadSession } from '../../lib/journal';
+import Comments from '../../components/journal/Comments';
 import { Avatar, EmptyState, Icon, IconButton, LaurelSprig, Photo, PressableScale, Screen, ScreenHeader, Scrim, T, Wordmark, useResponsive } from '../../components/ui';
 
 const READ_WIDTH = 600;
 const SEP = StyleSheet.hairlineWidth * 2;
 
-function Block({ b }) {
-  if (typeof b === 'string') return <T v="article" style={styles.p}>{b}</T>;
+// Satır içi **kalın**.
+const Inline = ({ text }) =>
+  parseInline(text).map((sp, i) =>
+    sp.bold ? (
+      <Text key={i} style={styles.bold}>
+        {sp.text}
+      </Text>
+    ) : (
+      sp.text
+    ),
+  );
+
+function Block({ b, width }) {
+  if (typeof b === 'string')
+    return (
+      <T v="article" style={styles.p}>
+        <Inline text={b} />
+      </T>
+    );
+  if (!b || typeof b !== 'object') return null;
   if (b.h) return <T v="headline" accessibilityRole="header" style={styles.h}>{b.h}</T>;
   if (b.quote)
     return (
@@ -22,13 +47,31 @@ function Block({ b }) {
         <T v="quote">“{b.quote}”</T>
       </View>
     );
+  if (Array.isArray(b.list))
+    return (
+      <View style={styles.list}>
+        {b.list.map((item, i) => (
+          <View key={i} style={styles.li}>
+            <View style={styles.bullet} />
+            <T v="article" style={{ flex: 1 }}>
+              <Inline text={item} />
+            </T>
+          </View>
+        ))}
+      </View>
+    );
+  if (typeof b.img === 'string' && /^https:\/\//.test(b.img)) {
+    // Panel ölçüyü kaydeder → yer tutucu doğru oranda açılır, metin zıplamaz.
+    const ratio = b.w > 0 && b.h > 0 ? b.w / b.h : 4 / 5;
+    return <Image source={{ uri: b.img }} resizeMode="cover" accessibilityIgnoresInvertColors style={[styles.img, { width, aspectRatio: ratio }]} />;
+  }
   return null;
 }
 
 function Related({ p }) {
   return (
     <PressableScale
-      onPress={() => router.replace(`/blog/${p.id}`)}
+      onPress={() => router.replace({ pathname: '/blog/[id]', params: { id: p.id, from: 'related' } })}
       scaleTo={0.99}
       hapticKind="select"
       accessibilityLabel={`${p.category}. ${p.title}. ${p.minutes} dakikalık okuma.`}
@@ -46,11 +89,30 @@ function Related({ p }) {
 }
 
 export default function BlogPost() {
-  const { id } = useLocalSearchParams();
+  const { id, from } = useLocalSearchParams();
   const insets = useSafeAreaInsets();
   const { isTablet, width } = useResponsive();
+  const { height: winH } = useWindowDimensions();
   const { posts, business } = useCatalog();
   const p = posts.find((x) => x.id === id);
+
+  // Açılış olayı (yazı başına bir kez) + okuma oturumu.
+  const viewed = useRef(null);
+  useEffect(() => {
+    if (!p?.id || viewed.current === p.id) return;
+    viewed.current = p.id;
+    track(EVT.POST_VIEWED, { post_id: p.id, category: p.category, from: from ? String(from) : 'link' });
+  }, [p?.id, p?.category, from]);
+  const reportDepth = useJournalReadSession(p);
+  // Gövdenin içerikteki konumu: body (Screen içi) + paragraflar (body içi).
+  const bodyY = useRef(0);
+  const parasY = useRef(0);
+  const parasH = useRef(0);
+  const depthAt = (scrollY, viewportH) => {
+    if (!parasH.current) return;
+    const seen = scrollY + viewportH - (bodyY.current + parasY.current);
+    reportDepth(Math.max(0, Math.min(100, (seen / parasH.current) * 100)));
+  };
 
   if (!p) {
     return (
@@ -60,8 +122,8 @@ export default function BlogPost() {
     );
   }
 
-  const others = posts.filter((x) => x.id !== p.id);
-  const related = others.slice(0, 2);
+  const related = relatedPosts(posts, p, 2);
+  const readW = Math.min(isTablet ? READ_WIDTH : width - 40, READ_WIDTH);
   // telefonda kapak ekran kenarına taşar; tablette okuma sütununa oturur
   const heroH = isTablet ? 420 : Math.round(Math.min(width * 1.05, 480));
   const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
@@ -69,7 +131,12 @@ export default function BlogPost() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       {!isTablet ? <StatusBar style="light" /> : null}
-      <Screen topInset={false} contentStyle={isTablet ? { paddingTop: insets.top + space.huge } : null}>
+      <Screen
+        topInset={false}
+        contentStyle={isTablet ? { paddingTop: insets.top + space.huge } : null}
+        keyboard
+        onScroll={(e) => depthAt(e.nativeEvent.contentOffset.y, e.nativeEvent.layoutMeasurement.height)}
+      >
         <Photo
           source={imageSource(p)}
           accessibilityLabel={`Kapak fotoğrafı: ${p.title}`}
@@ -78,7 +145,7 @@ export default function BlogPost() {
           {!isTablet ? <Scrim position="top" /> : null}
         </Photo>
 
-        <View style={[styles.body, !isTablet && styles.sheet]}>
+        <View style={[styles.body, !isTablet && styles.sheet]} onLayout={(e) => (bodyY.current = e.nativeEvent.layout.y)}>
           <View style={styles.meta}>
             <T v="overline" style={{ color: colors.accentText }}>{p.category}</T>
             <View style={styles.metaDot} />
@@ -96,14 +163,27 @@ export default function BlogPost() {
             </View>
           </View>
 
-          {(p.paragraphs || []).map((b, i) => (
-            <Block key={i} b={b} />
-          ))}
+          <View
+            onLayout={(e) => {
+              parasY.current = e.nativeEvent.layout.y;
+              parasH.current = e.nativeEvent.layout.height;
+              depthAt(0, winH); // kısa yazı ilk ekranda bitiyorsa
+            }}
+          >
+            {(p.paragraphs || []).map((b, i) => (
+              <Block key={i} b={b} width={readW} />
+            ))}
+          </View>
 
           <View style={styles.signoff} accessible accessibilityLabel={`${business.name}. ${business.slogan}`}>
             <LaurelSprig size={26} color={colors.sage} />
             <Wordmark size="xs" align="center" />
             <T v="caption" style={{ textAlign: 'center' }}>{business.slogan}</T>
+          </View>
+
+          {/* Yazı sonu soru + yorumlar */}
+          <View style={styles.comments}>
+            <Comments postId={p.id} question={p.question?.trim() || DEFAULT_QUESTION} />
           </View>
 
           {related.length ? <T v="overline" accessibilityRole="header" style={styles.moreTitle}>Journal'dan</T> : null}
@@ -133,6 +213,12 @@ const styles = StyleSheet.create({
   p: { marginTop: space.lg },
   h: { marginTop: space.xxl, color: colors.textStrong, fontSize: 19, lineHeight: 26 },
   quote: { marginTop: space.xl, marginBottom: space.xs, paddingLeft: space.lg, borderLeftWidth: 3, borderLeftColor: colors.accent },
+  bold: { fontFamily: fonts.bold, color: colors.textStrong },
+  list: { marginTop: space.md, gap: space.xs },
+  li: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
+  bullet: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.accent, marginTop: 12 },
+  img: { marginTop: space.lg, alignSelf: 'center', maxWidth: '100%', borderRadius: radius.lg, backgroundColor: colors.surfaceOat },
+  comments: { marginTop: space.huge, paddingTop: space.xl, borderTopWidth: SEP, borderTopColor: colors.hairline },
   signoff: { alignItems: 'center', gap: space.xs, marginTop: space.huge },
   moreTitle: { marginTop: space.huge, marginBottom: space.xs },
   related: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm, minHeight: 88, borderTopWidth: SEP, borderTopColor: colors.hairline },

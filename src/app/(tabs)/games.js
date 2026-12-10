@@ -12,6 +12,9 @@ import { useCatalog } from '../../state/catalog';
 import { Icon, IconButton, Scrim, LaurelSprig, ListGroup, ListRow, PageTitle, PressableScale, ProgressBar, Screen, SectionHeader, Skeleton, T, useResponsive } from '../../components/ui';
 import { RankRow } from '../../components/Podium';
 import { GAME_POSTER_ART, GAME_POSTER_ART_WIDE } from '../../games/posters';
+import { useGameLobby } from '../../lib/gameLobby';
+import { FalPromo } from '../../components/FalParts';
+import DailyQuests from '../../components/DailyQuests';
 
 const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 const fmt = (n) => n.toLocaleString('tr-TR');
@@ -37,7 +40,8 @@ function daysLeftInMonth() {
 }
 
 // Afiş görseli; afiş yoksa oyun rengi + ikonla sakin bir yer tutucu
-function PosterArt({ g, source, style, scrim = true }) {
+function PosterArt({ g, source: builtIn, style, scrim = true }) {
+  const source = useGameLobby().artFor(g.id) || builtIn; // panelden yüklenen lobi görseli önce
   return (
     <View style={[styles.art, style, !source && { backgroundColor: g.colors?.[0] || colors.surfaceInverse }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {source ? (
@@ -141,10 +145,11 @@ function PrizeCard() {
   const { games, prize } = useCatalog();
   const month = MONTHS[new Date().getMonth()];
   const n = games.filter((g) => g.prize).length;
-  const daysLeft = daysLeftInMonth();
+  const lobby = useGameLobby(); // panelde ayarlanan ödül zamanı (game_award_schedule)
+  const daysLeft = lobby.daysLeft ?? daysLeftInMonth();
   const now = new Date();
   const total = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-  const elapsed = Math.max(0, Math.min(1, (total - daysLeft) / total));
+  const elapsed = lobby.elapsed ?? Math.max(0, Math.min(1, (total - daysLeft) / total));
   if (!n) return null;
   return (
     <PressableScale
@@ -271,10 +276,14 @@ export default function Games() {
 
       <LeaderPreview />
 
+      {/* Fal & günlük görev (Koordinat oyun lobisi girişi) */}
+      <FalPromo style={{ marginTop: space.xxl }} />
+      <DailyQuests style={{ marginTop: space.md }} />
+
       <View style={styles.note}>
         <Icon name="info" size={16} color={colors.textSecondary} />
         <T v="footnote" style={{ flex: 1 }}>
-          Skorların aylık tabloya otomatik işlenir. Tablo her ayın ilk günü sıfırlanır, ödül kazananın kartına tanımlanır.
+          Skorların dönem tablosuna otomatik işlenir. Ödül zamanı geldiğinde tablo sıfırlanır, ödül kazananın kartına tanımlanır.
         </T>
       </View>
     </Screen>

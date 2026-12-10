@@ -76,7 +76,11 @@ export default function Achievements() {
   const gap = space.sm;
   const cellW = Math.floor((contentWidth - gap * (cols - 1)) / cols);
 
-  const tiers = useMemo(() => [...catalogTiers].sort((a, b) => a.min - b.min), [catalogTiers]);
+  // Öğrenci seviyesi kahveyle kazanılmaz: yalnız o seviyedeki (onaylı öğrenci) kullanıcının yolculuğunda görünür.
+  const tiers = useMemo(
+    () => [...catalogTiers].filter((t) => !t.student || t.id === tier.id).sort((a, b) => a.min - b.min),
+    [catalogTiers, tier.id],
+  );
   // Rozet ilerlemesi sunucu ölçütlerinden (get_my_state → metrics) hesaplanır.
   const list = useMemo(
     () =>
@@ -103,7 +107,7 @@ export default function Achievements() {
           </View>
           <View style={{ flex: 1 }}>
             <T v="title" accessibilityRole="header">{tier.name} üye</T>
-            <T v="footnote">{tier.perk}</T>
+            <T v="footnote">{[tier.perk, tier.discount > 0 ? `%${tier.discount} indirim` : null].filter(Boolean).join(' · ')}</T>
           </View>
         </View>
         <ProgressBar
