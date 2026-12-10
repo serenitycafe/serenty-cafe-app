@@ -94,7 +94,35 @@ select vault.create_secret('<CRON_SECRET_DEGERI>', 'cron_secret');
 ```
 
 İşler: `serenity-dispatch` (her dakika: zamanı gelen bildirimler ve kişisel push kuyruğu), `serenity-daily`
-(her gün 07:05 UTC: doğum günü kutlaması, geçen ayın oyun birincilerine ödül, eski kayıt temizliği).
+(her gün 07:05 UTC: doğum günü kutlaması, geçen ayın oyun birincilerine ödül, eski kayıt temizliği),
+`serenity-media-gc` (her ayın 1'i 03:30 UTC: R2'de kullanılmayan görsellerin temizliği — aşağıda).
+
+### Görsel bakımı (Cloudflare R2)
+
+Panelden yüklenen görseller R2'de durur (`https://serenitycafetr.com/media/…`). Ayda bir
+`public.run_media_gc()` veritabanındaki tüm metin/JSON sütunlarını tarar, geçen `/media/…` adreslerinin
+listesini sitenin worker'ına gönderir; worker listede olmayan görselleri siler. Güvenlik:
+30 günden yeni görsele dokunulmaz; kullanılmayan görsel önce işaretlenir, en az 25 gün sonraki bakımda
+hâlâ kullanılmıyorsa silinir (≈2 ay); veritabanı boş görünürse ya da görsellerin yarısından fazlası
+silinecekse hiçbir şey silinmez.
+
+```bash
+GS=$(openssl rand -hex 32) && echo "$GS"
+```
+
+1. Cloudflare → Workers → `serenty-landing` → **Settings → Variables and Secrets → Add → Secret**:
+   ad `MEDIA_GC_SECRET`, değer yukarıdaki.
+2. SQL Editor (aynı değerle):
+
+```sql
+select vault.create_secret('<MEDIA_GC_SECRET_DEGERI>', 'media_gc_secret');
+-- isteğe bağlı, varsayılan https://serenitycafetr.com:
+-- select vault.create_secret('https://serenitycafetr.com', 'site_url');
+```
+
+Silmeden deneme: `select public.run_media_gc(true);` → sonuç:
+`select status_code, content from net._http_response order by id desc limit 1;`
+(Bilerek toplu silme: `select public.run_media_gc(false, true);`)
 
 ## 7. İlk yönetici
 
