@@ -1,10 +1,11 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GAME_HTML } from '../../games/html';
 import GameView from '../../components/GameView';
+import { beginGameSession } from '../../lib/health/healthOps';
 import { toast } from '../../lib/toast';
 import { submitScore, useApp, useAppStore } from '../../state/AppState';
 import { useCatalog } from '../../state/catalog';
@@ -19,6 +20,15 @@ export default function GameScreen() {
   // Panelden kapatılan oyun açılmaz.
   const active = games.some((g) => g.id === id);
   const raw = active ? GAME_HTML[id] : null;
+
+  // Uygulama Sağlığı: oyun oturumu (yükleme süresi/hatası, süre, skor sonucu).
+  const session = useRef(null);
+  useEffect(() => {
+    if (!raw || typeof id !== 'string') return undefined;
+    const s = beginGameSession(id);
+    session.current = s;
+    return () => s.end();
+  }, [raw, id]);
 
   // Oyun yalnızca açılışta bir kez kurulur (skor değişince yeniden yüklenmesin)
   const html = useMemo(() => {
@@ -69,7 +79,12 @@ export default function GameScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.forest }}>
       <StatusBar style="light" hidden />
-      <GameView html={html} onMessage={onMessage} />
+      <GameView
+        html={html}
+        onMessage={onMessage}
+        onLoad={() => session.current?.loaded(true)}
+        onLoadError={(reason) => session.current?.loaded(false, reason)}
+      />
     </View>
   );
 }

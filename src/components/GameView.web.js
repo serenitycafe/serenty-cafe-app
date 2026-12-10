@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { colors } from '../theme';
 
 // Web: oyun HTML'i iframe (srcDoc) içinde çalışır; iletişim window.postMessage ile.
-export default function GameView({ html, onMessage }) {
+export default function GameView({ html, onMessage, onLoad }) {
   const ref = useRef(null);
   const cb = useRef(onMessage);
   cb.current = onMessage;
@@ -21,6 +21,7 @@ export default function GameView({ html, onMessage }) {
       srcDoc={html}
       style={{ border: 0, width: '100%', height: '100%', display: 'block', background: colors.forest }}
       allow="autoplay"
+      onLoad={onLoad ? () => onLoad() : undefined}
     />
   );
 }

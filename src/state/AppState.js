@@ -12,6 +12,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 
 import { rpc, run } from '../lib/api';
+import { noteScoreOutcome, withOp } from '../lib/health/healthOps';
 import { supabase } from '../lib/supabase';
 import { tierFor, useCatalogStore } from './catalog';
 import { setHapticsEnabled } from '../components/ui';
@@ -176,7 +177,7 @@ export async function toggleFavorite(productId) {
 }
 
 export async function spinWheel() {
-  const r = await rpc('spin_wheel');
+  const r = await withOp('wheel_spin', () => rpc('spin_wheel'));
   if (r?.ok) {
     store().patch((s) => ({ wheelNextAt: r.next_at, coupons: r.coupon ? [r.coupon, ...s.coupons] : s.coupons }));
     resync();
@@ -187,18 +188,19 @@ export async function spinWheel() {
 }
 
 export async function claimQr(token, mode = 'stamp', couponId = null) {
-  const r = await rpc('claim_qr_token', { p_token: token, p_mode: mode, p_coupon: couponId });
+  const op = mode === 'redeem' ? 'qr_redeem_free' : mode === 'coupon' ? 'qr_coupon' : 'qr_earn';
+  const r = await withOp(op, () => rpc('claim_qr_token', { p_token: token, p_mode: mode, p_coupon: couponId }));
   if (r?.ok) await resync();
   return r;
 }
 
 export async function giftFreeCoffee(memberCode, note) {
-  const r = await rpc('gift_free_coffee', { p_member_code: memberCode, p_note: note || null });
+  const r = await withOp('gift_send', () => rpc('gift_free_coffee', { p_member_code: memberCode, p_note: note || null }));
   if (r?.ok) await resync();
   return r;
 }
 
-export const lookupMember = (memberCode) => rpc('lookup_member', { p_member_code: memberCode });
+export const lookupMember = (memberCode) => withOp('gift_lookup', () => rpc('lookup_member', { p_member_code: memberCode }));
 
 export async function applyInviteCode(code) {
   const r = await rpc('apply_invite_code', { p_code: String(code || '').trim().toUpperCase() });
@@ -207,7 +209,14 @@ export async function applyInviteCode(code) {
 }
 
 export async function submitScore(gameId, score) {
-  const r = await rpc('submit_game_score', { p_game: gameId, p_score: Math.floor(score) });
+  let r;
+  try {
+    r = await withOp('score_submit', () => rpc('submit_game_score', { p_game: gameId, p_score: Math.floor(score) }), { game: gameId });
+    noteScoreOutcome(gameId, r?.ok ? 'ok' : 'rejected');
+  } catch (e) {
+    noteScoreOutcome(gameId, 'error');
+    throw e;
+  }
   if (r?.ok) store().patch((s) => ({ best: { ...s.best, [gameId]: r.best } }));
   return r;
 }

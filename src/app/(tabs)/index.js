@@ -14,6 +14,7 @@ import { GAME_POSTER_ART_WIDE } from '../../games/posters';
 import { GAME_PREVIEWS } from '../../games/previews';
 import { Icon, IconButton, LaurelSprig, PageDots, Photo, PressableScale, ProgressBar, Screen, Scrim, SectionHeader, T, Wordmark, useResponsive } from '../../components/ui';
 import WheelPromo from '../../components/WheelPromo';
+import { useHomePerf } from '../../lib/health/telemetry';
 import LoyaltyCard from '../../components/LoyaltyCard';
 
 
@@ -307,6 +308,7 @@ function VisitRow({ icon, title, subtitle, onPress, label, hint, right }) {
 /* ----------------------------------------------------------------- ekran */
 
 export default function Home() {
+  useHomePerf(); // Uygulama Sağlığı: açılış süresi
   const { unread, totalCoffees, freeCoffees, tier, nextTier, user } = useApp();
   const { offers: allOffers, tiers, tryNext, products, stories, posts, journal, business, prize, games } = useCatalog();
   const { isTablet, contentWidth, width } = useResponsive();
