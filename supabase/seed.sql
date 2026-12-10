@@ -359,7 +359,7 @@ Verilerinizi **satmayız** ve reklam amaçlı paylaşmayız. Yalnızca hizmeti s
 - **Expo (650 Industries, Inc.)** — push bildirimlerinin cihazınıza iletilmesi (bildirim jetonu ve bildirim içeriği).
 - **Apple Inc.** — Apple ile Giriş Yap, iOS bildirim altyapısı (APNs) ve App Store üzerinden dağıtım.
 - **Google LLC** — Google ile Oturum Aç, Android bildirim altyapısı (Firebase Cloud Messaging) ve Google Play üzerinden dağıtım.
-- **Vercel Inc.** — bu web sitesinin ve kafe yönetim panelinin barındırılması.
+- **Cloudflare, Inc.** — bu web sitesinin ve kafe yönetim panelinin barındırılması ve içerik dağıtım ağı (CDN).
 
 Bunların dışında verilerinizi yalnızca kanunen yetkili kamu kurum ve kuruluşlarına (ör. mahkemeler, savcılıklar, Kişisel Verileri Koruma Kurumu) hukuka uygun bir talep olduğunda paylaşırız.
 
@@ -407,7 +407,7 @@ Hangi verilerin silindiği ve hangilerinin ne kadar saklandığı [Hesap Silme](
 
 ## 14. Web sitesi ve çerezler
 
-Bu web sitesi çerez kullanmaz, ziyaretçi analitiği veya reklam izleyicisi içermez ve yazı tiplerini kendi sunucusundan yükler. Barındırma sağlayıcımız Vercel, güvenlik ve hizmetin işletilmesi için sunucu kayıtları (IP adresi, tarayıcı bilgisi, istek zamanı) tutar. Ayrıntılar: [Çerez Politikası](/cerez-politikasi/).
+Bu web sitesi çerez kullanmaz, ziyaretçi analitiği veya reklam izleyicisi içermez ve yazı tiplerini kendi sunucusundan yükler. Barındırma sağlayıcımız Cloudflare, güvenlik ve hizmetin işletilmesi için sunucu kayıtları (IP adresi, tarayıcı bilgisi, istek zamanı) tutar. Ayrıntılar: [Çerez Politikası](/cerez-politikasi/).
 
 ## 15. Değişiklikler
 
@@ -479,7 +479,7 @@ Hizmeti sunabilmek için kişisel verileriniz, veri işleyen sıfatıyla çalı�
 - **650 Industries, Inc. (Expo)** (ABD) — push bildirimlerinin iletilmesi; bildirim jetonu, cihaz platformu ve bildirim içeriği.
 - **Apple Inc.** (ABD) — Apple ile Giriş Yap ve Apple Push Notification service (APNs); hesap kimliği, bildirim jetonu ve içeriği.
 - **Google LLC** (ABD) — Google ile Oturum Aç ve Firebase Cloud Messaging (FCM); hesap kimliği, bildirim jetonu ve içeriği.
-- **Vercel Inc.** (ABD) — web sitesinin ve yönetim panelinin barındırılması; sunucu kayıtları ve panel üzerinden görüntülenen veriler.
+- **Cloudflare, Inc.** (ABD) — web sitesinin ve yönetim panelinin barındırılması ve içerik dağıtım ağı; sunucu kayıtları ve panel üzerinden görüntülenen veriler.
 
 Bu aktarımlar, 7499 sayılı Kanun ile değişik Kanun''un 9. maddesi uyarınca; aktarılan ülke hakkında Kurul''un yeterlilik kararı bulunmaması nedeniyle, **Kurul''ca ilan edilen standart sözleşmelerin** imzalanması ve imzadan itibaren beş iş günü içinde Kurum''a bildirilmesi suretiyle, Kanun''un 5. maddesindeki işleme şartlarından birine dayanılarak ve Kanun''un 9. maddesinde öngörülen uygun güvenceler sağlanarak yapılır.
 
@@ -579,7 +579,7 @@ Uygulamadaki izin kutusunu işaretleyerek: bu metni okuduğumu ve anladığımı
 
 ## 1. Kısaca
 
-**Bu web sitesi çerez kullanmaz.** Ziyaretçi analitiği, reklam, sosyal medya eklentisi, harita gömmesi veya başka bir izleme aracı yoktur. Bu nedenle sitede çerez izni penceresi göstermiyoruz.
+**Bu web sitesi analitik, reklam veya izleme çerezi kullanmaz.** Ziyaretçi analitiği, reklam, sosyal medya eklentisi, harita gömmesi veya başka bir izleme aracı yoktur. Yalnız barındırma sağlayıcımızın güvenlik koruması, gerektiğinde zorunlu bir güvenlik çerezi yerleştirebilir (aşağıda 3. bölüm). Zorunlu çerezler için izin gerekmediğinden sitede çerez izni penceresi göstermiyoruz.
 
 ## 2. Çerez nedir
 
@@ -587,11 +587,12 @@ Uygulamadaki izin kutusunu işaretleyerek: bu metni okuduğumu ve anladığımı
 
 ## 3. Web sitesinde kullanılan teknolojiler
 
-- **Çerez:** yok.
+- **Çerez:** analitik, reklam veya izleme çerezi yok; yalnız gerektiğinde Cloudflare güvenlik çerezi (aşağıda).
 - **Tarayıcı depolaması (localStorage, sessionStorage):** kullanılmaz.
 - **Analitik ve reklam izleyicileri:** yok.
 - **Üçüncü taraf içerik:** Site yazı tiplerini ve görselleri kendi sunucusundan yükler; Google Fonts, harita veya video gömmesi kullanılmaz. Sitedeki Instagram, Google Haritalar, App Store ve Google Play bağlantıları yalnızca siz tıkladığınızda ilgili siteyi açar; bu sitelerin çerez uygulamaları kendi politikalarına tabidir.
-- **Sunucu kayıtları:** Siteyi barındıran Vercel Inc., güvenlik, kötüye kullanımın önlenmesi ve hizmetin işletilmesi için her istekte IP adresi, tarayıcı bilgisi, istenen sayfa ve zaman gibi teknik kayıtları kısa süreyle tutar. Bu kayıtlar çerez değildir ve sizi tanımlamak veya izlemek için kullanılmaz.
+- **Sunucu kayıtları:** Siteyi barındıran Cloudflare, Inc., güvenlik, kötüye kullanımın önlenmesi ve hizmetin işletilmesi için her istekte IP adresi, tarayıcı bilgisi, istenen sayfa ve zaman gibi teknik kayıtları kısa süreyle tutar. Bu kayıtlar çerez değildir ve sizi tanımlamak veya izlemek için kullanılmaz.
+- **Güvenlik çerezi (yalnız gerektiğinde):** Cloudflare, siteyi otomatik saldırılara karşı korurken şüpheli trafik algıladığında tarayıcınıza kısa ömürlü, zorunlu bir güvenlik çerezi (ör. `__cf_bm`, `cf_clearance`) yerleştirebilir. Bu çerezler yalnız bot trafiğini ayırt etmek için kullanılır; reklam veya izleme amacı taşımaz.
 
 İleride sitede çerez veya analitik aracı kullanmaya karar verirsek, zorunlu olmayanlar için önceden açık rızanızı alacak bir izin mekanizması ekler ve bu politikayı güncelleriz.
 
@@ -610,7 +611,7 @@ Kafe personelinin kullandığı yönetim paneli ayrı ve kamuya kapalı bir uygu
 
 ## 6. Tercihlerinizi yönetme
 
-Tarayıcınızın ayarlarından çerezleri ve site verilerini dilediğiniz zaman silebilir veya engelleyebilirsiniz; bu Site çerez kullanmadığından deneyiminiz değişmez.
+Tarayıcınızın ayarlarından çerezleri ve site verilerini dilediğiniz zaman silebilir veya engelleyebilirsiniz; bu Site analitik veya izleme çerezi kullanmadığından deneyiminiz değişmez (güvenlik çerezini engellerseniz bazı durumlarda ek doğrulama istenebilir).
 
 ## 7. İletişim
 
