@@ -4,8 +4,10 @@
 // Ortam: OPENAI_API_KEY (zorunlu) · SMART_AI_MODEL (vars. gpt-4o)
 // =============================================================================
 
+import { fillItem, loadLoyaltyItem } from '../_shared/loyaltyItem.ts';
+
 export const TEXT_MODEL = Deno.env.get('SMART_AI_MODEL') || 'gpt-4o';
-export const BUSINESS = 'Serenity Cafe (Türkiye\'de bir kahve dükkânı; sadakat uygulaması: kasada QR okut → yaprak, Huzur Kartı dolunca ücretsiz kahve)';
+export const BUSINESS = 'Serenity Cafe (Türkiye\'de bir kahve dükkânı; sadakat uygulaması: kasada QR okut → yaprak, Huzur Kartı dolunca ücretsiz {urun})';
 
 export class AiConfigError extends Error {}
 
@@ -15,9 +17,12 @@ function key() {
   return k;
 }
 
-/** Sistem + kullanıcı mesajı → JSON nesne. Zaman aşımı 60 sn. */
+/** Sistem + kullanıcı mesajı → JSON nesne. Zaman aşımı 60 sn. {urun…} yer tutucuları ödül ürünüyle doldurulur. */
 // deno-lint-ignore no-explicit-any
 export async function chatJSON(system: string, user: string, temperature = 0.7, model = TEXT_MODEL): Promise<any> {
+  const item = await loadLoyaltyItem();
+  system = fillItem(system, item);
+  user = fillItem(user, item);
   const res = await fetch('https://api.openai.com/v1/chat/completions', {
     method: 'POST',
     signal: AbortSignal.timeout(60_000),

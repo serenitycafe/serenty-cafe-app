@@ -1,5 +1,5 @@
 // Serenity Arcade: afiş (key-art) ağırlıklı oyun galerisi.
-// Hiyerarşi: aylık ödül kartı (6 oyunda 1. olan kahve kazanır) → ayın oyunu (16:9 afiş) → tüm oyunlar (3:4 afiş
+// Hiyerarşi: aylık ödül kartı (6 oyunda 1. olan ödül ürününü kazanır) → ayın oyunu (16:9 afiş) → tüm oyunlar (3:4 afiş
 // ızgarası, her kartta ödül rozeti) → liderlik özeti.
 // Afişler (GAME_POSTER_ART*) metinsizdir; okunurluk için alt kısma RN Scrim çizilir, başlıklar native çizilir
 // (Dynamic Type + ekran okuyucu).
@@ -9,6 +9,7 @@ import { router } from 'expo-router';
 import { colors, elevation, fonts, radius, space } from '../../theme';
 import { useApp, useLeaderboard } from '../../state/AppState';
 import { useCatalog } from '../../state/catalog';
+import { fillItem, useItemText } from '../../lib/loyaltyItem';
 import { Icon, IconButton, Scrim, LaurelSprig, ListGroup, ListRow, PageTitle, PressableScale, ProgressBar, Screen, SectionHeader, Skeleton, T, useResponsive } from '../../components/ui';
 import { RankRow } from '../../components/Podium';
 import { GAME_POSTER_ART, GAME_POSTER_ART_WIDE } from '../../games/posters';
@@ -58,18 +59,19 @@ function PosterArt({ g, source: builtIn, style, scrim = true }) {
   );
 }
 
-// Ödül rozeti: bu oyunda ayın 1.'si ücretsiz kahve kazanır (GAMES[].prize)
+// Ödül rozeti: bu oyunda ayın 1.'si ücretsiz ödül ürünü kazanır (GAMES[].prize)
 function PrizeBadge({ style }) {
+  const tx = useItemText();
   return (
     <View style={[styles.badge, style]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Icon name="coffee" size={12} color={colors.forest} strokeWidth={2.2} />
       <T v="caption" numberOfLines={1} maxFontSizeMultiplier={1.2} style={styles.badgeText}>
-        1.'ye ücretsiz kahve
+        {tx("1.'ye ücretsiz {urun}")}
       </T>
     </View>
   );
 }
-const prizeA11y = (g) => (g.prize ? ' Bu oyunda ayın birincisi ücretsiz kahve kazanır.' : '');
+const prizeA11y = (g) => (g.prize ? fillItem(' Bu oyunda ayın birincisi ücretsiz {urun} kazanır.') : '');
 
 function FeaturedHero({ bestScore }) {
   const { game: g, month } = useFeatured();
@@ -140,9 +142,10 @@ function PosterTile({ g, width, bestScore }) {
   );
 }
 
-// Sayfanın en üstündeki yatay ödül kartı: 6 oyunun her birinde ayın 1.'si kahve kazanır
+// Sayfanın en üstündeki yatay ödül kartı: 6 oyunun her birinde ayın 1.'si ödül ürününü kazanır
 function PrizeCard() {
   const { games, prize } = useCatalog();
+  const tx = useItemText();
   const month = MONTHS[new Date().getMonth()];
   const n = games.filter((g) => g.prize).length;
   const lobby = useGameLobby(); // panelde ayarlanan ödül zamanı (game_award_schedule)
@@ -155,7 +158,7 @@ function PrizeCard() {
     <PressableScale
       onPress={() => router.push('/leaderboard')}
       scaleTo={0.98}
-      accessibilityLabel={`${month} ödülü: ${n} oyunun her birinde ayın birincisi ücretsiz kahve kazanır. Ödüllerin dağıtımına ${daysLeft} gün kaldı.`}
+      accessibilityLabel={`${month} ödülü: ${n} oyunun her birinde ayın birincisi ${tx('ücretsiz {urun}')} kazanır. Ödüllerin dağıtımına ${daysLeft} gün kaldı.`}
       accessibilityHint="Liderlik tablosunu açar"
       style={styles.prize}
     >
@@ -172,7 +175,7 @@ function PrizeCard() {
             {`${month} ödülü · ${daysLeft} gün kaldı`}
           </T>
           <T v="headline" style={styles.prizeTitle}>
-            {`${n} oyunda 1. olan kahve kazanır`}
+            {tx(`${n} oyunda 1. olan {urun} kazanır`)}
           </T>
           <T v="footnote" style={{ color: colors.textOnInverseSecondary }}>
             {prize?.sub || prize?.title}

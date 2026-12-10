@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { colors, fonts, motion, radius, space } from '../theme';
 import { rpc } from '../lib/api';
 import { toast } from '../lib/toast';
+import { fillItem } from '../lib/loyaltyItem';
 import { relTime, serverNow, useAppStore } from '../state/AppState';
 import { Button, EmptyState, Icon, IconButton, PressableScale, Screen, ScreenHeader, Skeleton, T } from '../components/ui';
 
@@ -28,14 +29,14 @@ const startOfToday = () => {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 };
 
-// Sunucu satırı → liste öğesi
+// Sunucu satırı → liste öğesi (panel metnindeki {urun…} yer tutucuları ödül ürünüyle doldurulur)
 const toItem = (n) => ({
   id: n.id,
   kind: n.type,
   icon: n.icon,
-  title: n.title || '',
-  subtitle: n.subtitle || '',
-  text: n.body || '',
+  title: fillItem(n.title || ''),
+  subtitle: fillItem(n.subtitle || ''),
+  text: fillItem(n.body || ''),
   image: safeImage(n.image_url),
   link: safeLink(n.link_url),
   href: safeHref(n.href),

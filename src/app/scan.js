@@ -8,6 +8,7 @@ import { colors, fonts, layout, radius, space } from '../theme';
 import { claimQr, useApp, useWheel } from '../state/AppState';
 import { getCatalog, prizeById } from '../state/catalog';
 import { errorMessage } from '../lib/api';
+import { fillItem, useLoyaltyItem } from '../lib/loyaltyItem';
 import { Button, Icon, IconButton, Tag, haptic } from '../components/ui';
 import Celebrate from '../components/Celebrate';
 import { BIRTHDAY_ERRORS, claimBirthdayQr, useBirthdayReward } from '../lib/birthday';
@@ -31,7 +32,7 @@ const ERRORS = {
   used: { title: 'Bu kod kullanılmış', text: 'Kasadan yeni bir kod göstermesini iste.' },
   already_yours: { title: 'Bu kodu zaten okuttun', text: 'Yaprağın kartına işlendi. Yeni sipariş için kasadan yeni kod iste.' },
   expired: { title: 'Kodun süresi doldu', text: 'Kasadaki kod birkaç dakikada bir yenilenir. Güncel kodu okut.' },
-  no_reward: { title: 'Ücretsiz kahven yok', text: 'Kartın dolunca ücretsiz kahven hesabına tanımlanır.' },
+  no_reward: { title: 'Ücretsiz {urun.poss2} yok', text: 'Kartın dolunca ücretsiz {urun.poss2} hesabına tanımlanır.' },
   coupon_not_found: { title: 'Kupon bulunamadı', text: 'Bu kupon hesabında görünmüyor.' },
   coupon_used: { title: 'Kupon kullanılmış', text: 'Bu kupon daha önce kullanılmış.' },
   coupon_expired: { title: 'Kuponun süresi dolmuş', text: 'Yarın çarkı yeniden çevirip yeni kupon kazanabilirsin.' },
@@ -44,12 +45,13 @@ const ERRORS = {
 const couponPrize = (c) => c?.prize || prizeById(c?.prizeId) || { title: 'İndirim kuponu', value: '%', icon: 'ticket-percent' };
 
 // Kasadaki dönen, tek kullanımlık QR kodu okutulur. Mod müşteride seçilir:
-// stamp: yaprak · redeem: ücretsiz kahve kullan · coupon: çark kuponu kullan.
+// stamp: yaprak · redeem: ücretsiz ödül ürünü kullan · coupon: çark kuponu kullan.
 export default function Scan() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams();
   const focused = useIsFocused();
   const { freeCoffees } = useApp();
+  const item = useLoyaltyItem();
   const { active } = useWheel();
   // Doğum günü pastası hakkı (bugün doğum günüyse ve şartları sağlıyorsa).
   const birthday = useBirthdayReward();
@@ -100,7 +102,8 @@ export default function Scan() {
 
   const fail = (code, message) => {
     haptic('error');
-    const e = ERRORS[code] || { title: 'İşlem yapılamadı', text: message || 'Tekrar dener misin?' };
+    const raw = ERRORS[code] || { title: 'İşlem yapılamadı', text: message || 'Tekrar dener misin?' };
+    const e = { title: fillItem(raw.title, item), text: fillItem(raw.text, item) };
     setError(e);
     setState('error');
     AccessibilityInfo.announceForAccessibility?.(`${e.title}. ${e.text}`);
@@ -127,7 +130,7 @@ export default function Scan() {
       if (r.mode === 'birthday') setResult({ kind: 'birthday' });
       else if (r.mode === 'redeem') setResult({ kind: 'redeem' });
       else if (r.mode === 'coupon') setResult({ kind: 'coupon', text: `Kuponun kullanıldı: ${r.prize?.title || couponPrize(coupon).title}. Afiyet olsun!` });
-      else if (r.completed) setResult({ kind: 'full', text: r.rewards_earned > 1 ? `${r.rewards_earned} ücretsiz kahve hesabına tanımlandı.` : undefined });
+      else if (r.completed) setResult({ kind: 'full', text: r.rewards_earned > 1 ? `${r.rewards_earned} ücretsiz ${item.name} hesabına tanımlandı.` : undefined });
       else {
         const bonus = r.referral_bonus > 0 ? ` Davet hediyesi olarak +${r.referral_bonus} yaprak da eklendi.` : '';
         const goal = r.goal || 8;
@@ -181,9 +184,9 @@ export default function Scan() {
     claim(token);
   };
 
-  const label = mode === 'birthday' ? 'Doğum günü ikramı' : mode === 'coupon' && coupon ? `${couponPrize(coupon).value} kupon` : mode === 'redeem' ? 'Ücretsiz kahve' : 'Yaprak kazan';
+  const label = mode === 'birthday' ? 'Doğum günü ikramı' : mode === 'coupon' && coupon ? `${couponPrize(coupon).value} kupon` : mode === 'redeem' ? `Ücretsiz ${item.name}` : 'Yaprak kazan';
   const title =
-    state === 'found' ? 'QR kod okundu' : state === 'error' ? error?.title : mode === 'birthday' ? "Pastan için QR'ı okut" : mode === 'coupon' ? "Kuponun için QR'ı okut" : mode === 'redeem' ? "Ücretsiz kahven için QR'ı okut" : "Kasadaki QR'ı okut";
+    state === 'found' ? 'QR kod okundu' : state === 'error' ? error?.title : mode === 'birthday' ? "Pastan için QR'ı okut" : mode === 'coupon' ? "Kuponun için QR'ı okut" : mode === 'redeem' ? `Ücretsiz ${item.poss2} için QR'ı okut` : "Kasadaki QR'ı okut";
   const sub =
     state === 'sending'
       ? 'İşleniyor…'
@@ -196,12 +199,12 @@ export default function Scan() {
           : mode === 'coupon' && coupon
             ? couponPrize(coupon).title
             : mode === 'redeem'
-              ? 'Kasadaki QR okununca ücretsiz kahven hesabından düşülür'
+              ? `Kasadaki QR okununca ücretsiz ${item.poss2} hesabından düşülür`
               : 'Kodu çerçevenin içine hizala';
 
   const modes = [
     { id: 'stamp', label: 'Yaprak', icon: 'leaf', show: true },
-    { id: 'redeem', label: `Ücretsiz kahve (${freeCoffees})`, icon: 'coffee', show: freeCoffees > 0 },
+    { id: 'redeem', label: `Ücretsiz ${item.name} (${freeCoffees})`, icon: 'coffee', show: freeCoffees > 0 },
     { id: 'coupon', label: `Kupon (${active.length})`, icon: 'ticket-percent', show: active.length > 0 },
     { id: 'birthday', label: 'Doğum günü ikramı', icon: 'cake', show: !!birthday.has_reward },
   ].filter((m) => m.show);

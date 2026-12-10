@@ -48,7 +48,7 @@ export default function LegalDoc() {
   const title = state.doc?.title || LEGAL_TITLES[key] || 'Yasal metin';
 
   return (
-    <Screen header={<ScreenHeader title={title} close />}>
+    <Screen header={<ScreenHeader title={title} close sheet />}>
       {state.loading ? (
         <View style={styles.center}>
           <ActivityIndicator color={colors.primary} />

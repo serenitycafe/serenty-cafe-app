@@ -33,8 +33,8 @@ function cleanReward(raw: Record<string, unknown>) {
 
 function rewardText(r: { reward_type: string; reward_amount: number; reward_valid_days: number }) {
   switch (r.reward_type) {
-    case 'stamps': return `${r.reward_amount} hediye yaprak (hemen Huzur Kartı'na eklenir; kart dolarsa ücretsiz kahveye dönüşür)`;
-    case 'free_coffee': return `${r.reward_amount} ücretsiz kahve (hemen hesabına tanımlanır)`;
+    case 'stamps': return `${r.reward_amount} hediye yaprak (hemen Huzur Kartı'na eklenir; kart dolarsa ücretsiz {urun.dat} dönüşür)`;
+    case 'free_coffee': return `${r.reward_amount} ücretsiz {urun} (hemen hesabına tanımlanır)`;
     case 'discount': return `%${r.reward_amount} indirim kuponu (uygulamada Ödüllerim'de; kasada QR ile kullanılır, ${r.reward_valid_days} gün geçerli, tek kullanımlık)`;
     default: return 'hediye yok — yalnızca bildirim';
   }
@@ -78,7 +78,7 @@ async function writeVariants(cat: Seg[], c: { segment: string; segment_params: R
     key: k,
     angle: clip(list[i]?.angle, 60),
     title: clip(list[i]?.title, TITLE_MAX) || "Serenity'den sana özel",
-    message: clip(list[i]?.message, MESSAGE_MAX) || 'Seni tekrar görmek isteriz ☕',
+    message: clip(list[i]?.message, MESSAGE_MAX) || 'Seni tekrar görmek isteriz {urun.emoji}',
   }));
 }
 

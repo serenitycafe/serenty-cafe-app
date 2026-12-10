@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { colors, elevation, radius, space } from '../theme';
 import { useCatalogStore } from '../state/catalog';
+import { useLoyaltyItem } from '../lib/loyaltyItem';
 import { Button, Icon, T } from './ui';
 
 const ND = Platform.OS !== 'web';
@@ -54,16 +55,17 @@ export function Confetti({ count = 28 }) {
   );
 }
 
-// Okutma sonucu: +1 yaprak / kart doldu / ücretsiz kahve kullanıldı / hediye
+// Okutma sonucu: +1 yaprak / kart doldu / ücretsiz ödül ürünü kullanıldı / hediye
 export default function Celebrate({ visible, kind, stamps, added = 1, onClose, title, text }) {
   const { width } = useWindowDimensions();
   const s = useRef(new Animated.Value(0)).current;
   const max = useCatalogStore((c) => c.stampGoal) || 8;
+  const item = useLoyaltyItem();
   const base = {
-    stamp: { icon: 'leaf', title: `+${added} yaprak`, text: `Kartında ${stamps}/${max} yaprak var. ${Math.max(0, max - stamps)} kahve sonra bir kahve bizden.` },
-    full: { icon: 'gift', title: 'Kartın doldu', text: 'Ücretsiz kahven hesabına tanımlandı. Bir sonraki siparişinde kullanabilirsin.' },
-    redeem: { icon: 'coffee', title: 'Afiyet olsun', text: "Ücretsiz kahven kullanıldı. Bu fincan Serenity'den sana." },
-    gift: { icon: 'hand-heart', title: 'Hediye gönderildi', text: 'Arkadaşın ücretsiz kahvesini bir sonraki ziyaretinde kullanabilir.' },
+    stamp: { icon: 'leaf', title: `+${added} yaprak`, text: `Kartında ${stamps}/${max} yaprak var. ${Math.max(0, max - stamps)} ${item.name} sonra bir ${item.name} bizden.` },
+    full: { icon: 'gift', title: 'Kartın doldu', text: `Ücretsiz ${item.poss2} hesabına tanımlandı. Bir sonraki siparişinde kullanabilirsin.` },
+    redeem: { icon: 'coffee', title: 'Afiyet olsun', text: `Ücretsiz ${item.poss2} kullanıldı. Bu ikram Serenity'den sana.` },
+    gift: { icon: 'hand-heart', title: 'Hediye gönderildi', text: `Arkadaşın ücretsiz ${item.name} hediyesini bir sonraki ziyaretinde kullanabilir.` },
     coupon: { icon: 'ticket-percent', title: 'İndirimin uygulandı', text: 'Çark kuponun hesabına işlendi. Afiyet olsun!' },
     birthday: { icon: 'cake', title: 'İyi ki doğdun!', text: 'Pastan bizden, afiyet olsun. Doğum gününü Serenity’de kutladığın için teşekkür ederiz.' },
   }[kind || 'stamp'] || { icon: 'check', title: '', text: '' };

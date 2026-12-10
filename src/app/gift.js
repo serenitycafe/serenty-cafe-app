@@ -6,6 +6,7 @@ import { GIFT_NOTE_MAX } from '../data/catalog';
 import { giftFreeCoffee, lookupMember, useApp } from '../state/AppState';
 import { useCatalogStore } from '../state/catalog';
 import { errorMessage } from '../lib/api';
+import { capTr, fillItem, useLoyaltyItem } from '../lib/loyaltyItem';
 import { formatMemberCode } from '../components/LoyaltyCard';
 import { Avatar, Button, Icon, IconBadge, PressableScale, Screen, ScreenHeader, T, TextField, haptic } from '../components/ui';
 import Celebrate from '../components/Celebrate';
@@ -14,17 +15,18 @@ const ERR = {
   invalid: 'Üye numarası 6 haneli olmalı.',
   not_found: 'Bu numarayla kayıtlı bir üye bulunamadı. Numarayı kontrol et.',
   own: 'Kendi üye numarana hediye gönderemezsin.',
-  no_reward: 'Gönderebileceğin ücretsiz kahven kalmadı.',
+  no_reward: 'Gönderebileceğin ücretsiz {urun.poss2} kalmadı.',
   rate_limited: 'Çok fazla deneme yaptın. Biraz sonra tekrar dene.',
-  disabled: 'Kahve hediye etme şu an kapalı.',
+  disabled: '{Urun} hediye etme şu an kapalı.',
 };
 
-// Ücretsiz kahveyi bir arkadaşa, 6 haneli üye numarasıyla hediye etme.
+// Ücretsiz ödül ürününü (kahve) bir arkadaşa, 6 haneli üye numarasıyla hediye etme.
 // 1) numara → lookup_member (alıcının kısa adı) 2) onay → gift_free_coffee
 export default function Gift() {
   const { freeCoffees, giftRecipients, user } = useApp();
   const giftEnabled = useCatalogStore((c) => c.giftEnabled);
   const goal = useCatalogStore((c) => c.stampGoal);
+  const item = useLoyaltyItem();
   const [code, setCode] = useState('');
   const [error, setError] = useState(null);
   const [recipient, setRecipient] = useState(null); // { name, member_code }
@@ -43,13 +45,13 @@ export default function Gift() {
 
   const lookup = async (raw = code) => {
     const c = raw.replace(/\D/g, '');
-    if (c.length !== 6) return fail(ERR.invalid);
-    if (c === user.memberCode) return fail(ERR.own);
+    if (c.length !== 6) return fail(fillItem(ERR.invalid, item));
+    if (c === user.memberCode) return fail(fillItem(ERR.own, item));
     setError(null);
     setBusy(true);
     try {
       const r = await lookupMember(c);
-      if (!r?.ok) return fail(ERR[r?.code] || 'Üye bulunamadı.');
+      if (!r?.ok) return fail(fillItem(ERR[r?.code], item) || 'Üye bulunamadı.');
       setRecipient({ name: r.name, member_code: r.member_code });
       haptic('select');
     } catch (e) {
@@ -65,7 +67,7 @@ export default function Gift() {
     try {
       const r = await giftFreeCoffee(recipient.member_code, note.trim());
       if (!r?.ok) {
-        fail(ERR[r?.code] || 'Hediye gönderilemedi.');
+        fail(fillItem(ERR[r?.code], item) || 'Hediye gönderilemedi.');
         if (r?.code === 'not_found' || r?.code === 'own') setRecipient(null);
         return;
       }
@@ -92,10 +94,10 @@ export default function Gift() {
     <View style={{ flex: 1 }}>
       <Screen
         keyboard
-        header={<ScreenHeader title="Arkadaşına kahve gönder" close />}
+        header={<ScreenHeader title={`Arkadaşına ${item.name} gönder`} close />}
         footer={
           disabledAll ? null : recipient ? (
-            <Button title={`Kahveyi gönder · ${first}`} icon="send" onPress={send} loading={busy} accessibilityHint="Ücretsiz kahven hediye olarak gönderilir" />
+            <Button title={`${capTr(item.acc)} gönder · ${first}`} icon="send" onPress={send} loading={busy} accessibilityHint={`Ücretsiz ${item.poss2} hediye olarak gönderilir`} />
           ) : (
             <Button title="Üyeyi bul" icon="search" onPress={() => lookup()} loading={busy} disabled={code.replace(/\D/g, '').length !== 6} />
           )
@@ -103,14 +105,14 @@ export default function Gift() {
       >
         <View style={styles.intro}>
           <IconBadge name="hand-heart" size={56} bg={colors.accentSoft} color={colors.accentText} radiusV={radius.lg} />
-          <T v="title" accessibilityRole="header" style={styles.title}>Bir kahve de senden olsun</T>
+          <T v="title" accessibilityRole="header" style={styles.title}>{`Bir ${item.name} de senden olsun`}</T>
           <T v="callout" style={styles.lead}>
-            Ücretsiz kahveni bir arkadaşına hediye et. Kahve arkadaşının Huzur Kartına tanımlanır; Serenity&apos;ye geldiğinde kasadaki QR&apos;ı okutarak kullanır.
+            Ücretsiz {item.poss2_acc} bir arkadaşına hediye et. {capTr(item.name)} arkadaşının Huzur Kartına tanımlanır; Serenity&apos;ye geldiğinde kasadaki QR&apos;ı okutarak kullanır.
           </T>
           {disabledAll ? null : (
-            <View style={styles.balance} accessible accessibilityLabel={`${freeCoffees} ücretsiz kahven var`}>
+            <View style={styles.balance} accessible accessibilityLabel={`${freeCoffees} ücretsiz ${item.poss2} var`}>
               <Icon name="gift" size={15} color={colors.accentText} strokeWidth={2} />
-              <T v="subhead" style={{ color: colors.accentText }}>{freeCoffees} ücretsiz kahven var</T>
+              <T v="subhead" style={{ color: colors.accentText }}>{freeCoffees} ücretsiz {item.poss2} var</T>
             </View>
           )}
         </View>
@@ -118,13 +120,13 @@ export default function Gift() {
         {closed ? (
           <View style={styles.notice} accessible accessibilityLiveRegion="polite">
             <Icon name="info" size={20} color={colors.textSecondary} />
-            <T v="footnote" style={{ flex: 1, color: colors.text }}>Kahve hediye etme şu an kapalı. Ücretsiz kahveni kasada kendin kullanabilirsin.</T>
+            <T v="footnote" style={{ flex: 1, color: colors.text }}>{capTr(item.name)} hediye etme şu an kapalı. Ücretsiz {item.poss2_acc} kasada kendin kullanabilirsin.</T>
           </View>
         ) : none ? (
           <View style={styles.notice} accessible accessibilityLiveRegion="polite">
             <Icon name="info" size={20} color={colors.textSecondary} />
             <T v="footnote" style={{ flex: 1, color: colors.text }}>
-              Şu an gönderebileceğin ücretsiz kahven yok. {goal} yaprak topladığında kartına bir kahve tanımlanır; onu buradan hediye edebilirsin.
+              Şu an gönderebileceğin ücretsiz {item.poss2} yok. {goal} yaprak topladığında kartına bir {item.name} tanımlanır; onu buradan hediye edebilirsin.
             </T>
           </View>
         ) : null}
@@ -142,16 +144,16 @@ export default function Gift() {
             <View style={styles.lines}>
               <View style={styles.line}>
                 <T v="callout">Gönderilecek</T>
-                <T v="callout" style={styles.strong}>1 ücretsiz kahve</T>
+                <T v="callout" style={styles.strong}>1 ücretsiz {item.name}</T>
               </View>
               <View style={styles.line}>
                 <T v="callout">Kalan hakkın</T>
-                <T v="callout" style={styles.strong}>{Math.max(0, freeCoffees - 1)} kahve</T>
+                <T v="callout" style={styles.strong}>{Math.max(0, freeCoffees - 1)} {item.name}</T>
               </View>
             </View>
             <TextField
               label="Kısa bir not (isteğe bağlı)"
-              placeholder="Bugünkü kahve benden!"
+              placeholder={`Bugünkü ${item.name} benden!`}
               value={note}
               onChangeText={setNote}
               maxLength={GIFT_NOTE_MAX}
@@ -208,7 +210,7 @@ export default function Gift() {
       <Celebrate
         visible={!!sent}
         kind="gift"
-        text={sent ? `${sent.name} ücretsiz kahvesini bir sonraki ziyaretinde kullanabilir.` : undefined}
+        text={sent ? `${sent.name} ücretsiz ${item.name} hediyesini bir sonraki ziyaretinde kullanabilir.` : undefined}
         onClose={() => (router.canGoBack() ? router.back() : router.replace('/'))}
       />
     </View>

@@ -9,6 +9,7 @@ import { errorMessage } from '../lib/api';
 import { registerPush } from '../lib/push';
 import { signOut } from '../lib/session';
 import { toast } from '../lib/toast';
+import { fillItem } from '../lib/loyaltyItem';
 import { deleteAccount } from '../services/account';
 import { setMarketingConsent, updateProfile, useApp, useAppStore } from '../state/AppState';
 import { useCatalog } from '../state/catalog';
@@ -27,7 +28,7 @@ const LEGAL = [
 ];
 
 const PREFS = [
-  ['loyalty', 'Yaprak ve ödüller', 'Kartına işlenen yapraklar, ücretsiz kahve, hediyeler', 'leaf'],
+  ['loyalty', 'Yaprak ve ödüller', 'Kartına işlenen yapraklar, ücretsiz {urun}, hediyeler', 'leaf'],
   ['game', 'Oyunlar', 'Liderlik tablosu ve aylık ödül duyuruları', 'trophy'],
   ['campaign', 'Kampanyalar', 'Yeni ürünler, fırsatlar ve etkinlikler', 'ticket-percent'],
 ];
@@ -106,7 +107,7 @@ export default function Settings() {
   const removeAccount = async () => {
     const step1 = await confirm(
       'Hesabını silmek istiyor musun?',
-      'Huzur Kartın, yaprakların, ücretsiz kahvelerin, kuponların, oyun skorların ve görüşlerin kalıcı olarak silinir. Bu işlem geri alınamaz.',
+      fillItem('Huzur Kartın, yaprakların, ücretsiz {urun} hakların, kuponların, oyun skorların ve görüşlerin kalıcı olarak silinir. Bu işlem geri alınamaz.'),
       'Devam et',
     );
     if (!step1) return;
@@ -155,7 +156,7 @@ export default function Settings() {
             key={k}
             icon={icon}
             title={title}
-            subtitle={subtitle}
+            subtitle={fillItem(subtitle)}
             right={spin(`pref:${k}`) || <Switch value={user.notificationPrefs?.[k] !== false} onValueChange={(v) => setPref(k, v)} label={title} />}
           />
         ))}

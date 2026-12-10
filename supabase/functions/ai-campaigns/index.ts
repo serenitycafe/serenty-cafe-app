@@ -18,11 +18,12 @@
 //   refresh { campaign_id }                 → dönüşüm sonuçlarını güncelle
 // Sırlar: OPENAI_API_KEY (zorunlu: rapor/taslak), AI_REPORT_MODEL / AI_DRAFT_MODEL (isteğe bağlı).
 import { adminClient, corsHeaders, isServiceCall, json, log, readJson, userClient } from '../_shared/common.ts';
+import { fillItem, loadLoyaltyItem } from '../_shared/loyaltyItem.ts';
 
 const REPORT_MODEL = Deno.env.get('AI_REPORT_MODEL') || 'gpt-4o';
 const DRAFT_MODEL = Deno.env.get('AI_DRAFT_MODEL') || 'gpt-4o-mini';
 const BUSINESS =
-  "Serenity Cafe (Harbiye, Defne / Hatay'da bir kafe; dijital Huzur Kartı: her kahvede bir yaprak, kart dolunca ücretsiz kahve; Günün Çarkı kuponları ve oyunlar)";
+  "Serenity Cafe (Harbiye, Defne / Hatay'da bir kafe; dijital Huzur Kartı: her {urun.loc} bir yaprak, kart dolunca ücretsiz {urun}; Günün Çarkı kuponları ve oyunlar)";
 const REWARD_LIMITS = { stamps: [1, 5], free_coffee: [1, 3], discount: [5, 50] } as const;
 const TITLE_MAX = 60;
 const MESSAGE_MAX = 180;
@@ -99,9 +100,9 @@ function cleanReward(raw: unknown): Reward {
 function rewardText(r: Reward) {
   switch (r.reward_type) {
     case 'stamps':
-      return `${r.reward_amount} hediye yaprak (hemen Huzur Kartı'na eklenir; kart dolarsa ücretsiz kahveye dönüşür)`;
+      return `${r.reward_amount} hediye yaprak (hemen Huzur Kartı'na eklenir; kart dolarsa ücretsiz {urun.dat} dönüşür)`;
     case 'free_coffee':
-      return `${r.reward_amount} ücretsiz kahve (hemen hesabına tanımlanır)`;
+      return `${r.reward_amount} ücretsiz {urun} (hemen hesabına tanımlanır)`;
     case 'discount':
       return `kasada QR okuturken kullanılacak %${r.reward_amount} indirim kuponu (${r.reward_valid_days} gün geçerli, tek kullanımlık)`;
     default:
@@ -112,6 +113,10 @@ function rewardText(r: Reward) {
 async function openai(system: string, user: string, temperature = 0.4, model = DRAFT_MODEL) {
   const key = Deno.env.get('OPENAI_API_KEY');
   if (!key) throw new HttpError(500, 'missing_secret', 'OPENAI_API_KEY tanımlı değil. Supabase → Edge Functions → Secrets bölümüne ekleyin.');
+  // {urun…} yer tutucuları → panelde seçilen ödül ürünü (loyalty.item).
+  const item = await loadLoyaltyItem();
+  system = fillItem(system, item);
+  user = fillItem(user, item);
   const res = await fetch('https://api.openai.com/v1/chat/completions', {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
@@ -150,7 +155,7 @@ KURALLAR:
 - Yalnızca verilen sayılara dayan; uydurma rakam yazma. Emin değilsen "veri yetersiz" de.
 - Önceki kampanyaların sonuçlarını (past_campaigns.results: dönüşüm oranı, kontrol grubu) dikkate al.
 - Önerilerde SEGMENT'i yalnızca aşağıdaki katalogdan seç ve parametreleri sınırlar içinde ver.
-- Hediye türleri: none (yalnızca bildirim), stamps (1-5 yaprak), free_coffee (1-3 ücretsiz kahve), discount (%5-50 kupon, 1-60 gün geçerli, tek kullanımlık).
+- Hediye türleri: none (yalnızca bildirim), stamps (1-5 yaprak), free_coffee (1-3 ücretsiz {urun}), discount (%5-50 kupon, 1-60 gün geçerli, tek kullanımlık).
   Maliyeti düşün: gerekmedikçe büyük hediye önerme; bazen hediyesiz bildirim en doğrusudur.
 - Bildirimler yalnızca ticari ileti izni veren müşterilere gider (users.marketing_consent).
 - heatmap_90d: dow 0=Pazar..6=Cumartesi, hour 0-23 (Türkiye saati). Sakin saatleri kampanya zamanlaması için kullan.

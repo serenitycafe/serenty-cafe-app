@@ -49,8 +49,8 @@ canlı olur: uygulama anasayfasında kart görünür, istenirse bildirim gider, 
 Serenity'de damga yerine "yaprak" denir (kart = Huzur Kartı).
 
 ÖDÜL TİPLERİ (reward_type) — yalnız şunlardan biri: ${JSON.stringify(wanted ? [wanted] : allowed)}
-  stamps      → bonus_stamps (1–${g ? g.max_stamps : 3}) yaprak; min_coffees kahvede bir (ör. "2 kahvede +1 yaprak bizden": min_coffees 2, bonus_stamps 1)
-  free_coffee → free_coffees (1–${g ? g.max_free : 2}) bedava kahve hesabına; min_coffees en az ${g ? g.free_min_coffees : 2} (pahalı ödül, dikkatli kullan)
+  stamps      → bonus_stamps (1–${g ? g.max_stamps : 3}) yaprak; min_coffees {urun.loc} bir (ör. "2 {urun.loc} +1 yaprak bizden": min_coffees 2, bonus_stamps 1)
+  free_coffee → free_coffees (1–${g ? g.max_free : 2}) bedava {urun} hesabına; min_coffees en az ${g ? g.free_min_coffees : 2} (pahalı ödül, dikkatli kullan)
   discount    → discount_percent (5–${g ? g.max_discount : 30}) + discount_label ("Seçili tatlılarda", "Sıcak içeceklerde"); kasada uygulanır
   notify      → ödül yok; yalnız bildirim + anasayfa kartı (davet/hatırlatma: "Yağmurda içerisi sıcacık ☕")
 KOŞUL (condition): ${JSON.stringify(CONDITIONS)} ; cold → temp_below (°C), hot → temp_above (°C).

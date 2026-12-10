@@ -9,16 +9,16 @@ import { BUSINESS, chatJSON, clip } from './openai.ts';
 
 const TRIGGER_TEXT: Record<string, string> = {
   welcome: 'Uygulamaya yeni kayıt olan kişi (hoş geldin serisi). Amaç: ilk ziyaret, ilk yaprak.',
-  first_visit: 'İlk kez kahve alıp ilk yaprağını kazanan kişi. Amaç: teşekkür, ikinci ziyaret.',
-  near_reward_idle: 'Ücretsiz kahvesine {kalan} yaprak kalmış ama birkaç gündür gelmeyen müşteri. Amaç: kartı tamamlatmak.',
+  first_visit: 'İlk kez {urun} alıp ilk yaprağını kazanan kişi. Amaç: teşekkür, ikinci ziyaret.',
+  near_reward_idle: 'Ücretsiz {urun} hakkına {kalan} yaprak kalmış ama birkaç gündür gelmeyen müşteri. Amaç: kartı tamamlatmak.',
   winback: 'Eskiden düzenli gelen ama uzun süredir gelmeyen müşteri (geri kazanma). Amaç: geri getirmek, suçlamadan.',
-  unused_free: 'Hesabında kullanılmamış ücretsiz kahve hakkı olan ve bir süredir gelmeyen müşteri. Amaç: hakkını hatırlatmak.',
+  unused_free: 'Hesabında kullanılmamış ücretsiz {urun} hakkı olan ve bir süredir gelmeyen müşteri. Amaç: hakkını hatırlatmak.',
 };
 
 function rewardText(s: Record<string, unknown>) {
   switch (s.reward_type) {
     case 'stamps': return `${s.reward_amount} hediye yaprak (gönderimle birlikte Huzur Kartı'na EKLENDİ)`;
-    case 'free_coffee': return `${s.reward_amount} ücretsiz kahve (hesabına TANIMLANDI)`;
+    case 'free_coffee': return `${s.reward_amount} ücretsiz {urun} (hesabına TANIMLANDI)`;
     case 'discount': return `%${s.reward_amount} indirim kuponu (Ödüllerim'de, kasada QR ile; ${s.reward_valid_days || 7} gün geçerli)`;
     default: return 'hediye yok';
   }
@@ -43,7 +43,7 @@ KURALLAR:
   • Başlık ≤ 45 karakter, mesaj ≤ 140 karakter. Sıcak, samimi, kısa; emoji en fazla 1. Suçlayıcı/ısrarcı olma.
   • Adımlar bir SERİ: tekrar etme, her adım bir öncekinden farklı açıdan yaklaşsın; son adım en güçlü teklif olabilir.
   • Hediye varsa net söyle ("kartına 1 yaprak ekledik"); yoksa hediye VAADETME. Serenity'de damga yerine "yaprak" denir.
-  • Kişiselleştirme için yer tutucu kullanabilirsin: {ad} (ilk ad), {kalan} (ücretsize kalan yaprak), {damga} (karttaki yaprak), {bedava} (ücretsiz kahve hakkı), {gun} (son ziyaretten beri gün). {ad} en fazla adımların yarısında.
+  • Kişiselleştirme için yer tutucu kullanabilirsin: {ad} (ilk ad), {kalan} (ücretsize kalan yaprak), {damga} (karttaki yaprak), {bedava} (ücretsiz {urun} hakkı), {gun} (son ziyaretten beri gün). {ad} en fazla adımların yarısında.
   • title_en/body_en: turistler için doğal İngilizce (yer tutucuları AYNEN koru).
 YANIT: {"name": "kısa akış adı", "steps":[{"title","body","title_en","body_en"}]}  — adım sayısı ve sırası AYNI.`,
     `Adım planı:\n${plan}\n\nEk istek: ${String(body?.brief || '—').slice(0, 600)}`,

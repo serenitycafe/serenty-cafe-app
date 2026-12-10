@@ -6,12 +6,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GAME_HTML } from '../../games/html';
 import GameView from '../../components/GameView';
 import { beginGameSession } from '../../lib/health/healthOps';
+import { getLoyaltyItem } from '../../lib/loyaltyItem';
 import { toast } from '../../lib/toast';
 import { noteGameRound, useGameSession } from '../../lib/gameSession';
 import { submitScore, useApp, useAppStore } from '../../state/AppState';
 import { useCatalog } from '../../state/catalog';
 import { colors, space } from '../../theme';
 import { Button, T, haptic } from '../../components/ui';
+
+const escapeHtml = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 export default function GameScreen() {
   const { id } = useLocalSearchParams();
@@ -35,7 +38,12 @@ export default function GameScreen() {
   const html = useMemo(() => {
     if (!raw) return null;
     const init = { id, best: best[id] || 0, muted, insetTop: insets.top, insetBottom: insets.bottom };
-    return raw.replace('<!--INIT-->', `<script>window.__INIT=${JSON.stringify(init)};</script>`);
+    // Oyun sonu ödül şeridi gömülü HTML'de "kahve" yazar; panelde seçilen ödül ürünüyle değiştirilir.
+    const prize = escapeHtml(getLoyaltyItem().name);
+    return raw
+      .replace('<!--INIT-->', `<script>window.__INIT=${JSON.stringify(init)};</script>`)
+      .split('<b>1. olan ücretsiz kahve</b>')
+      .join(`<b>1. olan ücretsiz ${prize}</b>`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [raw, id]);
   // Ekran oturumu ölçümü (Analiz → Oyunlar): ne kadar kalındı, kaç tur, nasıl çıkıldı.

@@ -21,6 +21,7 @@ import Zap from 'lucide-react-native/icons/zap';
 import { colors, elevation, fonts, radius, space } from '../theme';
 import { Icon, PressableScale } from './ui';
 import { useSmartHome } from '../lib/smartModules';
+import { fillItem, useLoyaltyItem } from '../lib/loyaltyItem';
 
 const WEATHER_ICON = { rain: CloudRain, snow: CloudSnow, storm: CloudLightning, cold: ThermometerSnowflake, hot: Sun, clear: Sun, cloudy: Cloud, any: Zap };
 const WEATHER_LABEL = { rain: 'Yağmurlu', snow: 'Karlı', storm: 'Fırtınalı', cold: 'Soğuk', hot: 'Sıcak', clear: 'Güneşli', cloudy: 'Bulutlu' };
@@ -33,11 +34,11 @@ function hhmm(iso) {
   }
 }
 
-function rewardText(r) {
+function rewardText(r, item) {
   if (!r) return '';
   const parts = [];
-  if (r.bonus_stamps > 0) parts.push(r.min_coffees > 1 ? `${r.min_coffees} kahvede +${r.bonus_stamps} yaprak bizden` : `Her okutmada +${r.bonus_stamps} yaprak`);
-  if (r.free_coffees > 0) parts.push(r.min_coffees > 1 ? `${r.min_coffees} kahve alana ${r.free_coffees} kahve bizden` : `Okutana ${r.free_coffees} ücretsiz kahve`);
+  if (r.bonus_stamps > 0) parts.push(r.min_coffees > 1 ? `${r.min_coffees} ${item.loc} +${r.bonus_stamps} yaprak bizden` : `Her okutmada +${r.bonus_stamps} yaprak`);
+  if (r.free_coffees > 0) parts.push(r.min_coffees > 1 ? `${r.min_coffees} ${item.name} alana ${r.free_coffees} ${item.name} bizden` : `Okutana ${r.free_coffees} ücretsiz ${item.name}`);
   if (r.discount_percent > 0) parts.push(r.discount_label ? `${r.discount_label} %${r.discount_percent} indirim` : `%${r.discount_percent} indirim`);
   return parts.join(' · ');
 }
@@ -58,12 +59,15 @@ const WeatherDeal = memo(function WeatherDeal({ deal }) {
   const Glyph = WEATHER_ICON[cond] || WEATHER_ICON.any;
   const until = deal.ends_at ? `${hhmm(deal.ends_at)}'e kadar` : '';
   const weatherLine = [cond && WEATHER_LABEL[cond], typeof deal?.weather?.temp === 'number' ? `${Math.round(deal.weather.temp)}°C` : null].filter(Boolean).join(' · ');
-  const reward = rewardText(deal.reward);
+  const item = useLoyaltyItem();
+  const reward = rewardText(deal.reward, item);
+  const title = fillItem(deal.title, item);
+  const subtitle = fillItem(deal.subtitle, item);
   return (
     <PressableScale
       onPress={() => router.push('/scan')}
       scaleTo={0.985}
-      accessibilityLabel={`Şimdi aktif hava fırsatı. ${deal.title}. ${reward}. ${until}`}
+      accessibilityLabel={`Şimdi aktif hava fırsatı. ${title}. ${reward}. ${until}`}
       accessibilityHint="QR okutma ekranını açar"
       style={[styles.card, styles.deal, elevation.soft]}
     >
@@ -75,10 +79,10 @@ const WeatherDeal = memo(function WeatherDeal({ deal }) {
           <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={styles.over}>
             {`ŞİMDİ AKTİF${weatherLine ? ` · ${weatherLine.toLocaleUpperCase('tr-TR')}` : ''}`}
           </Text>
-          <Text maxFontSizeMultiplier={1.3} numberOfLines={2} style={styles.title}>{deal.title}</Text>
+          <Text maxFontSizeMultiplier={1.3} numberOfLines={2} style={styles.title}>{title}</Text>
         </View>
       </View>
-      {deal.subtitle ? <Text maxFontSizeMultiplier={1.3} style={styles.sub}>{deal.subtitle}</Text> : null}
+      {subtitle ? <Text maxFontSizeMultiplier={1.3} style={styles.sub}>{subtitle}</Text> : null}
       <View style={styles.foot}>
         <Text maxFontSizeMultiplier={1.3} numberOfLines={2} style={styles.reward}>{reward || 'Kasada QR okut'}</Text>
         {until ? (
@@ -91,12 +95,12 @@ const WeatherDeal = memo(function WeatherDeal({ deal }) {
   );
 });
 
-function welcomeRewardText(w) {
+function welcomeRewardText(w, item) {
   switch (w?.reward_type) {
     case 'stamps':
       return `Kartına ${w.reward_amount} hediye yaprak eklendi`;
     case 'free_coffee':
-      return `${w.reward_amount} ücretsiz kahve hesabında`;
+      return `${w.reward_amount} ücretsiz ${item.name} hesabında`;
     case 'discount':
       return `Sana özel %${w.reward_amount} indirim kuponu tanımlandı`;
     default:
@@ -105,7 +109,8 @@ function welcomeRewardText(w) {
 }
 
 const WelcomeBack = memo(function WelcomeBack({ data }) {
-  const reward = welcomeRewardText(data);
+  const item = useLoyaltyItem();
+  const reward = welcomeRewardText(data, item);
   const until = data.expires_at
     ? `${new Date(data.expires_at).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })} tarihine kadar geçerli`
     : '';
@@ -125,7 +130,7 @@ const WelcomeBack = memo(function WelcomeBack({ data }) {
         <View style={styles.flex}>
           <Text maxFontSizeMultiplier={1.3} style={[styles.title, { color: colors.cream }]}>Seni özledik!</Text>
           <Text maxFontSizeMultiplier={1.3} style={[styles.sub, { color: colors.textOnInverseSecondary, marginTop: 2 }]}>
-            {reward || 'Bir kahve molası iyi gelir ☕'}
+            {reward || `Bir ${item.name} molası iyi gelir ${item.emoji}`}
           </Text>
           {until ? <Text maxFontSizeMultiplier={1.3} style={[styles.over, { color: colors.accentOnInverse, marginTop: space.xxs }]}>{until}</Text> : null}
         </View>

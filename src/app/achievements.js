@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { colors, fonts, radius, space } from '../theme';
 import { useApp } from '../state/AppState';
 import { useCatalog } from '../state/catalog';
+import { useLoyaltyItem } from '../lib/loyaltyItem';
 import { Icon, ProgressBar, Screen, ScreenHeader, SectionHeader, Skeleton, T, Tag, useResponsive } from '../components/ui';
 
 const NODE = 32;
@@ -11,8 +12,9 @@ const NODE = 32;
 function TierStep({ t, state, last }) {
   const past = state === 'past';
   const current = state === 'current';
+  const item = useLoyaltyItem();
   return (
-    <View style={styles.step} accessible accessibilityLabel={`${t.name} seviyesi, ${t.min} kahveden itibaren. ${t.perk}. ${past ? 'Tamamlandı' : current ? 'Şu anki seviyen' : 'Kilitli'}`}>
+    <View style={styles.step} accessible accessibilityLabel={`${t.name} seviyesi, ${t.min} ${item.abl} itibaren. ${t.perk}. ${past ? 'Tamamlandı' : current ? 'Şu anki seviyen' : 'Kilitli'}`}>
       <View style={styles.rail}>
         <View style={[styles.node, past && styles.nodePast, current && styles.nodeCurrent]}>
           <Icon name={past ? 'check' : t.icon} size={16} strokeWidth={past ? 2.25 : 1.75} color={past ? colors.textOnPrimary : current ? colors.forest : colors.textTertiary} />
@@ -23,7 +25,7 @@ function TierStep({ t, state, last }) {
         <View style={styles.stepHead}>
           <T v="headline" style={!past && !current ? styles.muted : null}>{t.name}</T>
           {current ? <Tag label="Şu an" tone="accent" /> : null}
-          <T v="caption" style={styles.stepMin}>{t.min === 0 ? 'Başlangıç' : `${t.min}+ kahve`}</T>
+          <T v="caption" style={styles.stepMin}>{t.min === 0 ? 'Başlangıç' : `${t.min}+ ${item.name}`}</T>
         </View>
         <T v="footnote" style={styles.perk}>{t.perk}</T>
       </View>
@@ -69,6 +71,7 @@ function Grid({ items, cols, cellW }) {
 export default function Achievements() {
   const { tier, nextTier, totalCoffees, metrics, synced } = useApp();
   const { tiers: catalogTiers, achievements } = useCatalog();
+  const item = useLoyaltyItem();
   const { isTablet, contentWidth } = useResponsive();
   // İlk sunucu senkronu gelene kadar (önbellek de yoksa) iskelet gösterilir.
   const loading = !synced && !Object.keys(metrics || {}).length;
@@ -76,7 +79,7 @@ export default function Achievements() {
   const gap = space.sm;
   const cellW = Math.floor((contentWidth - gap * (cols - 1)) / cols);
 
-  // Öğrenci seviyesi kahveyle kazanılmaz: yalnız o seviyedeki (onaylı öğrenci) kullanıcının yolculuğunda görünür.
+  // Öğrenci seviyesi ürün sayısıyla kazanılmaz: yalnız o seviyedeki (onaylı öğrenci) kullanıcının yolculuğunda görünür.
   const tiers = useMemo(
     () => [...catalogTiers].filter((t) => !t.student || t.id === tier.id).sort((a, b) => a.min - b.min),
     [catalogTiers, tier.id],
@@ -121,7 +124,7 @@ export default function Achievements() {
           <T v="footnote" style={styles.barText}>
             {nextTier ? (
               <>
-                <T v="footnote" style={styles.strong}>{nextTier.name}</T> seviyesine {nextTier.min - totalCoffees} kahve kaldı
+                <T v="footnote" style={styles.strong}>{nextTier.name}</T> seviyesine {nextTier.min - totalCoffees} {item.name} kaldı
               </>
             ) : (
               'En üst seviyedesin'

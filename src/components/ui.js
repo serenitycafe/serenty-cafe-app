@@ -494,11 +494,18 @@ export function PageTitle({ overline, title, subtitle, right, style }) {
 }
 
 // Stack ekranları için kompakt gezinme çubuğu
-export function ScreenHeader({ title, subtitle, right, dark, onBack, transparent, close }) {
+/**
+ * sheet: ekran iOS'ta `presentation: 'modal'` (sayfa kartı) olarak açılıyorsa. Kart zaten durum çubuğunun
+ * altından başlar; güvenli alan boşluğu eklenmez, yerine kartın tutamağı gösterilir. Android'de modal tam
+ * ekrandır, normal başlık gibi davranır.
+ */
+export function ScreenHeader({ title, subtitle, right, dark, onBack, transparent, close, sheet }) {
   const insets = useSafeAreaInsets();
   const back = onBack || (() => (router.canGoBack() ? router.back() : router.replace('/')));
+  const iosSheet = sheet && Platform.OS === 'ios';
   return (
-    <View style={[styles.header, { paddingTop: insets.top + 4 }, transparent ? null : { backgroundColor: dark ? colors.forest : colors.bg }]}>
+    <View style={[styles.header, { paddingTop: iosSheet ? space.sm : insets.top + 4 }, transparent ? null : { backgroundColor: dark ? colors.forest : colors.bg }]}>
+      {iosSheet ? <View style={[styles.grabber, dark && { backgroundColor: colors.textOnInverseSecondary }]} /> : null}
       <IconButton name={close ? 'x' : 'chevron-left'} label={close ? 'Kapat' : 'Geri'} onPress={back} variant={dark ? 'inverse' : 'plain'} iconSize={close ? 22 : 26} color={dark ? colors.cream : colors.textStrong} />
       <View style={{ flex: 1, alignItems: 'center' }}>
         {title ? (
@@ -795,6 +802,7 @@ const styles = StyleSheet.create({
   footer: { paddingHorizontal: layout.gutter, paddingTop: space.sm, backgroundColor: colors.bg, borderTopWidth: 1, borderTopColor: colors.hairline },
   pageTitle: { flexDirection: 'row', alignItems: 'flex-start', paddingTop: space.xs, paddingBottom: space.lg },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.xs, paddingBottom: space.xxs, gap: space.xxs, minHeight: 52 },
+  grabber: { position: 'absolute', top: 6, left: '50%', marginLeft: -18, width: 36, height: 5, borderRadius: 3, backgroundColor: colors.border },
   headerTitle: { fontFamily: fonts.bold, fontSize: 17, lineHeight: 22, color: colors.textStrong },
   empty: { alignItems: 'center', paddingVertical: space.xxxl, paddingHorizontal: space.xl },
   emptyIcon: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },

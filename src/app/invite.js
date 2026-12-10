@@ -6,6 +6,7 @@ import { applyInviteCode, useApp } from '../state/AppState';
 import { useCatalogStore } from '../state/catalog';
 import { errorMessage } from '../lib/api';
 import { toast } from '../lib/toast';
+import { fillItem, useLoyaltyItem } from '../lib/loyaltyItem';
 import { Avatar, Button, Icon, Screen, ScreenHeader, SectionHeader, T, TextField, haptic } from '../components/ui';
 
 const SITE = (process.env.EXPO_PUBLIC_SITE_URL || 'https://serenitycafetr.com').replace(/\/$/, '');
@@ -14,7 +15,7 @@ const APPLY_ERR = {
   invalid: 'Bu davet kodu bulunamadı. Kodu kontrol et.',
   own: 'Kendi davet kodunu giremezsin.',
   already: 'Hesabında zaten bir davet kodu var.',
-  too_late: 'Davet kodu yalnızca üyeliğin ilk günlerinde ve ilk kahvenden önce girilebilir.',
+  too_late: 'Davet kodu yalnızca üyeliğin ilk günlerinde ve ilk {urun.abl} önce girilebilir.',
   rate_limited: 'Çok fazla deneme yaptın. Biraz sonra tekrar dene.',
 };
 
@@ -22,20 +23,21 @@ export default function Invite() {
   const { user, invitees } = useApp();
   const referral = useCatalogStore((c) => c.referral);
   const reward = referral?.rewardStamps ?? 1;
+  const item = useLoyaltyItem();
   const [copied, setCopied] = useState(false);
   const [friendCode, setFriendCode] = useState('');
   const [applyErr, setApplyErr] = useState(null);
   const [applying, setApplying] = useState(false);
   const timer = useRef(null);
   const code = user.inviteCode;
-  const message = `Serenity Cafe uygulamasına katıl; üye olurken davet kodumu gir, ilk kahvende ikimizin kartına da ${reward} yaprak eklensin. Davet kodum: ${code}\n${SITE}/uygulama/`;
+  const message = `Serenity Cafe uygulamasına katıl; üye olurken davet kodumu gir, ilk ${item.loc} ikimizin kartına da ${reward} yaprak eklensin. Davet kodum: ${code}\n${SITE}/uygulama/`;
   const rewarded = invitees.filter((i) => i.rewarded).length;
   const pending = invitees.length - rewarded;
 
   const STEPS = [
     { title: 'Kodunu paylaş', body: 'WhatsApp, Instagram ya da SMS ile arkadaşına gönder.' },
     { title: 'Arkadaşın üye olsun', body: `Kayıt olurken (ya da üyeliğinin ilk ${referral?.windowDays ?? 14} gününde) davet kodunu girmesi yeterli.` },
-    { title: 'İkiniz de kazanın', body: `İlk kahvesinde ikinizin kartına da ${reward} yaprak eklenir.` },
+    { title: 'İkiniz de kazanın', body: `İlk ${item.loc} ikinizin kartına da ${reward} yaprak eklenir.` },
   ];
 
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -74,12 +76,12 @@ export default function Invite() {
       const r = await applyInviteCode(c);
       if (!r?.ok) {
         haptic('error');
-        setApplyErr(APPLY_ERR[r?.code] || 'Kod uygulanamadı.');
+        setApplyErr(fillItem(APPLY_ERR[r?.code], item) || 'Kod uygulanamadı.');
         return;
       }
       haptic('success');
       setFriendCode('');
-      toast.success('Davet kodu eklendi', `İlk kahvende ikinizin kartına da ${reward} yaprak eklenecek.`);
+      toast.success('Davet kodu eklendi', `İlk ${item.loc} ikinizin kartına da ${reward} yaprak eklenecek.`);
     } catch (e) {
       setApplyErr(errorMessage(e));
     } finally {
@@ -90,7 +92,7 @@ export default function Invite() {
   return (
     <Screen header={<ScreenHeader title="Arkadaşını davet et" />}>
       <T v="title" accessibilityRole="header" style={styles.title}>Huzuru paylaş</T>
-      <T v="callout" style={styles.lead}>Davet ettiğin her arkadaşın ilk kahvesinde ikinizin kartına da {reward} yaprak eklenir.</T>
+      <T v="callout" style={styles.lead}>Davet ettiğin her arkadaşın ilk {item.loc} ikinizin kartına da {reward} yaprak eklenir.</T>
 
       {/* Davet kodu */}
       <View style={styles.codeBox}>
@@ -125,7 +127,7 @@ export default function Invite() {
           </View>
           <View style={{ flex: 1 }}>
             <T v="callout" style={styles.strong}>{invitees.length} arkadaşın katıldı</T>
-            <T v="footnote">{pending > 0 ? `${pending} kişinin ilk kahvesi bekleniyor` : `Toplam ${rewarded * reward} yaprak kazandın`}</T>
+            <T v="footnote">{pending > 0 ? `${pending} kişinin ilk ${item.poss3} bekleniyor` : `Toplam ${rewarded * reward} yaprak kazandın`}</T>
           </View>
           <View style={styles.leafPill}>
             <Icon name="leaf" size={14} color={colors.accentText} strokeWidth={2} />
@@ -135,7 +137,7 @@ export default function Invite() {
       ) : (
         <View style={styles.friends}>
           <Icon name="users" size={20} color={colors.textSecondary} />
-          <T v="footnote" style={{ flex: 1 }}>Henüz davetinle katılan olmadı. Kodunu paylaş, ilk kahvelerinde yaprakları kapın.</T>
+          <T v="footnote" style={{ flex: 1 }}>Henüz davetinle katılan olmadı. Kodunu paylaş, ilk {item.loc} yaprakları kapın.</T>
         </View>
       )}
 
@@ -145,7 +147,7 @@ export default function Invite() {
             <View key={f.member_code || i} style={styles.row}>
               <Avatar name={f.name} size={32} />
               <T v="callout" style={[styles.strong, { flex: 1 }]}>{f.name}</T>
-              <T v="caption" style={{ color: f.rewarded ? colors.accentText : colors.textSecondary }}>{f.rewarded ? `+${reward} yaprak` : 'İlk kahve bekleniyor'}</T>
+              <T v="caption" style={{ color: f.rewarded ? colors.accentText : colors.textSecondary }}>{f.rewarded ? `+${reward} yaprak` : `İlk ${item.name} bekleniyor`}</T>
             </View>
           ))}
         </View>
@@ -167,7 +169,7 @@ export default function Invite() {
             autoCorrect={false}
             maxLength={10}
             error={applyErr}
-            helper="İlk kahvenden önce girersen ikinize de yaprak."
+            helper={`İlk ${item.abl} önce girersen ikinize de yaprak.`}
             onSubmitEditing={apply}
           />
           <Button title="Kodu ekle" variant="secondary" onPress={apply} loading={applying} disabled={!friendCode.trim()} style={{ marginTop: space.sm }} />

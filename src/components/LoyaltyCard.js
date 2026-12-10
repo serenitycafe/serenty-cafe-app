@@ -3,6 +3,7 @@ import { Animated, Image, Platform, StyleSheet, Text, View } from 'react-native'
 import { colors, elevation, fonts, radius, space, type } from '../theme';
 import { useApp } from '../state/AppState';
 import { useCatalogStore } from '../state/catalog';
+import { useLoyaltyItem } from '../lib/loyaltyItem';
 import { Icon, LaurelSprig, MAX_FONT_SCALE, PressableScale } from './ui';
 
 const ND = Platform.OS !== 'web';
@@ -29,6 +30,7 @@ export default function LoyaltyCard({ onPress, compact }) {
   const { stamps, tier, user } = useApp();
   const max = useCatalogStore((c) => c.stampGoal) || 8;
   const left = Math.max(0, max - stamps);
+  const item = useLoyaltyItem();
   const memberNo = formatMemberCode(user.memberCode);
   const prev = useRef(stamps);
   const freshIndex = stamps > prev.current ? stamps - 1 : -1;
@@ -41,7 +43,7 @@ export default function LoyaltyCard({ onPress, compact }) {
       onPress={onPress}
       scaleTo={0.985}
       hapticKind="medium"
-      accessibilityLabel={`Huzur Kartı. ${tier.name} üye. ${stamps} / ${max} yaprak. ${left} kahve sonra bir kahve bizden. Üye numarası ${user.memberCode.split('').join(' ')}.`}
+      accessibilityLabel={`Huzur Kartı. ${tier.name} üye. ${stamps} / ${max} yaprak. ${left} ${item.name} sonra bir ${item.name} bizden. Üye numarası ${user.memberCode.split('').join(' ')}.`}
       accessibilityHint="Kamerayı açar; kasadaki QR'ı okutunca kartına yaprak eklenir"
       style={styles.card}
     >
@@ -63,7 +65,7 @@ export default function LoyaltyCard({ onPress, compact }) {
         </Text>
         <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.midText}>
           {left === max ? 'Yeni kartın hazır.\n' : ''}
-          <Text style={{ color: colors.cream, fontFamily: fonts.bold }}>{left} kahve</Text> sonra{'\n'}bir kahve bizden
+          <Text style={{ color: colors.cream, fontFamily: fonts.bold }}>{left} {item.name}</Text> sonra{'\n'}bir {item.name} bizden
         </Text>
       </View>
 

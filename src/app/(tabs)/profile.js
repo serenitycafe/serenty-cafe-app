@@ -6,6 +6,7 @@ import { colors, fonts, space } from '../../theme';
 import { useApp } from '../../state/AppState';
 import { useCatalog } from '../../state/catalog';
 import { useLevel } from '../../state/level';
+import { capTr, useLoyaltyItem } from '../../lib/loyaltyItem';
 import { Avatar, Icon, LaurelSprig, ListGroup, ListRow, PageTitle, Screen, T, Tag, Wordmark } from '../../components/ui';
 
 const APP_VERSION = Constants.expoConfig?.version ?? '1.0.0';
@@ -29,6 +30,7 @@ function Stat({ value, label, first }) {
 export default function Profile() {
   const { user, tier, totalCoffees, stamps, freeCoffees, metrics, unread, unreadFeedback } = useApp();
   const { business, stampGoal, achievements, referral } = useCatalog();
+  const item = useLoyaltyItem();
   const level = useLevel();
   const studentStatus = level.isStudent ? 'Onaylı' : { pending: 'İnceleniyor', rejected: 'Reddedildi' }[level.verification?.status];
   const fullName = user.fullName || 'Serenity üyesi';
@@ -64,14 +66,14 @@ export default function Profile() {
 
       {/* Özet: üç değer, kart yerine ince çizgilerle ayrılmış tek satır */}
       <View style={styles.stats}>
-        <Stat first value={totalCoffees} label="Toplam kahve" />
+        <Stat first value={totalCoffees} label={`Toplam ${item.name}`} />
         <Stat value={`${stamps}/${stampGoal}`} label="Yaprak" />
-        <Stat value={freeCoffees} label="Ücretsiz kahve" />
+        <Stat value={freeCoffees} label={`Ücretsiz ${item.name}`} />
       </View>
 
       <ListGroup title="Hesap" style={styles.group}>
-        <ListRow icon="gift" title="Ödüllerim" value={freeCoffees > 0 ? `${freeCoffees} kahve` : undefined} onPress={() => router.push('/rewards')} accessibilityLabel={`Ödüllerim, ${freeCoffees} ücretsiz kahve`} />
-        <ListRow icon="history" title="Kahve geçmişi" onPress={() => router.push('/history')} />
+        <ListRow icon="gift" title="Ödüllerim" value={freeCoffees > 0 ? `${freeCoffees} ${item.name}` : undefined} onPress={() => router.push('/rewards')} accessibilityLabel={`Ödüllerim, ${freeCoffees} ücretsiz ${item.name}`} />
+        <ListRow icon="history" title={`${capTr(item.name)} geçmişi`} onPress={() => router.push('/history')} />
         <ListRow
           icon="award"
           title="Rozetler & seviyeler"
@@ -82,7 +84,7 @@ export default function Profile() {
         <ListRow
           icon="user-plus"
           title="Arkadaşını davet et"
-          subtitle={referral?.rewardStamps ? `İlk kahvesinde ikinize ${referral.rewardStamps} yaprak` : undefined}
+          subtitle={referral?.rewardStamps ? `İlk ${item.loc} ikinize ${referral.rewardStamps} yaprak` : undefined}
           onPress={() => router.push('/invite')}
         />
         <ListRow

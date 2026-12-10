@@ -287,7 +287,7 @@ export default function Product() {
   const p = products.find((x) => x.id === id);
   if (!p) {
     return (
-      <Screen header={<ScreenHeader close />}>
+      <Screen header={<ScreenHeader close sheet />}>
         <EmptyState icon="coffee" title="Ürün bulunamadı" body="Bu ürün menüden kaldırılmış olabilir." action="Menüye dön" onAction={() => router.replace('/menu')} />
       </Screen>
     );

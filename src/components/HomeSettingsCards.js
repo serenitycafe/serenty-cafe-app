@@ -13,6 +13,7 @@ import { Icon, PressableScale, T } from './ui';
 import { rpc } from '../lib/api';
 import { hourLabel, isCampaignLive, usePublicSetting } from '../lib/appConfig';
 import { useBirthdayReward } from '../lib/birthday';
+import { fillItem, useLoyaltyItem } from '../lib/loyaltyItem';
 import { useSession } from '../lib/session';
 import { colors, fonts, radius, space } from '../theme';
 
@@ -29,6 +30,7 @@ export default function HomeSettingsCards() {
 // Saat aralığı dışında kart kendiliğinden kaybolur (dakikada bir yeniden değerlendirilir).
 function TimedCampaignCard() {
   const campaign = usePublicSetting('campaign.timed');
+  const item = useLoyaltyItem();
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 60_000);
@@ -36,12 +38,13 @@ function TimedCampaignCard() {
   }, []);
   if (!isCampaignLive(campaign, now)) return null;
   const range = `${hourLabel(Number(campaign.startHour))}–${hourLabel(Number(campaign.endHour))}`;
-  const title = campaign.title || 'Şu an kampanya var';
-  const text = campaign.text || `${range} arası geçerli.`;
+  // Panel metinlerindeki {urun…} yer tutucuları sadakat ödül ürünüyle doldurulur.
+  const title = fillItem(campaign.title, item) || 'Şu an kampanya var';
+  const text = fillItem(campaign.text, item) || `${range} arası geçerli.`;
   return (
     <View style={[styles.row, styles.campaign]} accessible accessibilityLabel={`${title}. ${text}. ${range} arası.`}>
       <View style={[styles.badge, { backgroundColor: colors.surface }]}>
-        <T v="headline" style={styles.emoji}>{campaign.emoji || '☕'}</T>
+        <T v="headline" style={styles.emoji}>{fillItem(campaign.emoji, item) || item.emoji}</T>
       </View>
       <View style={{ flex: 1 }}>
         <T v="subhead" numberOfLines={1}>{title}</T>

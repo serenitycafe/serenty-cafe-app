@@ -1,5 +1,5 @@
 // Günlük görev kartı (Koordinat config/quests.js + ana sayfa görev kartı).
-// Bugün: 1 fal çek + 1 kahve al (yaprak) + 1 oyun oyna → panelde belirlenen kadar fal kredisi.
+// Bugün: 1 fal çek + 1 ödül ürünü (kahve) al (yaprak) + 1 oyun oyna → panelde belirlenen kadar fal kredisi.
 // Üç koşul da sunucuda doğrulanır (get_quest_status / claim_daily_quest); ödül günde bir kez.
 // Panelde görev kapalıysa (quests.settings.enabled = false) ya da oturum yoksa çizilmez.
 import { useState } from 'react';
@@ -11,18 +11,20 @@ import { claimQuest, useQuestStatus } from '../lib/fal';
 import { errorMessage } from '../lib/api';
 import { toast } from '../lib/toast';
 import { useApp } from '../state/AppState';
+import { useLoyaltyItem } from '../lib/loyaltyItem';
 import { Button, Icon, PressableScale, ProgressBar, T, haptic } from './ui';
 
 export default function DailyQuests({ style }) {
   const { user } = useApp();
   const { data, reload } = useQuestStatus();
   const [busy, setBusy] = useState(false);
+  const item = useLoyaltyItem();
   if (!user?.id || !data || data.enabled === false) return null;
 
   const falOn = data.fal_enabled !== false;
   const tasks = [
     falOn && { key: 'fal', title: 'Bugün 1 fal çek', icon: 'sparkles', done: data.fal_today > 0, href: '/fal' },
-    { key: 'stamp', title: '1 kahve al, yaprak kazan', icon: 'coffee', done: data.stamp_today > 0, href: '/qr' },
+    { key: 'stamp', title: `1 ${item.name} al, yaprak kazan`, icon: 'coffee', done: data.stamp_today > 0, href: '/qr' },
     { key: 'game', title: '1 oyun oyna', icon: 'gamepad-2', done: data.game_today > 0, href: '/games' },
   ].filter(Boolean);
   const doneCount = tasks.filter((t) => t.done).length;

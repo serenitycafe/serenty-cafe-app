@@ -15,6 +15,7 @@ import { useFocusEffect } from 'expo-router';
 
 import { ApiError, MESSAGES, rpc, run, toApiError } from './api';
 import { isSupabaseConfigured, supabase } from './supabase';
+import { fillItem } from './loyaltyItem';
 
 export const FAL_TYPES = {
   coffee: {
@@ -173,12 +174,12 @@ export const fetchQuestStatus = () => rpc('get_quest_status');
 const QUEST_ERRORS = {
   quests_disabled: 'Günlük görev şu an kapalı.',
   need_fal: 'Önce bugünkü falını çekmelisin.',
-  need_stamp: 'Bugün bir kahve alıp yaprak kazanmalısın.',
+  need_stamp: 'Bugün bir {urun} alıp yaprak kazanmalısın.',
   need_game: 'Bugün bir oyun oynamalısın.',
 };
 export async function claimQuest() {
   const r = await rpc('claim_daily_quest');
-  if (r && r.ok === false) throw new ApiError(r.code, QUEST_ERRORS[r.code] || MESSAGES.server);
+  if (r && r.ok === false) throw new ApiError(r.code, fillItem(QUEST_ERRORS[r.code]) || MESSAGES.server);
   return r;
 }
 

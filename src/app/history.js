@@ -3,6 +3,7 @@ import { RefreshControl, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { colors, fonts, radius, space } from '../theme';
 import { syncUser, useSession } from '../lib/session';
+import { capTr, fillItem, getLoyaltyItem, useLoyaltyItem } from '../lib/loyaltyItem';
 import { useApp } from '../state/AppState';
 import { EmptyState, Icon, Screen, ScreenHeader, SegmentedControl, Skeleton, T } from '../components/ui';
 
@@ -17,7 +18,7 @@ const VALUE = {
   invite: { label: 'Davet', icon: 'user-plus', color: colors.accentText },
   welcome: { label: 'Hoş geldin', icon: 'sprout', color: colors.accentText },
   redeem: { label: 'Ücretsiz', icon: 'coffee', color: colors.primary },
-  full: { label: '+1 kahve', icon: 'gift', color: colors.primary },
+  full: { label: '+1 {urun}', icon: 'gift', color: colors.primary },
   gift: { label: 'Hediye', icon: 'hand-heart', color: colors.primary },
   giftIn: { label: 'Hediye', icon: 'gift', color: colors.primary },
   game: { label: 'Ödül', icon: 'trophy', color: colors.primary },
@@ -28,20 +29,21 @@ const VALUE = {
 const EARNED = ['earn', 'invite', 'welcome', 'full', 'giftIn', 'game', 'wheel'];
 const USED = ['redeem', 'gift', 'coupon'];
 
-function valueLabel(item, v) {
+function valueLabel(item, v, product = getLoyaltyItem()) {
   if (item.stamps) return `${item.stamps > 0 ? '+' : ''}${item.stamps} yaprak`;
-  if (item.rewards) return item.rewards > 0 ? `+${item.rewards} kahve` : item.type === 'redeem' ? 'Ücretsiz' : `${item.rewards} kahve`;
-  return v.label;
+  if (item.rewards) return item.rewards > 0 ? `+${item.rewards} ${product.name}` : item.type === 'redeem' ? 'Ücretsiz' : `${item.rewards} ${product.name}`;
+  return fillItem(v.label, product);
 }
 
 function Row({ item, last }) {
   const v = VALUE[item.type] || VALUE.admin;
+  const product = useLoyaltyItem();
   const day = item.date.getDate();
   const mon = ABBR[item.date.getMonth()];
   const time = item.date.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
-  const sub = [item.sub, time].filter(Boolean).join(' · ');
-  const title = clean(item.title);
-  const label = valueLabel(item, v);
+  const sub = [fillItem(item.sub, product), time].filter(Boolean).join(' · ');
+  const title = clean(fillItem(item.title, product));
+  const label = valueLabel(item, v, product);
   return (
     <View>
       <View style={styles.row} accessible accessibilityLabel={`${day} ${MONTHS[item.date.getMonth()]}. ${title}. ${sub}. ${label}`}>
@@ -82,6 +84,7 @@ function Loading() {
 
 export default function History() {
   const { history, totalCoffees, rewardsRedeemed, synced } = useApp();
+  const product = useLoyaltyItem();
   const syncing = useSession((x) => x.syncing);
   const loading = !synced && syncing && history.length === 0;
   const [filter, setFilter] = useState('all');
@@ -117,7 +120,7 @@ export default function History() {
   });
 
   return (
-    <Screen header={<ScreenHeader title="Kahve geçmişi" />} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}>
+    <Screen header={<ScreenHeader title={`${capTr(product.name)} geçmişi`} />} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}>
       {loading ? (
         <>
           <Skeleton width="80%" height={16} style={{ marginTop: space.xs }} />
@@ -126,8 +129,8 @@ export default function History() {
       ) : items.length === 0 ? (
         <EmptyState
           icon="coffee"
-          title="Henüz kahve geçmişin yok"
-          body="İlk siparişinde kasadaki QR'ı okut; her kahve burada bir satır olarak görünecek."
+          title={`Henüz ${product.name} geçmişin yok`}
+          body={`İlk siparişinde kasadaki QR'ı okut; her ${product.name} burada bir satır olarak görünecek.`}
           action="Menüye göz at"
           onAction={() => router.push('/(tabs)/menu')}
           style={{ marginTop: space.huge }}
@@ -135,7 +138,7 @@ export default function History() {
       ) : (
         <>
           <T v="callout" style={styles.summary} accessibilityRole="summary">
-            Toplam <T v="callout" style={styles.strong}>{totalCoffees} kahve</T> · bu ay <T v="callout" style={styles.strong}>{monthLeaves} yaprak</T> · <T v="callout" style={styles.strong}>{used} ücretsiz</T> kullanıldı
+            Toplam <T v="callout" style={styles.strong}>{totalCoffees} {product.name}</T> · bu ay <T v="callout" style={styles.strong}>{monthLeaves} yaprak</T> · <T v="callout" style={styles.strong}>{used} ücretsiz</T> kullanıldı
           </T>
 
           <SegmentedControl

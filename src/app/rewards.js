@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { colors, radius, space } from '../theme';
 import { formatLeft, useApp, useWheel } from '../state/AppState';
 import { useCatalogStore } from '../state/catalog';
+import { capTr, useLoyaltyItem } from '../lib/loyaltyItem';
 import CouponTicket from '../components/CouponTicket';
 import { Button, Icon, LaurelSprig, ListGroup, ListRow, Screen, ScreenHeader, SectionHeader, T } from '../components/ui';
 
@@ -34,26 +35,27 @@ export default function Rewards() {
   const left = Math.max(0, goal - stamps);
   const canGift = freeCoffees > 0;
   const bday = birthdayText(user.birthDate);
+  const item = useLoyaltyItem();
 
   return (
     <View style={styles.root}>
       <Screen keyboard header={<ScreenHeader title="Ödüllerim" />}>
         {/* Hero: ekrandaki tek koyu yüzey */}
-        <View style={styles.hero} accessible accessibilityLabel={`${freeCoffees} ücretsiz kahve hakkın var. Kartında ${stamps} / ${goal} yaprak; ${left} kahve sonra yeni hak.`}>
+        <View style={styles.hero} accessible accessibilityLabel={`${freeCoffees} ücretsiz ${item.name} hakkın var. Kartında ${stamps} / ${goal} yaprak; ${left} ${item.name} sonra yeni hak.`}>
           <LaurelSprig size={140} color={colors.accent} opacity={0.14} style={styles.sprig} />
-          <T v="overline" style={styles.heroOverline}>Ücretsiz kahve hakkın</T>
+          <T v="overline" style={styles.heroOverline}>{`Ücretsiz ${item.name} hakkın`}</T>
           <View style={styles.heroNumberRow}>
             <T v="display" style={styles.heroNumber}>{freeCoffees}</T>
-            <T v="callout" style={styles.heroUnit}>kahve</T>
-            {canGift ? <Button title="Kullan" icon="qr-code" variant="inverse" small onPress={() => router.push({ pathname: '/scan', params: { mode: 'redeem' } })} style={styles.use} accessibilityHint="Kamerayı açar; kasadaki QR'ı okutunca ücretsiz kahven kullanılır" /> : null}
+            <T v="callout" style={styles.heroUnit}>{item.name}</T>
+            {canGift ? <Button title="Kullan" icon="qr-code" variant="inverse" small onPress={() => router.push({ pathname: '/scan', params: { mode: 'redeem' } })} style={styles.use} accessibilityHint={`Kamerayı açar; kasadaki QR'ı okutunca ücretsiz ${item.poss2} kullanılır`} /> : null}
           </View>
           <T v="footnote" style={styles.heroText}>
-            {canGift ? 'Kasadaki QR\'ı "Ücretsiz kullan" ile okut; dilediğin kahve bizden.' : 'Şu an kullanılabilir hakkın yok. Kartın dolunca burada görünecek.'}
+            {canGift ? `Kasadaki QR'ı "Ücretsiz kullan" ile okut; dilediğin ${item.name} bizden.` : 'Şu an kullanılabilir hakkın yok. Kartın dolunca burada görünecek.'}
           </T>
           <View style={styles.heroDivider} />
           <View style={styles.heroFoot}>
             <LeafRow stamps={stamps} n={goal} />
-            <T v="caption" style={styles.heroCaption}>{left} kahve sonra +1</T>
+            <T v="caption" style={styles.heroCaption}>{left} {item.name} sonra +1</T>
           </View>
         </View>
 
@@ -75,14 +77,14 @@ export default function Rewards() {
         {/* Hediye et */}
         {giftEnabled ? (
           <>
-            <SectionHeader title="Arkadaşına kahve ısmarla" style={styles.section} />
-            <T v="footnote" style={styles.sectionLead}>Ücretsiz kahveni bir arkadaşının üye numarasına gönder. Bir sonraki ziyaretinde kullanabilir.</T>
+            <SectionHeader title={`Arkadaşına ${item.name} ısmarla`} style={styles.section} />
+            <T v="footnote" style={styles.sectionLead}>Ücretsiz {item.poss2_acc} bir arkadaşının üye numarasına gönder. Bir sonraki ziyaretinde kullanabilir.</T>
             {canGift ? (
-              <Button title="Kahve hediye et" icon="hand-heart" variant="secondary" onPress={() => router.push('/gift')} style={{ marginTop: space.md }} />
+              <Button title={`${capTr(item.name)} hediye et`} icon="hand-heart" variant="secondary" onPress={() => router.push('/gift')} style={{ marginTop: space.md }} />
             ) : (
               <View style={styles.note} accessibilityLiveRegion="polite">
                 <Icon name="info" size={18} color={colors.textSecondary} />
-                <T v="footnote" style={styles.noteText}>Hediye gönderebilmek için en az 1 ücretsiz kahve hakkın olmalı. {left} kahve sonra yeni hakkın tanımlanır.</T>
+                <T v="footnote" style={styles.noteText}>Hediye gönderebilmek için en az 1 ücretsiz {item.name} hakkın olmalı. {left} {item.name} sonra yeni hakkın tanımlanır.</T>
               </View>
             )}
           </>
@@ -90,7 +92,7 @@ export default function Rewards() {
 
         {/* Sıradakiler */}
         <ListGroup title="Sıradaki ayrıcalıkların" style={styles.section}>
-          <ListRow icon="leaf" iconColor={colors.accentText} title={`${left} kahve sonra 1 kahve`} subtitle={`Kartında ${stamps}/${goal} yaprak var`} />
+          <ListRow icon="leaf" iconColor={colors.accentText} title={`${left} ${item.name} sonra 1 ${item.name}`} subtitle={`Kartında ${stamps}/${goal} yaprak var`} />
           {bday ? (
             <ListRow icon="cake-slice" iconColor={colors.accentText} title="Doğum günü sürprizi" subtitle={`${bday} · o gün sana bir bildirim gelecek`} />
           ) : (
@@ -98,7 +100,7 @@ export default function Rewards() {
           )}
           <ListRow icon={tier.icon} iconColor={colors.accentText} title={`${tier.name} üye ayrıcalığı`} subtitle={tier.perk} onPress={() => router.push('/achievements')} />
           {nextTier ? (
-            <ListRow icon={nextTier.icon} iconColor={colors.accentText} title={`${nextTier.name} seviyesine ${Math.max(0, nextTier.min - totalCoffees)} kahve`} subtitle={nextTier.perk} />
+            <ListRow icon={nextTier.icon} iconColor={colors.accentText} title={`${nextTier.name} seviyesine ${Math.max(0, nextTier.min - totalCoffees)} ${item.name}`} subtitle={nextTier.perk} />
           ) : null}
           <ListRow icon="trophy" iconColor={colors.accentText} title="Oyun birinciliği" subtitle={prize?.title} onPress={() => router.push('/(tabs)/games')} />
           {wheelCfg.enabled ? (

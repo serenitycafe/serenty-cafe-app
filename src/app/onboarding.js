@@ -42,6 +42,7 @@ import { BrandLeaf, Icon, Wordmark, haptic } from '../components/ui';
 import { HOME_PHOTOS } from '../data/photos';
 import { track } from '../lib/analytics';
 import { normalizeOnboarding, parseEmphasis, usePublicSetting } from '../lib/appConfig';
+import { fillItem, useLoyaltyItem } from '../lib/loyaltyItem';
 import { useAppStore } from '../state/AppState';
 import { colors, fonts } from '../theme';
 
@@ -81,8 +82,8 @@ const DEFAULT_SLIDES = [
     alt: 'Barista tezgâhında elde hazırlanan kahve',
   },
   {
-    title: 'Her kahve\nbir **yaprak**',
-    text: 'Kasada kartını okut, yaprakları topla. Kart dolunca bir kahve bizden; çark ve oyunlarla çok daha fazlası.',
+    title: 'Her {urun}\nbir **yaprak**',
+    text: 'Kasada kartını okut, yaprakları topla. Kart dolunca bir {urun} bizden; çark ve oyunlarla çok daha fazlası.',
     alt: 'Huzur Kartı ve kahve fincanı',
   },
 ];
@@ -92,7 +93,8 @@ const DEFAULT_LABELS = { swipe: 'Kaydır ve Başla', continue: 'Devam', finish: 
 
 const plain = (s) => String(s || '').replace(/\*\*/g, '').replace(/\s*\n\s*/g, ' ');
 
-function slidesFrom(cfg) {
+// Metinlerdeki {urun…} yer tutucuları panelde seçilen sadakat ödül ürünüyle doldurulur.
+function slidesFrom(cfg, item) {
   const src = cfg?.slides?.length ? cfg.slides : DEFAULT_SLIDES.map((s) => ({ ...s, imageUrl: null, videoUrl: null }));
   return src.map((s, i) => ({
     key: `p${i}`,
@@ -100,9 +102,9 @@ function slidesFrom(cfg) {
     bundled: s.imageUrl ? null : BUNDLED[i] || null,
     videoUrl: s.videoUrl || null,
     focus: s.focus,
-    title: s.title,
-    text: s.text,
-    alt: s.alt || plain(s.title),
+    title: fillItem(s.title, item),
+    text: fillItem(s.text, item),
+    alt: fillItem(s.alt || plain(s.title), item),
   }));
 }
 
@@ -123,12 +125,13 @@ export default function Onboarding() {
   const listRef = useRef(null);
   const raw = usePublicSetting('onboarding.config');
   const cfg = useMemo(() => normalizeOnboarding(raw), [raw]);
-  const slides = useMemo(() => slidesFrom(cfg), [cfg]);
+  const item = useLoyaltyItem();
+  const slides = useMemo(() => slidesFrom(cfg, item), [cfg, item]);
   const labels = {
-    swipe: cfg?.labels.swipe || DEFAULT_LABELS.swipe,
-    continue: cfg?.labels.continue || DEFAULT_LABELS.continue,
-    finish: cfg?.labels.finish || DEFAULT_LABELS.finish,
-    skip: cfg?.labels.skip || DEFAULT_LABELS.skip,
+    swipe: fillItem(cfg?.labels.swipe || DEFAULT_LABELS.swipe, item),
+    continue: fillItem(cfg?.labels.continue || DEFAULT_LABELS.continue, item),
+    finish: fillItem(cfg?.labels.finish || DEFAULT_LABELS.finish, item),
+    skip: fillItem(cfg?.labels.skip || DEFAULT_LABELS.skip, item),
   };
   const showSkip = cfg ? cfg.showSkip : true;
   const [index, setIndex] = useState(0);

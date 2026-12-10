@@ -1,5 +1,5 @@
 // "Kartım" alt sayfası: sekme çubuğundaki QR düğmesi açar.
-// Seçenekler: QR okut, (varsa) Ücretsiz kahve kullan, Arkadaşına gönder.
+// Seçenekler: QR okut, (varsa) Ücretsiz ödül ürünü kullan, Arkadaşına gönder.
 // Uygulama kasiyere kod göstermez: her işlem müşterinin kasadaki QR'ı okutmasıyla yapılır.
 // Arka plana dokunmak, aşağı kaydırmak, Kapat düğmesi veya Android geri tuşu kapatır.
 // Bir seçeneğe dokununca önce sayfa kapanır, sonra ilgili ekran açılır.
@@ -8,6 +8,7 @@ import { AccessibilityInfo, Animated, Easing, Modal, PanResponder, Platform, Pre
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, elevation, fonts, layout, motion, radius, space } from '../theme';
+import { useLoyaltyItem } from '../lib/loyaltyItem';
 import QRCode from 'react-native-qrcode-svg';
 import { useApp } from '../state/AppState';
 import { useCatalogStore } from '../state/catalog';
@@ -77,6 +78,7 @@ export default function CardSheet({ visible, onClose }) {
   const { isTablet } = useResponsive();
   const reduce = useReduceMotion();
   const { stamps, freeCoffees, user } = useApp();
+  const item = useLoyaltyItem();
   const max = useCatalogStore((c) => c.stampGoal) || 8;
   const giftEnabled = useCatalogStore((c) => c.giftEnabled);
   const left = Math.max(0, max - stamps);
@@ -116,7 +118,7 @@ export default function CardSheet({ visible, onClose }) {
       haptic('select');
       Animated.timing(p, { toValue: 1, duration: reduce ? motion.fast : 320, easing: Easing.out(Easing.cubic), useNativeDriver: ND }).start();
       AccessibilityInfo.announceForAccessibility?.(
-        `Kartım seçenekleri açıldı. ${stamps} / ${max} yaprak.${freeCoffees > 0 ? ` ${freeCoffees} ücretsiz kahven var.` : ''}`,
+        `Kartım seçenekleri açıldı. ${stamps} / ${max} yaprak.${freeCoffees > 0 ? ` ${freeCoffees} ücretsiz ${item.poss2} var.` : ''}`,
       );
     } else if (mounted && !closing.current) {
       dismiss();
@@ -177,11 +179,11 @@ export default function CardSheet({ visible, onClose }) {
               <IconButton name="x" label="Kapat" variant="soft" iconSize={20} onPress={() => dismiss()} />
             </View>
 
-            <View style={styles.progress} accessible accessibilityLabel={`${stamps} / ${max} yaprak. ${left} kahve sonra bir kahve bizden.`}>
+            <View style={styles.progress} accessible accessibilityLabel={`${stamps} / ${max} yaprak. ${left} ${item.name} sonra bir ${item.name} bizden.`}>
               <View style={styles.progressRow}>
                 <Icon name="leaf" size={16} color={colors.accentText} fill={colors.accent} />
                 <T v="subhead" style={{ color: colors.textStrong }}>{stamps} / {max} yaprak</T>
-                <T v="footnote" style={{ flex: 1 }} numberOfLines={2}>· {left} kahve sonra bir kahve bizden</T>
+                <T v="footnote" style={{ flex: 1 }} numberOfLines={2}>· {left} {item.name} sonra bir {item.name} bizden</T>
               </View>
               <ProgressBar value={stamps / max} color={colors.accent} track={colors.surfaceOat} style={{ marginTop: space.xs }} />
             </View>
@@ -199,10 +201,10 @@ export default function CardSheet({ visible, onClose }) {
                 <Option
                   tone="gold"
                   icon="gift"
-                  title="Ücretsiz kahve kullan"
+                  title={`Ücretsiz ${item.name} kullan`}
                   badge={freeCoffees}
-                  body={`${freeCoffees} kahven hazır, kasadaki QR'ı okut`}
-                  hint="Kamerayı açar; QR okununca ücretsiz kahven kullanılır"
+                  body={`${freeCoffees} ${item.poss2} hazır, kasadaki QR'ı okut`}
+                  hint={`Kamerayı açar; QR okununca ücretsiz ${item.poss2} kullanılır`}
                   onPress={go(() => router.push({ pathname: '/scan', params: { mode: 'redeem' } }))}
                 />
               ) : null}
@@ -210,7 +212,7 @@ export default function CardSheet({ visible, onClose }) {
                 <Option
                   icon="hand-heart"
                   title="Arkadaşına gönder"
-                  body={freeCoffees > 0 ? 'Ücretsiz kahveni bir arkadaşına hediye et' : 'Ücretsiz kahven olduğunda gönderebilirsin'}
+                  body={freeCoffees > 0 ? `Ücretsiz ${item.poss2_acc} bir arkadaşına hediye et` : `Ücretsiz ${item.poss2} olduğunda gönderebilirsin`}
                   hint="Hediye ekranını açar"
                   disabled={freeCoffees <= 0}
                   onPress={go(() => router.push('/gift'))}
@@ -276,7 +278,7 @@ const styles = StyleSheet.create({
   tile: { width: 48, height: 48, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   optionText: { flex: 1 },
   optionTitle: { fontSize: 16, lineHeight: 22 },
-  // ikon karosunun köşesinde sayı (ör. hazır ücretsiz kahve)
+  // ikon karosunun köşesinde sayı (ör. hazır ücretsiz ödül ürünü)
   badge: { position: 'absolute', top: -6, right: -6, minWidth: 22, height: 22, paddingHorizontal: 5, borderRadius: 11, backgroundColor: colors.forest, borderWidth: 2, borderColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
   badgeText: { color: colors.cream, fontFamily: fonts.bold, fontSize: 11, lineHeight: 14 },
 });

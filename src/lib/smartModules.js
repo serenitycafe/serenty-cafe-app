@@ -17,6 +17,7 @@ import { useCallback, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { isSupabaseConfigured, supabase } from './supabase';
 import { useSession } from './session';
+import { fillItem, getLoyaltyItem } from './loyaltyItem';
 
 const FEED_TTL = 2 * 60 * 1000;
 
@@ -97,9 +98,9 @@ export function microPromoLine(p) {
   if (!p) return '';
   const parts = [];
   if (p.bonus_stamps > 0) parts.push(`+${p.bonus_stamps} yaprak`);
-  if (p.free_coffees > 0) parts.push(`${p.free_coffees} ücretsiz kahve`);
+  if (p.free_coffees > 0) parts.push(`${p.free_coffees} ücretsiz ${getLoyaltyItem().name}`);
   if (p.discount_percent > 0) parts.push(`%${p.discount_percent} indirim${p.discount_label ? ` (${p.discount_label})` : ''}`);
-  return `☔ ${p.title}${parts.length ? `: ${parts.join(', ')}` : ''}`;
+  return `☔ ${fillItem(p.title)}${parts.length ? `: ${parts.join(', ')}` : ''}`;
 }
 
 /** Anasayfa kancası: akıllı akış (hava fırsatları + "Seni özledik"); odaklanınca tazelenir. */

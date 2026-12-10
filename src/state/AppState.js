@@ -14,6 +14,7 @@ import { create } from 'zustand';
 import { rpc, run } from '../lib/api';
 import { noteScoreOutcome, withOp } from '../lib/health/healthOps';
 import { supabase } from '../lib/supabase';
+import { fillItem } from '../lib/loyaltyItem';
 import { tierFor, useCatalogStore } from './catalog';
 import { setHapticsEnabled } from '../components/ui';
 
@@ -59,7 +60,7 @@ function historyOf(events) {
   return (events || []).map((e) => {
     const parts = [];
     if (e.stamps_delta) parts.push(`${e.stamps_delta > 0 ? '+' : ''}${e.stamps_delta} yaprak`);
-    if (e.rewards_delta) parts.push(`${e.rewards_delta > 0 ? '+' : ''}${e.rewards_delta} ücretsiz kahve`);
+    if (e.rewards_delta) parts.push(`${e.rewards_delta > 0 ? '+' : ''}${e.rewards_delta} ücretsiz {urun}`); // {urun}: history ekranında ödül ürünüyle doldurulur
     return {
       id: String(e.id),
       type: EVENT_TYPE[e.kind] || 'admin',
@@ -73,11 +74,14 @@ function historyOf(events) {
   });
 }
 
+// Kupon ödül anlık görüntüsündeki panel metinleri ({urun…} yer tutucuları) doldurulur.
+export const fillPrize = (p) => (p && typeof p === 'object' ? Object.fromEntries(Object.entries(p).map(([k, v]) => [k, typeof v === 'string' ? fillItem(v) : v])) : p || null);
+
 function couponsOf(rows) {
   return (rows || []).map((c) => ({
     id: c.id,
     prizeId: c.prize_id,
-    prize: c.prize || null,
+    prize: fillPrize(c.prize),
     wonAt: Date.parse(c.won_at),
     expiresAt: Date.parse(c.expires_at),
     usedAt: c.used_at ? Date.parse(c.used_at) : null,

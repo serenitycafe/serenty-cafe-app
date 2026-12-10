@@ -5,7 +5,7 @@ import { AccessibilityInfo, Animated, Easing, Platform, Pressable, StyleSheet, T
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import { colors, elevation, fonts, layout, radius, space } from '../theme';
-import { formatLeft, spinWheel, useWheel } from '../state/AppState';
+import { fillPrize, formatLeft, spinWheel, useWheel } from '../state/AppState';
 import { useCatalogStore } from '../state/catalog';
 import { errorMessage } from '../lib/api';
 import { toast } from '../lib/toast';
@@ -132,7 +132,7 @@ export default function WheelScreen() {
     const found = prizes.findIndex((p) => p.id === r.prize_id);
     const idx = found >= 0 ? found : Math.min(prizes.length - 1, Math.max(0, r.index || 0));
     const c = r.coupon || {};
-    const coupon = { id: c.id, prizeId: c.prize_id || r.prize_id, prize: c.prize || null, wonAt: Date.parse(c.won_at) || Date.now(), expiresAt: Date.parse(c.expires_at) || Date.now() + wheelCfg.couponDays * 86400000, usedAt: null };
+    const coupon = { id: c.id, prizeId: c.prize_id || r.prize_id, prize: fillPrize(c.prize), wonAt: Date.parse(c.won_at) || Date.now(), expiresAt: Date.parse(c.expires_at) || Date.now() + wheelCfg.couponDays * 86400000, usedAt: null };
     AccessibilityInfo.announceForAccessibility?.('Çark dönüyor');
     // i. dilimin ortası ibreye gelsin: dönüş ≡ −i·45° (mod 360), dilim içinde küçük sapma
     const jitter = (Math.random() - 0.5) * SLICE * 0.6;

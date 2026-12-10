@@ -10,6 +10,7 @@ import { errorMessage } from '../../lib/api';
 import { toast } from '../../lib/toast';
 import { Chip, EmptyState, Icon, LaurelSprig, ListGroup, ListRow, PressableScale, Screen, ScreenHeader, SectionHeader, Skeleton, T } from '../../components/ui';
 import DailyQuests from '../../components/DailyQuests';
+import { useLoyaltyItem } from '../../lib/loyaltyItem';
 
 function rightsText(s) {
   const free = Number(s?.free_left) || 0;
@@ -139,6 +140,7 @@ function History() {
 export default function FalHome() {
   const { data: status, loading, error, reload } = useFalStatus();
   const [prefsOpen, setPrefsOpen] = useState(false);
+  const item = useLoyaltyItem();
   const canRead = (Number(status?.free_left) || 0) > 0 || (Number(status?.credits) || 0) > 0;
 
   const start = (t) => {
@@ -192,7 +194,7 @@ export default function FalHome() {
         {prefsOpen ? <Prefs /> : null}
 
         <ListGroup style={{ marginTop: space.md }}>
-          <ListRow icon="user-plus" title="Arkadaşını davet et" subtitle={`Arkadaşın ilk kahvesini alınca ikinize de ${Number(status.referral_credit) || 0} fal kredisi`} onPress={() => router.push('/invite')} />
+          <ListRow icon="user-plus" title="Arkadaşını davet et" subtitle={`Arkadaşın ilk ${item.acc} alınca ikinize de ${Number(status.referral_credit) || 0} fal kredisi`} onPress={() => router.push('/invite')} />
         </ListGroup>
 
         <SectionHeader eyebrow="Saklanan yorumlar" title="Geçmiş falların" style={styles.section} />

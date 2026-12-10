@@ -1,5 +1,5 @@
 // =============================================================================
-// healthOps — kritik işlemlerin sonucu (QR, ücretsiz kahve, kupon, hediye, skor, çark)
+// healthOps — kritik işlemlerin sonucu (QR, ücretsiz ödül ürünü, kupon, hediye, skor, çark)
 // =============================================================================
 // Koordinat config/healthOps.js'inden uyarlandı.
 // Panel: Uygulama Sağlığı > QR ve Sadakat / Oyunlar.
@@ -22,7 +22,7 @@ import { HEALTH_ENABLED, breadcrumb, captureCrash, enqueueMetric, newId } from '
 
 const LABEL = {
   qr_earn: 'QR yaprak',
-  qr_redeem_free: 'Ücretsiz kahve kullanımı',
+  qr_redeem_free: 'Ücretsiz ödül ürünü kullanımı',
   qr_coupon: 'Çark kuponu kullanımı',
   gift_send: 'Hediye gönderme',
   gift_lookup: 'Hediye alıcı arama',

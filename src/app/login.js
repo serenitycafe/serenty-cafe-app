@@ -15,6 +15,7 @@ import { EMAIL_RE, signInWithPassword } from '../services/auth';
 import { isAppleAvailable, isGoogleConfigured, signInWithApple, signInWithGoogle } from '../services/socialAuth';
 import { colors, fonts, layout, motion, radius, space } from '../theme';
 import { normalizeOnboarding, usePublicSetting } from '../lib/appConfig';
+import { useItemText } from '../lib/loyaltyItem';
 
 const FORM_WIDTH = 440;
 const IOS = Platform.OS === 'ios';
@@ -23,7 +24,8 @@ const IOS = Platform.OS === 'ios';
 export default function Login() {
   const insets = useSafeAreaInsets();
   // Panel: Ayarlar → Açılış & Karşılama → "Giriş ekranı başlığı".
-  const authTitle = normalizeOnboarding(usePublicSetting('onboarding.config'))?.authTitle;
+  const tx = useItemText();
+  const authTitle = tx(normalizeOnboarding(usePublicSetting('onboarding.config'))?.authTitle);
   const [apple, setApple] = useState(IOS);
   // Yapılandırılmamış derlemede (geliştirme) tasarım için görünür; dokununca açıklama verir.
   const google = Platform.OS !== 'web' && (isGoogleConfigured() || __DEV__);
@@ -199,7 +201,7 @@ export default function Login() {
             {!compact ? (
               <>
                 <T v="largeTitle" accessibilityRole="header" style={styles.title}>{authTitle || 'Huzur Kartına\nhoş geldin'}</T>
-                <T v="body" style={styles.lead}>Yapraklarını topla, kahven bizden.</T>
+                <T v="body" style={styles.lead}>{tx('Yapraklarını topla, {urun.poss2} bizden.')}</T>
               </>
             ) : null}
           </View>

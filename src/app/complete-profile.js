@@ -5,6 +5,7 @@ import { Checkbox, ErrorNote, LegalLink, isoToTr, maskDate, trToIso } from '../c
 import { Button, Screen, T, TextField, Wordmark, haptic } from '../components/ui';
 import { signOut } from '../lib/session';
 import { completeProfile, takeProviderName } from '../services/socialAuth';
+import { toast } from '../lib/toast';
 import { useAppStore } from '../state/AppState';
 import { useCatalogStore } from '../state/catalog';
 import { colors, space } from '../theme';
@@ -47,6 +48,7 @@ export default function CompleteProfile() {
     try {
       const p = await completeProfile({ firstName: first.trim(), lastName: last.trim(), birthDate: birthIso, termsVersion, marketing, inviteCode: inviteNorm || undefined });
       haptic('success');
+      toast.success(`Hoş geldin, ${first.trim()}!`, 'Huzur Kartın hazır. Kasada QR okutarak yaprak toplamaya başla.');
       // Profil güncellenince kök layout uygulamaya geçirir.
       useAppStore.getState().patch((s) => ({ profile: { ...s.profile, ...(p || {}) } }));
       require('../lib/session').syncUser({ force: true, quiet: true });

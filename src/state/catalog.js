@@ -12,6 +12,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 
 import * as D from '../data/catalog';
+import { deriveItem, fillItemWith } from '../lib/loyaltyItemForms';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 
 const CACHE_KEY = 'serenity_catalog_v1';
@@ -65,6 +66,11 @@ function fromServer(t) {
   const now = new Date();
   const s = Object.fromEntries((t.settings || []).map((x) => [x.key, x.value]));
   const base = defaults();
+  // Panelde yazılan metinlerdeki {urun…} yer tutucuları (sadakat ödül ürünü, aynı yanıttaki
+  // 'loyalty.item' ayarıyla) burada bir kez doldurulur; ekranlar hazır metin görür.
+  const item = deriveItem(s['loyalty.item']);
+  const u = (v) => (typeof v === 'string' ? fillItemWith(v, item) : v);
+  const uObj = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, u(v)])) : o);
   const posts = (t.posts || []).map((p) => ({
     id: p.id,
     image: p.image_key,
@@ -86,8 +92,8 @@ function fromServer(t) {
   return {
     business: { ...base.business, ...(s['business.info'] || {}) },
     tiers: (t.tiers || []).map((x) => ({
-      id: x.id, name: x.name, min: x.min_coffee, perk: x.perk, icon: x.icon,
-      // Seviye İndirimleri (panel): indirim %, renk, öğrenci seviyesi (kahveyle kazanılmaz).
+      id: x.id, name: x.name, min: x.min_coffee, perk: u(x.perk), icon: x.icon,
+      // Seviye İndirimleri (panel): indirim %, renk, öğrenci seviyesi (ödül ürünüyle kazanılmaz).
       discount: Number(x.discount) || 0, color: x.color || null, student: !!x.is_student,
     })),
     stampGoal: Number(s['loyalty.stamp_goal']) || base.stampGoal,
@@ -108,20 +114,20 @@ function fromServer(t) {
       available: p.is_available,
     })),
     campaigns: (t.campaigns || []).filter((c) => live(c, now)).map((c) => ({
-      id: c.id, eyebrow: c.eyebrow, title: c.title, text: c.text, detail: c.detail, colors: c.colors, icon: c.icon, badge: c.badge, image: c.image_key, imageUrl: c.image_url,
+      id: c.id, eyebrow: u(c.eyebrow), title: u(c.title), text: u(c.text), detail: u(c.detail), colors: c.colors, icon: c.icon, badge: u(c.badge), image: c.image_key, imageUrl: c.image_url,
     })),
     offers: (t.offers || []).filter((o) => live(o, now)).map((o) => ({
-      id: o.id, campaignId: o.campaign_id, image: o.image_key, imageUrl: o.image_url, personal: o.highlight, eyebrow: o.eyebrow, title: o.title, text: o.text, expires: o.expires_label, minTier: o.min_tier,
+      id: o.id, campaignId: o.campaign_id, image: o.image_key, imageUrl: o.image_url, personal: o.highlight, eyebrow: u(o.eyebrow), title: u(o.title), text: u(o.text), expires: u(o.expires_label), minTier: o.min_tier,
     })),
     tryNext: (t.picks || []).map((x) => ({ productId: x.product_id, reason: x.reason, note: x.note })),
-    stories: (t.stories || []).map((x) => ({ id: x.id, image: x.image_key, imageUrl: x.image_url, eyebrow: x.eyebrow, title: x.title, postId: x.post_id })),
+    stories: (t.stories || []).map((x) => ({ id: x.id, image: x.image_key, imageUrl: x.image_url, eyebrow: u(x.eyebrow), title: u(x.title), postId: x.post_id })),
     posts,
     journal: journalOf(posts),
-    achievements: (t.achievements || []).map((a) => ({ id: a.id, name: a.name, desc: a.description, icon: a.icon, metric: a.metric, target: a.target })),
-    games: (t.games || []).map((g) => ({ id: g.id, name: g.name, tagline: g.tagline, genre: g.genre, colors: g.colors, icon: g.icon, badge: g.badge, prize: g.prize })),
-    prize: { ...base.prize, ...(s['games.prize'] || {}) },
+    achievements: (t.achievements || []).map((a) => ({ id: a.id, name: u(a.name), desc: u(a.description), icon: a.icon, metric: a.metric, target: a.target })),
+    games: (t.games || []).map((g) => ({ id: g.id, name: g.name, tagline: u(g.tagline), genre: g.genre, colors: g.colors, icon: g.icon, badge: u(g.badge), prize: g.prize })),
+    prize: uObj({ ...base.prize, ...(s['games.prize'] || {}) }),
     prizeRewards: Number(s['games.prize_rewards']) || 1,
-    wheelPrizes: (t.wheel || []).map((w) => ({ id: w.id, icon: w.icon, value: w.value, label: w.label, title: w.title, detail: w.detail, weight: w.weight, tone: w.tone })),
+    wheelPrizes: (t.wheel || []).map((w) => ({ id: w.id, icon: w.icon, value: u(w.value), label: u(w.label), title: u(w.title), detail: u(w.detail), weight: w.weight, tone: w.tone })),
     wheel: {
       enabled: s['wheel.enabled'] !== false,
       cooldownHours: Number(s['wheel.cooldown_hours']) || base.wheel.cooldownHours,
@@ -204,13 +210,13 @@ export const getTermsVersion = () => useCatalogStore.getState().termsVersion;
 export const productById = (id) => getCatalog().products.find((p) => p.id === id);
 export const prizeById = (id) => getCatalog().wheelPrizes.find((p) => p.id === id);
 
-/** Toplam kahveye göre seviye ve bir sonraki seviye */
+/** Toplam ödül ürünü (kahve) sayısına göre seviye ve bir sonraki seviye */
 export function tierFor(total, tiers, overrideId = null) {
   const all = [...(tiers || [])].sort((a, b) => a.min - b.min);
-  // Öğrenci seviyesi kahveyle kazanılmaz; yalnız onaylı öğrenciye sunucu atar (overrideId).
+  // Öğrenci seviyesi ürün sayısıyla kazanılmaz; yalnız onaylı öğrenciye sunucu atar (overrideId).
   const list = all.filter((t) => !t.student);
   let tier = [...list].reverse().find((t) => total >= t.min) || list[0] || { id: 'filiz', name: 'Filiz', min: 0, perk: '', icon: 'sprout' };
-  // Efektif seviye (rol / kişiye özel / öğrenci) kahve seviyesinden yüksekse o geçerli — kimse aşağı çekilmez.
+  // Efektif seviye (rol / kişiye özel / öğrenci) ürün sayısı seviyesinden yüksekse o geçerli — kimse aşağı çekilmez.
   const forced = overrideId ? all.find((t) => t.id === overrideId) : null;
   if (forced && forced.min > tier.min) tier = forced;
   const nextTier = list.find((t) => t.min > total && t.min > tier.min) || null;

@@ -5,6 +5,7 @@ import { Animated, Image, Platform, ScrollView, StyleSheet, View } from 'react-n
 import { router } from 'expo-router';
 import { colors, fonts, layout, motion, radius, space } from '../../theme';
 import { useCatalog } from '../../state/catalog';
+import { useLoyaltyItem } from '../../lib/loyaltyItem';
 import { Chip, EmptyState, Icon, IconButton, PageTitle, PressableScale, Screen, T, Tag, TextField, useResponsive } from '../../components/ui';
 import ProductImage from '../../components/ProductImage';
 
@@ -85,6 +86,7 @@ function Section({ title, items, cols, showCount }) {
 }
 
 export default function Menu() {
+  const item = useLoyaltyItem();
   const { isTablet } = useResponsive();
   const { categories, products, business } = useCatalog();
   const [cat, setCat] = useState('all');
@@ -168,7 +170,7 @@ export default function Menu() {
           <View style={styles.note}>
             <Icon name="leaf" size={16} color={colors.textTertiary} />
             <T v="footnote" style={{ flex: 1 }}>
-              Fiyatlara KDV dahildir. Her kahve siparişinde kasadaki QR'ı okut, kartına 1 yaprak eklensin.
+              {`Fiyatlara KDV dahildir. Her ${item.name} siparişinde kasadaki QR'ı okut, kartına 1 yaprak eklensin.`}
             </T>
           </View>
         </Animated.View>

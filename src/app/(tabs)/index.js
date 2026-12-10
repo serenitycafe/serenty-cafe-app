@@ -7,6 +7,7 @@ import { AccessibilityInfo, Animated, Linking, Platform, Pressable, RefreshContr
 import { router, useFocusEffect } from 'expo-router';
 import { colors, elevation, fonts, layout, radius, ratio, space, type } from '../../theme';
 import { imageSource } from '../../lib/images';
+import { useLoyaltyItem } from '../../lib/loyaltyItem';
 import { syncUser } from '../../lib/session';
 import { useApp, useLeaderboard } from '../../state/AppState';
 import { personalize, useCatalog, useCatalogStore } from '../../state/catalog';
@@ -320,6 +321,7 @@ export default function Home() {
   const { offers: allOffers, tiers, tryNext, products, stories, posts, journal, business, prize, games } = useCatalog();
   const { publicSettings, stampGoal } = useCatalog();
   const freePerCard = Number(publicSettings?.['loyalty.free_per_card']) || 1;
+  const item = useLoyaltyItem();
   const { isTablet, contentWidth, width } = useResponsive();
   const [refreshing, setRefreshing] = useState(false);
   // yatay şeritler ve latte bandı tablette de ekran kenarına kadar taşar
@@ -381,14 +383,14 @@ export default function Home() {
       {freeCoffees > 0 ? (
         <PressableScale
           onPress={() => router.push({ pathname: '/scan', params: { mode: 'redeem' } })}
-          accessibilityLabel={`${freeCoffees} ücretsiz kahven hazır. Kullanmak için dokun, kasadaki QR'ı okut`}
+          accessibilityLabel={`${freeCoffees} ücretsiz ${item.poss2} hazır. Kullanmak için dokun, kasadaki QR'ı okut`}
           scaleTo={0.98}
           style={styles.free}
         >
           <Icon name="gift" size={20} color={colors.accentText} />
           <View style={{ flex: 1 }}>
-            <T v="subhead">{freeCoffees} ücretsiz kahven hazır</T>
-            <T v="footnote">Kasadaki QR'ı okut, kahven bizden</T>
+            <T v="subhead">{freeCoffees} ücretsiz {item.poss2} hazır</T>
+            <T v="footnote">{`Kasadaki QR'ı okut, ${item.poss2} bizden`}</T>
           </View>
           <Icon name="chevron-right" size={18} color={colors.accentText} />
         </PressableScale>
@@ -488,7 +490,7 @@ export default function Home() {
       <HowItWorks config={publicSettings?.['home.how_it_works']} stampGoal={stampGoal} freePerCard={freePerCard} width={contentWidth} style={styles.section} />
 
       {/* Üyelik */}
-      <View style={styles.tier} accessible accessibilityLabel={`${tier.name} üye. ${nextTier ? `${nextTier.name} seviyesine ${nextTier.min - totalCoffees} kahve kaldı. ${nextTier.perk}` : 'En yüksek seviyedesin.'}`}>
+      <View style={styles.tier} accessible accessibilityLabel={`${tier.name} üye. ${nextTier ? `${nextTier.name} seviyesine ${nextTier.min - totalCoffees} ${item.name} kaldı. ${nextTier.perk}` : 'En yüksek seviyedesin.'}`}>
         <View style={styles.tierRow}>
           <View style={{ flex: 1 }}>
             <T v="overline">Üyelik seviyen</T>
@@ -501,13 +503,13 @@ export default function Home() {
         </View>
         <ProgressBar value={tierProgress} color={colors.accent} track={colors.bg} style={{ marginTop: space.md }} />
         <View style={[styles.tierRow, { marginTop: space.xs }]}>
-          <T v="caption">{totalCoffees} kahve</T>
+          <T v="caption">{totalCoffees} {item.name}</T>
           {nextTier ? <T v="caption">{nextTier.name} · {nextTier.min}</T> : null}
         </View>
         <T v="footnote" style={{ marginTop: space.sm, color: colors.text }}>
           {nextTier ? (
             <>
-              <Text style={{ fontFamily: fonts.bold }}>{nextTier.min - totalCoffees} kahve</Text> sonra {nextTier.name}: {(nextTier.perk || '').toLocaleLowerCase('tr-TR')}.
+              <Text style={{ fontFamily: fonts.bold }}>{nextTier.min - totalCoffees} {item.name}</Text> sonra {nextTier.name}: {(nextTier.perk || '').toLocaleLowerCase('tr-TR')}.
             </>
           ) : (
             'En yüksek seviyedesin. Teşekkürler!'

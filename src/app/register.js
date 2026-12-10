@@ -10,7 +10,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Checkbox, ErrorNote, LegalLink, maskDate, trToIso } from '../components/AuthParts';
 import { Button, IconButton, T, TextField, haptic } from '../components/ui';
 import { EMAIL_RE, isPasswordValid, passwordProblems, signUpWithPassword } from '../services/auth';
+import { toast } from '../lib/toast';
 import { colors, fonts, layout, radius, space } from '../theme';
+import { useLoyaltyItem } from '../lib/loyaltyItem';
 
 const FORM_WIDTH = 440;
 
@@ -24,6 +26,7 @@ const goLogin = () => (router.canGoBack() ? router.back() : router.replace('/log
 
 export default function Register() {
   const insets = useSafeAreaInsets();
+  const item = useLoyaltyItem();
   const [first, setFirst] = useState('');
   const [last, setLast] = useState('');
   const [email, setEmail] = useState('');
@@ -75,6 +78,7 @@ export default function Register() {
         inviteCode: inviteNorm || undefined,
       });
       haptic('success');
+      toast.success(`Hoş geldin, ${first.trim()}!`, 'Huzur Kartın hazır. Kasada QR okutarak yaprak toplamaya başla.');
       // Oturum açıldı: kök layout uygulamaya geçirir.
     } catch (e) {
       haptic('error');
@@ -191,7 +195,7 @@ export default function Register() {
               autoFocus
               maxLength={10}
               error={inviteError}
-              helper="İlk kahvende ikinize de yaprak."
+              helper={`İlk ${item.loc} ikinize de yaprak.`}
               style={styles.field}
             />
           ) : (
