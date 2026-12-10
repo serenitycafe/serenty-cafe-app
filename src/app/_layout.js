@@ -10,6 +10,9 @@ import { useFonts, PlayfairDisplay_700Bold, PlayfairDisplay_800ExtraBold, Playfa
 import { Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold, Manrope_800ExtraBold } from '@expo-google-fonts/manrope';
 
 import BlockingScreen from '../components/BlockingScreen';
+import { installCrashReporting } from '../lib/health/telemetry';
+import { enqueueMetric } from '../lib/health/crashLog';
+import { useScreenTracking } from '../lib/health/useScreenTracking';
 import Toast from '../components/Toast';
 import { configureNotifications } from '../lib/notify';
 import { initSession, signOut, syncUser, useSession } from '../lib/session';
@@ -23,8 +26,11 @@ configureNotifications();
 useAppStore.getState().load();
 useCatalogStore.getState().hydrate();
 initSession();
+// Uygulama Sağlığı: yakalanmamış hatalar, önceki oturumun beklenmedik kapanışı, bekleyen kayıtların gönderimi.
+installCrashReporting();
 
-export { ErrorBoundary } from 'expo-router';
+// Render hatası → kurtarma ekranı + Uygulama Sağlığı kaydı (components/ErrorBoundary).
+export { default as ErrorBoundary } from '../components/ErrorBoundary';
 
 // Bildirim yanıtı API'si web'de yok.
 const useLastNotificationResponse = Platform.OS === 'web' ? () => null : Notifications.useLastNotificationResponse;
@@ -54,6 +60,7 @@ export default function RootLayout() {
   const minVersion = useCatalogStore((s) => s.minVersion);
   const storeUrls = useCatalogStore((s) => s.storeUrls);
   const termsVersion = useCatalogStore((s) => s.termsVersion);
+  useScreenTracking(); // Uygulama Sağlığı: ekran izi + örneklemli geçiş süresi
 
   const ready = (fontsLoaded || !!fontError) && loaded && status !== 'loading';
   const signedIn = status === 'signedIn' && !recovering;
@@ -76,6 +83,8 @@ export default function RootLayout() {
     const data = lastResponse?.notification?.request?.content?.data;
     const href = safeHref(data?.href) ?? safeHref(data?.url);
     if (ready && signedIn && !needsProfile && href) {
+      // Uygulama Sağlığı > API > Bildirimler: "Kullanıcı açtı" adımı.
+      enqueueMetric({ kind: 'push', name: 'open', data: { type: typeof data?.type === 'string' ? data.type.slice(0, 24) : undefined } });
       router.push(href);
       Notifications.clearLastNotificationResponseAsync?.().catch(() => {});
     }

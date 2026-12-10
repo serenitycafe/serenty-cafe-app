@@ -11,6 +11,7 @@
 import { createClient } from '@supabase/supabase-js';
 import * as SecureStore from 'expo-secure-store';
 import { AppState, Platform } from 'react-native';
+import { instrumentedFetch } from './health/healthApi';
 
 const RAW_URL = (process.env.EXPO_PUBLIC_SUPABASE_URL ?? '').trim().replace(/\/+$/, '');
 const RAW_KEY = (process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '').trim();
@@ -81,7 +82,11 @@ export const supabase = createClient(SUPABASE_URL ?? 'https://not-configured.inv
     autoRefreshToken: true,
     detectSessionInUrl: false,
   },
-  global: { headers: { 'x-client-info': 'serenity-cafe-app/1' } },
+  global: {
+    headers: { 'x-client-info': 'serenity-cafe-app/1' },
+    // Uygulama Sağlığı: istek gecikmesi / hata oranı + x-request-id (lib/health/healthApi). Yalnız ölçer.
+    fetch: (input, init) => instrumentedFetch(input, init, fetch),
+  },
 });
 
 // Token'ı yalnızca uygulama öndeyken yenile.

@@ -1,5 +1,7 @@
 // POST /functions/v1/panel-users — yalnız yönetici (role = 'admin').
-//   { action: 'create', email, password, first_name, last_name?, role: 'staff'|'admin', perms? }
+//   { action: 'create', email, password, first_name, last_name?, role: 'staff'|'admin', perms?, attach_existing? }
+//     E-posta uygulamada (müşteri) kayıtlıysa { ok, needs_confirm, name } döner; attach_existing: true
+//     ile tekrar çağrılınca aynı hesaba panel rolü + yetkileri verilir (şifre değişmez).
 //   { action: 'reset_password', user_id, password }   (yalnız panel kullanıcıları için)
 //   { action: 'delete_user', user_id }                 (müşteri ya da personel; kendini silemez)
 // Her işlem admin_audit_log'a yazılır.
@@ -40,6 +42,41 @@ Deno.serve(async (req) => {
       const role = body.role === 'admin' ? 'admin' : 'staff';
       const firstName = str(body.first_name, 40);
       if (!EMAIL.test(email) || !firstName) return json(400, { ok: false, code: 'invalid', message: 'E-posta ve ad zorunludur.' }, cors);
+
+      // E-posta uygulamada kayıtlıysa (müşteri hesabı) önce yöneticiye sorulur
+      // (needs_confirm); onaylarsa attach_existing ile aynı hesaba panel yetkisi
+      // verilir — şifresi ve uygulama verisi aynen kalır (Koordinat ile aynı akış).
+      const { data: existing } = await admin
+        .from('profiles')
+        .select('id, role, first_name, last_name, is_active')
+        .ilike('email', email.replace(/[\\%_]/g, (c) => '\\' + c))
+        .limit(1)
+        .maybeSingle();
+      if (existing) {
+        const name = [existing.first_name, existing.last_name].filter(Boolean).join(' ');
+        if (existing.role === 'admin' || existing.role === 'staff') {
+          return json(409, { ok: false, code: 'exists', message: 'Bu e-posta zaten bir panel kullanıcısına ait.' }, cors);
+        }
+        if (!existing.is_active) {
+          return json(409, { ok: false, code: 'exists', message: 'Bu e-postaya ait uygulama hesabı pasif durumda.' }, cors);
+        }
+        if (body.attach_existing !== true) {
+          return json(200, { ok: true, needs_confirm: true, name }, cors);
+        }
+        const { error: rErr } = await admin.from('profiles').update({ role }).eq('id', existing.id);
+        if (rErr) return json(500, { ok: false, code: 'server', message: 'Yetki verilemedi.' }, cors);
+        if (role === 'staff' && body.perms && typeof body.perms === 'object') {
+          const rows = Object.entries(body.perms as Record<string, unknown>)
+            .filter(([m, l]) => MODULES.has(m) && (l === 'view' || l === 'edit'))
+            .map(([module, level]) => ({ user_id: existing.id, module, level, granted_by: me.user.id }));
+          await admin.from('panel_permissions').delete().eq('user_id', existing.id);
+          if (rows.length) await admin.from('panel_permissions').insert(rows);
+        }
+        await audit('panel_user_attach', existing.id, { email, role });
+        log('panel_users', { action: 'attach', role });
+        return json(200, { ok: true, user_id: existing.id, attached: true, name }, cors);
+      }
+
       if (!strongPassword(body.password)) {
         return json(400, { ok: false, code: 'weak_password', message: 'Şifre en az 10 karakter olmalı; büyük harf, küçük harf ve rakam içermeli.' }, cors);
       }

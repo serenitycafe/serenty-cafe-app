@@ -2,7 +2,7 @@ import { WebView } from 'react-native-webview';
 import { colors } from '../theme';
 
 // Native: oyun HTML'i WebView içinde çalışır; oyun ↔ uygulama iletişimi postMessage ile.
-export default function GameView({ html, onMessage }) {
+export default function GameView({ html, onMessage, onLoad, onLoadError }) {
   return (
     <WebView
       source={{ html, baseUrl: 'https://serenity.local/' }}
@@ -14,6 +14,12 @@ export default function GameView({ html, onMessage }) {
           // yoksay
         }
       }}
+      // Uygulama Sağlığı: oyun yükleme süresi / hatası (lib/health/healthOps beginGameSession)
+      onLoadEnd={onLoad ? () => onLoad() : undefined}
+      onError={onLoadError ? (e) => onLoadError(e?.nativeEvent?.description || 'webview_error') : undefined}
+      onHttpError={onLoadError ? (e) => onLoadError(`http_${e?.nativeEvent?.statusCode}`) : undefined}
+      onContentProcessDidTerminate={onLoadError ? () => onLoadError('content_process_terminated') : undefined}
+      onRenderProcessGone={onLoadError ? () => onLoadError('render_process_gone') : undefined}
       javaScriptEnabled
       domStorageEnabled
       allowsInlineMediaPlayback
