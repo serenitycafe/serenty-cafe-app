@@ -8,7 +8,7 @@ import { errorMessage } from '../lib/api';
 import { toast } from '../lib/toast';
 import { Avatar, Button, Icon, Screen, ScreenHeader, SectionHeader, T, TextField, haptic } from '../components/ui';
 
-const SITE = (process.env.EXPO_PUBLIC_SITE_URL || 'https://serenitycafe.com.tr').replace(/\/$/, '');
+const SITE = (process.env.EXPO_PUBLIC_SITE_URL || 'https://serenitycafetr.com').replace(/\/$/, '');
 
 const APPLY_ERR = {
   invalid: 'Bu davet kodu bulunamadı. Kodu kontrol et.',

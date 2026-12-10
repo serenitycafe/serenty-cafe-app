@@ -60,7 +60,7 @@ Dashboard → **Authentication** (çoğu `config.toml` ile gelir; `npx supabase 
 - **Email**: açık, *Confirm email* kapalı (kayıt olan hemen giriş yapar). Şifre: en az 8 karakter, harf + rakam.
 - **URL Configuration**: Site URL `serenitycafe://`, Redirect URLs `serenitycafe://**`.
 - **Şifremi unuttum** → Resend SMTP. `cp supabase/.env.example supabase/.env`, `RESEND_API_KEY` ve
-  `SMTP_SENDER_EMAIL` (ör. `no-reply@serenitycafe.com.tr`) değerlerini yazın (dosya git'e girmez), sonra
+  `SMTP_SENDER_EMAIL` (ör. `no-reply@serenitycafetr.com`) değerlerini yazın (dosya git'e girmez), sonra
   `npx supabase config push`. Alan adının Resend'de doğrulanmış olması gerekir.
 - **Apple** (iOS): Apple Developer → `com.serenitycafe.app` → *Sign in with Apple*. Supabase → Providers → Apple →
   Client IDs `com.serenitycafe.app`. Yerel giriş kullanıldığından secret gerekmez.
@@ -73,7 +73,7 @@ Dashboard → **Authentication** (çoğu `config.toml` ile gelir; `npx supabase 
 ## 5. Edge function'lar ve sırlar
 
 ```bash
-npx supabase secrets set PANEL_ORIGINS=https://panel.serenitycafe.com.tr EXPO_ACCESS_TOKEN=<isteğe-bağlı>
+npx supabase secrets set PANEL_ORIGINS=https://serenitycafetr.com EXPO_ACCESS_TOKEN=<isteğe-bağlı>
 npx supabase functions deploy send-notification delete-account panel-users
 ```
 
@@ -116,7 +116,7 @@ Dashboard → **Project Settings → API Keys** → *anon / publishable* anahtar
   npx eas-cli@latest env:create --name EXPO_PUBLIC_SUPABASE_URL --value https://bgvviteiakcdmssfsfvt.supabase.co --environment production --visibility plaintext
   npx eas-cli@latest env:create --name EXPO_PUBLIC_SUPABASE_ANON_KEY --value <anon-key> --environment production --visibility plaintext
   ```
-- Panel: `serentycafe-admin/.env.local` → `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (ve barındırma sağlayıcısının
+- Panel: `serentycafe-landing/.env.local` → `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (ve barındırma sağlayıcısının
   ortam değişkenleri).
 
 Anon anahtar uygulama paketine gömülür ve herkese açıktır; veriyi RLS ve `security definer` fonksiyonlar korur.

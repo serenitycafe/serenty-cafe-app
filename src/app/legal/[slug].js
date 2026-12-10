@@ -17,7 +17,7 @@ const LEGAL_TITLES = {
   'hesap-silme': 'Hesap Silme',
 };
 
-const SITE = (process.env.EXPO_PUBLIC_SITE_URL || 'https://serenitycafe.com.tr').replace(/\/$/, '');
+const SITE = (process.env.EXPO_PUBLIC_SITE_URL || 'https://serenitycafetr.com').replace(/\/$/, '');
 
 /** Yasal metin: sunucudaki güncel sürüm (legal_documents); erişilemezse web sitesindeki sayfa. */
 export default function LegalDoc() {

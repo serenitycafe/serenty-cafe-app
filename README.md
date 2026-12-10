@@ -4,7 +4,7 @@ Serenity Cafe (Harbiye, Defne / Hatay) için Expo SDK 58 + React Native (JavaScr
 Arka uç **Supabase**'tir (proje `bgvviteiakcdmssfsfvt`): kimlik doğrulama, veritabanı + RLS, RPC'ler, Realtime,
 edge function'lar ve zamanlanmış işler. Kardeş projeler:
 
-- `../serentycafe-admin` — yönetim paneli (kasa QR ekranı, müşteriler, menü, kampanyalar, bildirimler, analiz…)
+- `../serentycafe-landing` — tanıtım sitesi (`/`) ve yönetim paneli (`/serenity-p/`, kaynak `panel/` klasöründe: kasa QR ekranı, müşteriler, menü, kampanyalar, bildirimler, analiz…)
 - `../serentycafe-landing` — tanıtım sitesi ve yasal metinler (Kullanım Koşulları, Gizlilik, KVKK, Açık Rıza, Çerez, Topluluk Kuralları, Hesap Silme)
 
 ## Kurulum

@@ -138,7 +138,7 @@ insert into public.wheel_prizes (id, icon, value, label, title, detail, weight, 
 on conflict do nothing;
 
 insert into public.legal_documents (slug, title, body_md, version, sort) values
-  ('kullanim-kosullari', 'Kullanım Koşulları', 'Bu Kullanım Koşulları; Serenity Cafe mobil uygulamasının ("Uygulama") ve https://serenitycafe.com.tr web sitesinin ("Site") kullanımına ilişkin kuralları belirler. Uygulamayı ve Site''yi [Ticari unvan girilecek] ("Serenity Cafe", "biz") işletir. Uygulamaya üye olarak veya Uygulamayı kullanarak bu koşulları okuduğunuzu ve kabul ettiğinizi beyan edersiniz. Kabul etmiyorsanız lütfen Uygulamayı kullanmayın.
+  ('kullanim-kosullari', 'Kullanım Koşulları', 'Bu Kullanım Koşulları; Serenity Cafe mobil uygulamasının ("Uygulama") ve https://serenitycafetr.com web sitesinin ("Site") kullanımına ilişkin kuralları belirler. Uygulamayı ve Site''yi [Ticari unvan girilecek] ("Serenity Cafe", "biz") işletir. Uygulamaya üye olarak veya Uygulamayı kullanarak bu koşulları okuduğunuzu ve kabul ettiğinizi beyan edersiniz. Kabul etmiyorsanız lütfen Uygulamayı kullanmayın.
 
 Kişisel verilerinizin nasıl işlendiği [Gizlilik Politikası](/gizlilik-politikasi/) ve [KVKK Aydınlatma Metni](/kvkk-aydinlatma-metni/) içinde, Uygulamadaki davranış kuralları ise [Topluluk Kuralları](/topluluk-kurallari/) içinde anlatılır. Bu belgeler Kullanım Koşulları''nın ayrılmaz parçasıdır.
 
@@ -274,7 +274,7 @@ Uygulama, Site, "Serenity Cafe" adı ve logosu, tasarımlar, metinler, oyunlar, 
 
 ## 13. Koşullardaki değişiklikler
 
-Bu Koşulları; mevzuat değişiklikleri, yeni özellikler veya hizmetin işleyişindeki değişiklikler nedeniyle güncelleyebiliriz. Güncel metin her zaman https://serenitycafe.com.tr/kullanim-kosullari/ adresinde ve Uygulamada yayımlanır; sürüm numarası ve "Son güncelleme" tarihi değişir. Haklarınızı esaslı biçimde etkileyen değişiklikleri yürürlüğe girmeden **en az 15 gün önce** Uygulama içinde veya e-posta ile duyururuz. Değişiklikleri kabul etmiyorsanız hesabınızı silebilirsiniz; yürürlük tarihinden sonra Uygulamayı kullanmaya devam etmeniz yeni Koşulları kabul ettiğiniz anlamına gelir.
+Bu Koşulları; mevzuat değişiklikleri, yeni özellikler veya hizmetin işleyişindeki değişiklikler nedeniyle güncelleyebiliriz. Güncel metin her zaman https://serenitycafetr.com/kullanim-kosullari/ adresinde ve Uygulamada yayımlanır; sürüm numarası ve "Son güncelleme" tarihi değişir. Haklarınızı esaslı biçimde etkileyen değişiklikleri yürürlüğe girmeden **en az 15 gün önce** Uygulama içinde veya e-posta ile duyururuz. Değişiklikleri kabul etmiyorsanız hesabınızı silebilirsiniz; yürürlük tarihinden sonra Uygulamayı kullanmaya devam etmeniz yeni Koşulları kabul ettiğiniz anlamına gelir.
 
 ## 14. Uygulanacak hukuk ve uyuşmazlıklar
 
@@ -288,7 +288,7 @@ Bu Koşullar **Türkiye Cumhuriyeti hukukuna** tabidir. Uyuşmazlıklarda **Hata
 
 Sorularınız için: [E-posta adresi girilecek] · 0551 706 31 31
 ', '1.0', 0),
-  ('gizlilik-politikasi', 'Gizlilik Politikası', 'Bu Gizlilik Politikası; Serenity Cafe mobil uygulamasını ("Uygulama") ve https://serenitycafe.com.tr web sitesini ("Site") kullandığınızda hangi kişisel verilerinizi, neden ve nasıl işlediğimizi, kimlerle paylaştığımızı, ne kadar sakladığımızı ve haklarınızı sade bir dille anlatır. 6698 sayılı Kişisel Verilerin Korunması Kanunu ("KVKK") kapsamındaki resmi bilgilendirmemiz [KVKK Aydınlatma Metni](/kvkk-aydinlatma-metni/)''ndedir.
+  ('gizlilik-politikasi', 'Gizlilik Politikası', 'Bu Gizlilik Politikası; Serenity Cafe mobil uygulamasını ("Uygulama") ve https://serenitycafetr.com web sitesini ("Site") kullandığınızda hangi kişisel verilerinizi, neden ve nasıl işlediğimizi, kimlerle paylaştığımızı, ne kadar sakladığımızı ve haklarınızı sade bir dille anlatır. 6698 sayılı Kişisel Verilerin Korunması Kanunu ("KVKK") kapsamındaki resmi bilgilendirmemiz [KVKK Aydınlatma Metni](/kvkk-aydinlatma-metni/)''ndedir.
 
 ## 1. Kısaca
 
@@ -411,13 +411,13 @@ Bu web sitesi çerez kullanmaz, ziyaretçi analitiği veya reklam izleyicisi iç
 
 ## 15. Değişiklikler
 
-Bu politikayı güncelleyebiliriz. Güncel metin her zaman https://serenitycafe.com.tr/gizlilik-politikasi/ adresinde ve Uygulamada yayımlanır; sürüm numarası ve "Son güncelleme" tarihi değişir. Önemli değişiklikleri Uygulama içinde veya e-posta ile önceden duyururuz.
+Bu politikayı güncelleyebiliriz. Güncel metin her zaman https://serenitycafetr.com/gizlilik-politikasi/ adresinde ve Uygulamada yayımlanır; sürüm numarası ve "Son güncelleme" tarihi değişir. Önemli değişiklikleri Uygulama içinde veya e-posta ile önceden duyururuz.
 
 ## 16. İletişim
 
 Gizlilikle ilgili her türlü soru için: **[E-posta adresi girilecek]** · 0551 706 31 31 · [Açık adres girilecek]
 ', '1.0', 10),
-  ('kvkk-aydinlatma-metni', 'KVKK Aydınlatma Metni', 'Bu metin, 6698 sayılı Kişisel Verilerin Korunması Kanunu''nun ("Kanun") 10. maddesi ve Aydınlatma Yükümlülüğünün Yerine Getirilmesinde Uyulacak Usul ve Esaslar Hakkında Tebliğ uyarınca; Serenity Cafe mobil uygulamasının ("Uygulama") ve https://serenitycafe.com.tr web sitesinin kullanıcılarını, kişisel verilerinin işlenmesi hakkında bilgilendirmek amacıyla hazırlanmıştır.
+  ('kvkk-aydinlatma-metni', 'KVKK Aydınlatma Metni', 'Bu metin, 6698 sayılı Kişisel Verilerin Korunması Kanunu''nun ("Kanun") 10. maddesi ve Aydınlatma Yükümlülüğünün Yerine Getirilmesinde Uyulacak Usul ve Esaslar Hakkında Tebliğ uyarınca; Serenity Cafe mobil uygulamasının ("Uygulama") ve https://serenitycafetr.com web sitesinin kullanıcılarını, kişisel verilerinin işlenmesi hakkında bilgilendirmek amacıyla hazırlanmıştır.
 
 ## 1. Veri sorumlusu
 
@@ -575,7 +575,7 @@ Onay ve ret kayıtlarınız, mevzuat gereği onayın geçerliliğinin sona erdi�
 
 Uygulamadaki izin kutusunu işaretleyerek: bu metni okuduğumu ve anladığımı; [Ticari unvan girilecek] tarafından yukarıda belirtilen kanallardan tarafıma ticari elektronik ileti gönderilmesine onay verdiğimi ve kişisel verilerimin bu metinde açıklanan pazarlama ve kampanya kişiselleştirme amaçlarıyla işlenmesine ve bu amaçla yurt dışındaki hizmet sağlayıcılarına aktarılmasına özgür irademle açık rıza gösterdiğimi; onayımı her zaman geri alabileceğimi kabul ve beyan ederim.
 ', '1.0', 30),
-  ('cerez-politikasi', 'Çerez Politikası', 'Bu politika; https://serenitycafe.com.tr web sitesinin ("Site") ve Serenity Cafe mobil uygulamasının ("Uygulama") çerez ve benzeri teknolojileri nasıl kullandığını açıklar. Site ve Uygulama [Ticari unvan girilecek] tarafından işletilir.
+  ('cerez-politikasi', 'Çerez Politikası', 'Bu politika; https://serenitycafetr.com web sitesinin ("Site") ve Serenity Cafe mobil uygulamasının ("Uygulama") çerez ve benzeri teknolojileri nasıl kullandığını açıklar. Site ve Uygulama [Ticari unvan girilecek] tarafından işletilir.
 
 ## 1. Kısaca
 
@@ -683,7 +683,7 @@ Lütfen ilgili kişinin liderlik tablosunda görünen adını, oyunu veya tarihi
 
 ## 8. Değişiklikler
 
-Bu kuralları gerektiğinde güncelleriz. Güncel metin her zaman https://serenitycafe.com.tr/topluluk-kurallari/ adresinde ve Uygulamada yer alır.
+Bu kuralları gerektiğinde güncelleriz. Güncel metin her zaman https://serenitycafetr.com/topluluk-kurallari/ adresinde ve Uygulamada yer alır.
 ', '1.0', 50),
   ('hesap-silme', 'Hesap Silme', 'Bu sayfa, **Serenity Cafe** mobil uygulamasındaki (iOS ve Android) hesabınızı ve hesabınıza bağlı kişisel verilerinizi nasıl silebileceğinizi açıklar. Uygulamanın geliştiricisi ve veri sorumlusu **[Ticari unvan girilecek]**''dır.
 

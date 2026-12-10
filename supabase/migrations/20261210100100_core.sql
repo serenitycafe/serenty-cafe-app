@@ -156,7 +156,7 @@ end $$;
 -- -----------------------------------------------------------------------------
 -- Panel yetkileri
 -- -----------------------------------------------------------------------------
--- Modül anahtarları serentycafe-admin/src/lib/panelAccess.js ve functions/panel-users ile aynıdır.
+-- Modül anahtarları serentycafe-landing/panel/src/lib/panelAccess.js ve functions/panel-users ile aynıdır.
 create or replace function public.panel_modules()
 returns text[] language sql immutable set search_path = '' as $$
   select array['dashboard', 'qr', 'activity', 'customers', 'loyalty', 'analytics', 'menu', 'campaigns',
