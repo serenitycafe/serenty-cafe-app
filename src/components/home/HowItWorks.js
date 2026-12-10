@@ -2,9 +2,11 @@
 // Krem panel: üst başlık + iki renkli başlık + alt metin; altında oklarla bağlı, eşit genişlikte
 // numaralı adım kartları (illüstrasyon, başlık, açıklama). İçerik panelden gelir
 // (app_settings 'home.how_it_works'); panel görseli yoksa assets/how-it-works sırayla kullanılır.
-// {damga} → kart hedefi, {bedava} → ödül adedi, {damga+1} → kaçıncı kahve bedava.
+// {damga} → kart hedefi, {bedava} → ödül adedi, {damga+1} → kaçıncı ürün bedava;
+// {urun…} → panelde seçilen ödül ürünü (src/lib/loyaltyItem.js).
 import { memo } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
+import { fillItem, getLoyaltyItem, useLoyaltyItem } from '../../lib/loyaltyItem';
 import { colors, fonts, radius, space } from '../../theme';
 import { Icon } from '../ui';
 
@@ -20,20 +22,20 @@ const FONT_SCALE = 1.15;
 export const DEFAULT_HOW_IT_WORKS = {
   eyebrow: 'Kolay ve keyifli',
   title: 'Huzur Kartı Nasıl Çalışır?',
-  subtitle: 'Daha fazla kahve, daha fazla ödül. Sadece 3 adımda hemen başla.',
+  subtitle: 'Daha fazla {urun}, daha fazla ödül. Sadece 3 adımda hemen başla.',
   steps: [
     { title: 'Kasadaki QR kodu okut', text: 'Ödemeden önce kasadaki QR kodu uygulamayla okut, yaprağını al.' },
-    { title: 'Her kahvede bir yaprak kazan', text: 'Her alışverişte yaprak biriktir, seviyeni yükselt.' },
-    { title: '{damga} yaprak, {bedava} kahve bedava!', text: '{damga} yaprak biriktirdiğinde {bedava} kahven bizden.' },
+    { title: 'Her {urun.loc} bir yaprak kazan', text: 'Her alışverişte yaprak biriktir, seviyeni yükselt.' },
+    { title: '{damga} yaprak, {bedava} {urun} bedava!', text: '{damga} yaprak biriktirdiğinde {bedava} {urun.poss2} bizden.' },
   ],
 };
 
-/** {damga} / {damga+1} / {bedava} yer tutucularını sadakat ayarıyla doldurur. */
-export function withStampGoal(text, goal, free) {
+/** {damga} / {damga+1} / {bedava} ve {urun…} yer tutucularını sadakat ayarıyla doldurur. */
+export function withStampGoal(text, goal, free, item = getLoyaltyItem()) {
   if (typeof text !== 'string' || !text) return text;
   const g = Number.isFinite(goal) && goal > 0 ? goal : 8;
   const f = Number.isFinite(free) && free > 0 ? free : 1;
-  return text
+  return fillItem(text, item)
     .replace(/\{damga\s*\+\s*1\}/gi, String(g + 1))
     .replace(/\{damga\}/gi, String(g))
     .replace(/\{bedava\}/gi, String(f));
@@ -48,7 +50,8 @@ function splitTitle(title) {
 
 function HowItWorks({ config, stampGoal, freePerCard, width, style }) {
   const src = config && typeof config === 'object' ? config : DEFAULT_HOW_IT_WORKS;
-  const goal = (s) => withStampGoal(s, stampGoal, freePerCard);
+  const item = useLoyaltyItem();
+  const goal = (s) => withStampGoal(s, stampGoal, freePerCard, item);
   const eyebrow = src.eyebrow ?? DEFAULT_HOW_IT_WORKS.eyebrow;
   const subtitle = src.subtitle ?? DEFAULT_HOW_IT_WORKS.subtitle;
   const [lead, accent] = splitTitle(goal(src.title || DEFAULT_HOW_IT_WORKS.title));

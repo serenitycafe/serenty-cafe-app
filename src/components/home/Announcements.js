@@ -1,11 +1,12 @@
 // Anasayfa "Duyurular" (Koordinat components/home/AnnouncementsSection.js uyarlaması).
 // Her duyuru kendi yumuşak zemininde; tonlar paletin açık akrabalarından sırayla dağıtılır
-// (sayfanın asıl vurgularıyla — Huzur Kartı, ücretsiz kahve şeridi — yarışmasın diye soluk).
-// Metinler {damga} / {bedava} yer tutucularını destekler (sunucudaki sadakat ayarıyla çözülür).
+// (sayfanın asıl vurgularıyla — Huzur Kartı, ücretsiz ödül şeridi — yarışmasın diye soluk).
+// Metinler {damga} / {bedava} / {urun…} yer tutucularını destekler (sunucudaki sadakat ayarıyla çözülür).
 import { memo, useCallback, useEffect, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { colors, radius, space } from '../../theme';
+import { useLoyaltyItem } from '../../lib/loyaltyItem';
 import { liveAnnouncements, useHomeContentStore } from '../../state/homeContent';
 import { Icon, SectionHeader, T } from '../ui';
 import { withStampGoal } from './HowItWorks';
@@ -23,6 +24,7 @@ const TINTS = [
 
 function Announcements({ stampGoal, freePerCard, style }) {
   const all = useHomeContentStore((s) => s.announcements);
+  const item = useLoyaltyItem();
   useEffect(() => {
     useHomeContentStore.getState().hydrate();
   }, []);
@@ -39,8 +41,8 @@ function Announcements({ stampGoal, freePerCard, style }) {
       <SectionHeader serif eyebrow="Kafeden haberler" title="Duyurular" />
       {list.map((a, i) => {
         const tint = TINTS[i % TINTS.length];
-        const title = withStampGoal(a.title, stampGoal, freePerCard);
-        const text = withStampGoal(a.text, stampGoal, freePerCard);
+        const title = withStampGoal(a.title, stampGoal, freePerCard, item);
+        const text = withStampGoal(a.text, stampGoal, freePerCard, item);
         return (
           <View key={a.id} style={[styles.card, { backgroundColor: tint.bg }]} accessible accessibilityLabel={[title, text].filter(Boolean).join('. ')}>
             <View style={[styles.icon, { backgroundColor: tint.icon }]}>
