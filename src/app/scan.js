@@ -6,10 +6,12 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, fonts, layout, radius, space } from '../theme';
 import { claimQr, useApp, useWheel } from '../state/AppState';
-import { prizeById } from '../state/catalog';
+import { getCatalog, prizeById } from '../state/catalog';
 import { errorMessage } from '../lib/api';
 import { Button, Icon, IconButton, Tag, haptic } from '../components/ui';
 import Celebrate from '../components/Celebrate';
+import { BIRTHDAY_ERRORS, claimBirthdayQr, useBirthdayReward } from '../lib/birthday';
+import { useLevelStore } from '../state/level';
 
 const ND = Platform.OS !== 'web';
 const FRAME = 250;
@@ -35,6 +37,7 @@ const ERRORS = {
   daily_limit: { title: 'Günlük sınıra ulaştın', text: 'Bugün daha fazla yaprak işlenemiyor. Yarın görüşmek üzere!' },
   rate_limited: { title: 'Çok fazla deneme', text: 'Biraz bekleyip tekrar dene.' },
   invalid_mode: { title: 'İşlem yapılamadı', text: 'Uygulamayı güncelleyip tekrar dene.' },
+  ...BIRTHDAY_ERRORS,
 };
 
 const couponPrize = (c) => c?.prize || prizeById(c?.prizeId) || { title: 'İndirim kuponu', value: '%', icon: 'ticket-percent' };
@@ -47,10 +50,12 @@ export default function Scan() {
   const focused = useIsFocused();
   const { freeCoffees } = useApp();
   const { active } = useWheel();
+  // Doğum günü pastası hakkı (bugün doğum günüyse ve şartları sağlıyorsa).
+  const birthday = useBirthdayReward();
   const [permission, requestPermission] = useCameraPermissions();
 
   const initialCoupon = typeof params.coupon === 'string' ? params.coupon : typeof params.id === 'string' ? params.id : null;
-  const [mode, setMode] = useState(() => (params.mode === 'redeem' ? 'redeem' : params.mode === 'coupon' ? 'coupon' : 'stamp'));
+  const [mode, setMode] = useState(() => (params.mode === 'redeem' ? 'redeem' : params.mode === 'coupon' ? 'coupon' : params.mode === 'birthday' ? 'birthday' : 'stamp'));
   const [couponId, setCouponId] = useState(initialCoupon);
   const coupon = active.find((c) => c.id === couponId) || null;
 
@@ -58,8 +63,9 @@ export default function Scan() {
   useEffect(() => {
     if (mode === 'redeem' && freeCoffees <= 0) setMode('stamp');
     if (mode === 'coupon' && !active.length) setMode('stamp');
+    if (mode === 'birthday' && birthday.loaded && !birthday.has_reward) setMode('stamp');
     if (mode === 'coupon' && active.length && !active.some((c) => c.id === couponId)) setCouponId(active[0].id);
-  }, [mode, freeCoffees, active, couponId]);
+  }, [mode, freeCoffees, active, couponId, birthday.loaded, birthday.has_reward]);
 
   const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
   const line = useRef(new Animated.Value(0)).current;
@@ -98,6 +104,7 @@ export default function Scan() {
     setState('error');
     AccessibilityInfo.announceForAccessibility?.(`${e.title}. ${e.text}`);
     if (code === 'no_reward' || code === 'coupon_used' || code === 'coupon_expired' || code === 'coupon_not_found') setMode('stamp');
+    if (BIRTHDAY_ERRORS[code]) setMode('stamp');
   };
 
   const claim = async (token) => {
@@ -106,7 +113,7 @@ export default function Scan() {
     setState('sending');
     haptic('select');
     try {
-      const r = await claimQr(token, mode, mode === 'coupon' ? couponId : null);
+      const r = mode === 'birthday' ? await claimBirthdayQr(token) : await claimQr(token, mode, mode === 'coupon' ? couponId : null);
       if (!r?.ok) {
         fail(r?.code);
         return;
@@ -114,7 +121,8 @@ export default function Scan() {
       setState('found');
       haptic('success');
       Animated.spring(ok, { toValue: 1, useNativeDriver: ND, bounciness: 12 }).start();
-      if (r.mode === 'redeem') setResult({ kind: 'redeem' });
+      if (r.mode === 'birthday') setResult({ kind: 'birthday' });
+      else if (r.mode === 'redeem') setResult({ kind: 'redeem' });
       else if (r.mode === 'coupon') setResult({ kind: 'coupon', text: `Kuponun kullanıldı: ${r.prize?.title || couponPrize(coupon).title}. Afiyet olsun!` });
       else if (r.completed) setResult({ kind: 'full', text: r.rewards_earned > 1 ? `${r.rewards_earned} ücretsiz kahve hesabına tanımlandı.` : undefined });
       else {
@@ -124,12 +132,20 @@ export default function Scan() {
           kind: 'stamp',
           stamps: r.stamps,
           added: r.stamps_added + (r.referral_bonus || 0),
-          text: `Kartında ${r.stamps}/${goal} yaprak var.${bonus}`,
+          text: `Kartında ${r.stamps}/${goal} yaprak var.${bonus}${levelNote()}`,
         });
       }
     } catch (e) {
       fail(null, errorMessage(e));
     }
+  };
+
+  // Seviye indirimi (Koordinat'taki QR sonucu gibi): 'Defne · %10 indirimin var'.
+  const levelNote = () => {
+    const l = useLevelStore.getState();
+    if (!l.loaded || !(l.discount > 0)) return '';
+    const name = getCatalog().tiers?.find((t) => t.id === l.tier)?.name;
+    return ` ${name ? `${name} · ` : ''}%${l.discount} indirimin var.`;
   };
 
   const onScanned = ({ data }) => {
@@ -162,9 +178,9 @@ export default function Scan() {
     claim(token);
   };
 
-  const label = mode === 'coupon' && coupon ? `${couponPrize(coupon).value} kupon` : mode === 'redeem' ? 'Ücretsiz kahve' : 'Yaprak kazan';
+  const label = mode === 'birthday' ? 'Doğum günü ikramı' : mode === 'coupon' && coupon ? `${couponPrize(coupon).value} kupon` : mode === 'redeem' ? 'Ücretsiz kahve' : 'Yaprak kazan';
   const title =
-    state === 'found' ? 'QR kod okundu' : state === 'error' ? error?.title : mode === 'coupon' ? "Kuponun için QR'ı okut" : mode === 'redeem' ? "Ücretsiz kahven için QR'ı okut" : "Kasadaki QR'ı okut";
+    state === 'found' ? 'QR kod okundu' : state === 'error' ? error?.title : mode === 'birthday' ? "Pastan için QR'ı okut" : mode === 'coupon' ? "Kuponun için QR'ı okut" : mode === 'redeem' ? "Ücretsiz kahven için QR'ı okut" : "Kasadaki QR'ı okut";
   const sub =
     state === 'sending'
       ? 'İşleniyor…'
@@ -172,6 +188,8 @@ export default function Scan() {
         ? 'Tamamlandı'
         : state === 'error'
           ? error?.text
+          : mode === 'birthday'
+            ? 'İyi ki doğdun! Kasadaki QR okununca pastan ikram edilir'
           : mode === 'coupon' && coupon
             ? couponPrize(coupon).title
             : mode === 'redeem'
@@ -182,6 +200,7 @@ export default function Scan() {
     { id: 'stamp', label: 'Yaprak', icon: 'leaf', show: true },
     { id: 'redeem', label: `Ücretsiz kahve (${freeCoffees})`, icon: 'coffee', show: freeCoffees > 0 },
     { id: 'coupon', label: `Kupon (${active.length})`, icon: 'ticket-percent', show: active.length > 0 },
+    { id: 'birthday', label: 'Doğum günü ikramı', icon: 'cake', show: !!birthday.has_reward },
   ].filter((m) => m.show);
 
   return (
@@ -200,7 +219,7 @@ export default function Scan() {
 
       <View style={[styles.top, { paddingTop: insets.top + space.xxs }]}>
         <IconButton name="x" label="Kapat" variant="inverse" onPress={close} />
-        <Tag label={label} icon={mode === 'coupon' ? 'ticket-percent' : mode === 'redeem' ? 'gift' : 'leaf'} tone="inverse" style={{ alignSelf: 'center' }} />
+        <Tag label={label} icon={mode === 'birthday' ? 'cake' : mode === 'coupon' ? 'ticket-percent' : mode === 'redeem' ? 'gift' : 'leaf'} tone="inverse" style={{ alignSelf: 'center' }} />
         {camAllowed ? (
           <IconButton name={torch ? 'flashlight' : 'flashlight-off'} label={torch ? 'Feneri kapat' : 'Feneri aç'} variant={torch ? 'primary' : 'inverse'} onPress={() => setTorch((t) => !t)} />
         ) : (

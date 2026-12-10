@@ -71,3 +71,33 @@ verify_jwt = true
 
 [functions.send-notification]
 verify_jwt = false
+
+# Zamanlayıcı (pg_cron → pg_net) yalnız x-cron-secret gönderir, JWT göndermez: ağ geçidi doğrulaması
+# kapalı, kimlik fonksiyon içinde (isServiceCall / panel yetkisi) doğrulanır.
+
+[functions.ai-campaigns]
+verify_jwt = false
+
+[functions.app-health-alert]
+verify_jwt = false
+
+[functions.app-health-symbolicate]
+verify_jwt = false
+
+[functions.installs-sync]
+verify_jwt = false
+
+[functions.smart-ai]
+verify_jwt = false
+
+[functions.weather-sync]
+verify_jwt = false
+
+[functions.app-health-ai]
+verify_jwt = true
+
+[functions.fal-analyze]
+verify_jwt = true
+
+[functions.student-verification]
+verify_jwt = true

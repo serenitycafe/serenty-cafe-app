@@ -7,6 +7,7 @@ import { GAME_HTML } from '../../games/html';
 import GameView from '../../components/GameView';
 import { beginGameSession } from '../../lib/health/healthOps';
 import { toast } from '../../lib/toast';
+import { noteGameRound, useGameSession } from '../../lib/gameSession';
 import { submitScore, useApp, useAppStore } from '../../state/AppState';
 import { useCatalog } from '../../state/catalog';
 import { colors, space } from '../../theme';
@@ -37,6 +38,8 @@ export default function GameScreen() {
     return raw.replace('<!--INIT-->', `<script>window.__INIT=${JSON.stringify(init)};</script>`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [raw, id]);
+  // Ekran oturumu ölçümü (Analiz → Oyunlar): ne kadar kalındı, kaç tur, nasıl çıkıldı.
+  useGameSession(html ? id : null);
 
   // Oyun bitince skor sunucuya gönderilir (aylık en iyi + sıralama).
   const sendScore = async (score) => {
@@ -62,7 +65,10 @@ export default function GameScreen() {
       if (router.canGoBack()) router.back();
       else router.replace('/games');
     }
-    else if (m.type === 'score') sendScore(m.score);
+    else if (m.type === 'score') {
+      noteGameRound(id, m.score);
+      sendScore(m.score);
+    }
     else if (m.type === 'haptic' && haptics) haptic(m.style);
     else if (m.type === 'muted') useAppStore.getState().setPrefs({ muted: !!m.muted });
   };

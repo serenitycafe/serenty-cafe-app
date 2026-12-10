@@ -66,8 +66,10 @@ create table public.fal_wallets (
   updated_at timestamptz not null default now()
 );
 alter table public.fal_wallets enable row level security;
+drop trigger if exists fal_wallets_updated on public.fal_wallets;
 create trigger fal_wallets_updated before update on public.fal_wallets
   for each row execute function public.set_updated_at();
+drop policy if exists fal_wallets_read on public.fal_wallets;
 create policy fal_wallets_read on public.fal_wallets for select to authenticated
   using (user_id = auth.uid() or public.has_panel_perm('customers'));
 revoke all on public.fal_wallets from anon, authenticated;
@@ -88,6 +90,7 @@ create table public.fal_readings (
 alter table public.fal_readings enable row level security;
 create index fal_readings_user_idx on public.fal_readings (user_id, created_at desc);
 create index fal_readings_created_idx on public.fal_readings (created_at desc);
+drop policy if exists fal_readings_read on public.fal_readings;
 create policy fal_readings_read on public.fal_readings for select to authenticated
   using (user_id = auth.uid() and not pending);
 revoke all on public.fal_readings from anon, authenticated;
@@ -104,6 +107,7 @@ create table public.quest_claims (
 );
 alter table public.quest_claims enable row level security;
 create index quest_claims_date_idx on public.quest_claims (claim_date desc);
+drop policy if exists quest_claims_read on public.quest_claims;
 create policy quest_claims_read on public.quest_claims for select to authenticated
   using (user_id = auth.uid() or public.has_panel_perm('analytics'));
 revoke all on public.quest_claims from anon, authenticated;
@@ -281,6 +285,7 @@ begin
   end if;
   return new;
 end $$;
+drop trigger if exists profiles_fal_referral_credit on public.profiles;
 create trigger profiles_fal_referral_credit after update of referral_rewarded_at on public.profiles
   for each row execute function public._fal_referral_credit();
 
@@ -377,6 +382,7 @@ alter table public.game_scores enable row level security;
 create index game_scores_board_idx on public.game_scores (game_id, created_at);
 create index game_scores_user_idx on public.game_scores (user_id, game_id, created_at desc);
 create index game_scores_created_idx on public.game_scores (created_at);
+drop policy if exists game_scores_read on public.game_scores;
 create policy game_scores_read on public.game_scores for select to authenticated
   using (user_id = auth.uid() or public.has_panel_perm_any(array['games', 'analytics']));
 revoke all on public.game_scores from anon, authenticated;
@@ -400,6 +406,7 @@ create table public.game_award_runs (
 create unique index game_award_runs_scheduled_uniq on public.game_award_runs (scheduled_for) where scheduled_for is not null;
 create index game_award_runs_end_idx on public.game_award_runs (period_end desc);
 alter table public.game_award_runs enable row level security;
+drop policy if exists game_award_runs_read on public.game_award_runs;
 create policy game_award_runs_read on public.game_award_runs for select to authenticated
   using (public.has_panel_perm('games'));
 revoke all on public.game_award_runs from anon, authenticated;

@@ -29,10 +29,9 @@
 -- -----------------------------------------------------------------------------
 -- 1) Seviyeler: indirim, renk, öğrenci seviyesi
 -- -----------------------------------------------------------------------------
-alter table public.tiers
-  add column if not exists discount int not null default 0 check (discount between 0 and 100),
-  add column if not exists color text not null default '#B87333' check (color ~ '^#[0-9A-Fa-f]{6}$'),
-  add column if not exists is_student boolean not null default false;
+alter table public.tiers add column if not exists discount int not null default 0 check (discount between 0 and 100);
+alter table public.tiers add column if not exists color text not null default '#B87333' check (color ~ '^#[0-9A-Fa-f]{6}$');
+alter table public.tiers add column if not exists is_student boolean not null default false;
 
 -- Öğrenci seviyesi TEKTİR.
 create unique index if not exists tiers_one_student_idx on public.tiers ((true)) where is_student;
@@ -83,11 +82,10 @@ grant select, insert, update, delete on public.custom_roles to authenticated, se
 -- 3) Profil alanları — istemci YAZAMAZ (profiles'ta sütun düzeyinde UPDATE izni yalnız
 --    güvenli alanlarda; bu sütunlar yalnız aşağıdaki SECURITY DEFINER fonksiyonlarla değişir).
 -- -----------------------------------------------------------------------------
-alter table public.profiles
-  add column if not exists custom_role text references public.custom_roles (name) on update cascade on delete set null,
-  add column if not exists forced_tier text references public.tiers (id) on update cascade on delete set null,
-  add column if not exists is_student boolean not null default false,
-  add column if not exists student_verified_at timestamptz;
+alter table public.profiles add column if not exists custom_role text references public.custom_roles (name) on update cascade on delete set null;
+alter table public.profiles add column if not exists forced_tier text references public.tiers (id) on update cascade on delete set null;
+alter table public.profiles add column if not exists is_student boolean not null default false;
+alter table public.profiles add column if not exists student_verified_at timestamptz;
 create index if not exists profiles_custom_role_idx on public.profiles (custom_role) where custom_role is not null;
 create index if not exists profiles_student_idx on public.profiles (is_student) where is_student;
 
@@ -142,11 +140,10 @@ $$;
 -- -----------------------------------------------------------------------------
 -- 5) Kasa QR sonucu: seviye + indirim + rol (okutulduğu anda)
 -- -----------------------------------------------------------------------------
-alter table public.qr_tokens
-  add column if not exists result_discount int,
-  add column if not exists result_tier text,
-  add column if not exists result_tier_name text,
-  add column if not exists result_role text;
+alter table public.qr_tokens add column if not exists result_discount int;
+alter table public.qr_tokens add column if not exists result_tier text;
+alter table public.qr_tokens add column if not exists result_tier_name text;
+alter table public.qr_tokens add column if not exists result_role text;
 
 create or replace function public._qr_fill_level()
 returns trigger language plpgsql security definer set search_path = '' as $$

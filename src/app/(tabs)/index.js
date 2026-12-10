@@ -14,8 +14,11 @@ import { GAME_POSTER_ART_WIDE } from '../../games/posters';
 import { GAME_PREVIEWS } from '../../games/previews';
 import { Icon, IconButton, LaurelSprig, PageDots, Photo, PressableScale, ProgressBar, Screen, Scrim, SectionHeader, T, Wordmark, useResponsive } from '../../components/ui';
 import WheelPromo from '../../components/WheelPromo';
+import { FalPromo } from '../../components/FalParts';
+import DailyQuests from '../../components/DailyQuests';
 import { useHomePerf } from '../../lib/health/telemetry';
 import LoyaltyCard from '../../components/LoyaltyCard';
+import HomeSettingsCards from '../../components/HomeSettingsCards';
 
 
 const SEP = StyleSheet.hairlineWidth * 2;
@@ -385,6 +388,9 @@ export default function Home() {
         </PressableScale>
       ) : null}
 
+      {/* Doğum günü · saatli kampanya · mekânda (panel ayarları) */}
+      <HomeSettingsCards />
+
       {/* Hızlı erişim */}
       <View style={styles.quick}>
         {QUICK.map((q) => (
@@ -399,6 +405,8 @@ export default function Home() {
 
       {/* Günün Çarkı: 24 saatte bir indirim kuponu */}
       <WheelPromo style={{ marginTop: space.xl }} />
+      <FalPromo style={{ marginTop: space.xl }} />
+      <DailyQuests style={{ marginTop: space.md }} />
 
       {/* Sana özel fırsatlar */}
       {offers.length ? (

@@ -18,6 +18,8 @@ export default function EditProfile() {
   const [last, setLast] = useState(user.lastName);
   const [phone, setPhone] = useState(user.phone);
   const [birth, setBirth] = useState(isoToTr(user.birthDate));
+  // Doğum tarihi bir kez girilince değiştirilemez (doğum günü ikramı suistimal koruması; sunucu da kilitler).
+  const birthLocked = !!user.birthDate;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -40,7 +42,7 @@ export default function EditProfile() {
         first_name: first.trim().slice(0, 40),
         last_name: last.trim().slice(0, 40) || null,
         phone: phoneNorm || null,
-        birth_date: birthIso || null,
+        ...(birthLocked ? null : { birth_date: birthIso || null }),
       });
       haptic('success');
       toast.success('Kaydedildi', 'Profil bilgilerin güncellendi.');
@@ -79,11 +81,13 @@ export default function EditProfile() {
         icon="cake"
         value={birth}
         onChangeText={(t) => setBirth(maskDate(t))}
+        editable={!birthLocked}
+        inputStyle={birthLocked ? { color: colors.textSecondary } : undefined}
         placeholder="GG.AA.YYYY"
         keyboardType="number-pad"
         maxLength={10}
         error={birthError}
-        helper="Doğum gününde sana küçük bir sürprizimiz olacak."
+        helper={birthLocked ? 'Doğum tarihin kayıtlı; değiştirmek için kasada bize ulaş.' : 'Doğum gününde sana küçük bir sürprizimiz olacak. Kaydettikten sonra değiştirilemez.'}
         style={styles.field}
       />
       <ErrorNote>{error}</ErrorNote>

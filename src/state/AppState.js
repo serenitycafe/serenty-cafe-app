@@ -247,10 +247,12 @@ export async function setMarketingConsent(on) {
 export function useApp() {
   const s = useAppStore();
   const tiers = useCatalogStore((c) => c.tiers);
+  // Efektif seviye (rol / kişiye özel / öğrenci) — state/level.js (my_level). Döngüsel import olmasın diye geç yüklenir.
+  const levelTier = require('./level').useLevelStore((l) => l.tier) || s.profile?.forced_tier || null;
   return useMemo(() => {
     const p = s.profile || {};
     const total = s.account?.total_coffee || 0;
-    const { tier, nextTier } = tierFor(total, tiers);
+    const { tier, nextTier } = tierFor(total, tiers, levelTier);
     const createdAt = p.created_at ? new Date(p.created_at) : null;
     const user = {
       id: s.userId,
@@ -288,7 +290,7 @@ export function useApp() {
       toggleFavorite,
       markTipSeen: (id) => useAppStore.setState((x) => (x.tipsSeen[id] ? x : { tipsSeen: { ...x.tipsSeen, [id]: true } })),
     };
-  }, [s, tiers]);
+  }, [s, tiers, levelTier]);
 }
 
 /** Sunucu saatine göre şimdiki zaman (ms). */

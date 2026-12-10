@@ -48,12 +48,11 @@
 -- -----------------------------------------------------------------------------
 -- 1) notifications sütunları
 -- -----------------------------------------------------------------------------
-alter table public.notifications
-  add column if not exists subtitle text check (subtitle is null or char_length(subtitle) between 1 and 80),
-  add column if not exists link_url text check (link_url is null or (char_length(link_url) <= 500 and link_url ~ '^https://[^\s<>"]+$')),
-  add column if not exists in_app boolean not null default true,
-  add column if not exists is_test boolean not null default false,
-  add column if not exists send_key text check (send_key is null or send_key ~ '^[A-Za-z0-9_-]{8,80}$');
+alter table public.notifications add column if not exists subtitle text check (subtitle is null or char_length(subtitle) between 1 and 80);
+alter table public.notifications add column if not exists link_url text check (link_url is null or (char_length(link_url) <= 500 and link_url ~ '^https://[^\s<>]+$'));
+alter table public.notifications add column if not exists in_app boolean not null default true;
+alter table public.notifications add column if not exists is_test boolean not null default false;
+alter table public.notifications add column if not exists send_key text check (send_key is null or send_key ~ '^[A-Za-z0-9_-]{8,80}$');
 create unique index if not exists notifications_send_key_idx on public.notifications (send_key) where send_key is not null;
 
 -- Uygulama içi kutuda yalnız in_app satırlar görünür (panel hepsini görür).
@@ -168,7 +167,7 @@ begin
   if not public.valid_href(v_href) then
     raise exception 'Geçersiz hedef ekran';
   end if;
-  if v_link is not null and (char_length(v_link) > 500 or v_link !~ '^https://[^\s<>"]+$') then
+  if v_link is not null and (char_length(v_link) > 500 or v_link !~ '^https://[^\s<>]+$') then
     raise exception 'Web bağlantısı https:// ile başlamalı';
   end if;
   if v_target not in ('all', 'segment', 'user') then
@@ -666,9 +665,12 @@ select jsonb_strip_nulls(jsonb_build_object(
          'saveInApp', true, 'target', n.target, 'segment', n.segment, 'expiresAt', n.expires_at)),
        n.scheduled_at, 'pending', n.created_by, n.created_by, n.created_at
   from public.notifications n
- where n.status = 'scheduled' and n.scheduled_at is not null;
+ where n.status = 'scheduled' and n.scheduled_at is not null and n.created_by is not null;
 
-delete from public.notifications where (status = 'draft' and created_by is not null) or (status = 'scheduled' and scheduled_at is not null);
+-- (İçerik Takvimi'nin sunucuda yazdığı 'scheduled' satırlar — created_by boş — yerinde kalır;
+--  eski dispatch yolu onları göndermeye devam eder.)
+delete from public.notifications
+ where created_by is not null and (status = 'draft' or (status = 'scheduled' and scheduled_at is not null));
 
 -- -----------------------------------------------------------------------------
 -- 7) Zamanlayıcı: yeni planları da uyandırır
@@ -704,9 +706,8 @@ end $$;
 -- GÖRÜŞ & ÖNERİ
 -- =============================================================================
 alter table public.feedback_threads alter column rating drop not null;
-alter table public.feedback_threads
-  add column if not exists kind text not null default 'user' check (kind in ('user', 'admin')),
-  add column if not exists started_by uuid references auth.users (id) on delete set null;
+alter table public.feedback_threads add column if not exists kind text not null default 'user' check (kind in ('user', 'admin'));
+alter table public.feedback_threads add column if not exists started_by uuid references auth.users (id) on delete set null;
 -- Kullanıcının açtığı görüşte puan zorunlu kalır.
 alter table public.feedback_threads drop constraint if exists feedback_threads_rating_kind_chk;
 alter table public.feedback_threads add constraint feedback_threads_rating_kind_chk check (kind = 'admin' or rating is not null);

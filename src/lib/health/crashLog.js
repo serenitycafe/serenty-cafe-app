@@ -39,6 +39,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Application from 'expo-application';
 import * as Crypto from 'expo-crypto';
 import * as Device from 'expo-device';
+import * as Updates from 'expo-updates';
 import { AppState, Platform } from 'react-native';
 
 // Geliştirmede kapalı; test için .env: EXPO_PUBLIC_HEALTH_DEV=1 (+ Metro yeniden başlat).
@@ -158,9 +159,14 @@ function deviceInfo() {
   } catch {
     // yut
   }
-  // expo-updates kurulu değil: OTA alanları (update_id, runtime_version…) gönderilmez;
-  // tüm kullanıcılar mağaza paketini (gömülü) çalıştırır. Kaynak haritası
-  // sürüm + build numarasıyla eşlenir.
+  // OTA (expo-updates): kaynak haritası OTA paketinde update_id ile, mağaza
+  // paketinde (is_embedded_launch) sürüm + build numarasıyla eşlenir.
+  let updateCreatedAt;
+  try {
+    updateCreatedAt = Updates.createdAt ? new Date(Updates.createdAt).toISOString() : undefined;
+  } catch {
+    // yut
+  }
   _device = {
     platform: Platform.OS,
     os_version: clip(Device.osVersion ?? String(Platform.Version ?? ''), 32),
@@ -172,6 +178,11 @@ function deviceInfo() {
     is_device: Device.isDevice,
     app_version: clip(Application.nativeApplicationVersion, 32),
     build_number: clip(Application.nativeBuildVersion, 32),
+    runtime_version: clip(Updates.runtimeVersion, 32),
+    update_id: clip(Updates.updateId, 64),
+    update_created_at: updateCreatedAt,
+    update_channel: clip(Updates.channel, 32),
+    is_embedded_launch: Updates.isEnabled ? Updates.isEmbeddedLaunch : undefined,
     locale: clip(locale, 16),
   };
   return _device;
@@ -541,7 +552,7 @@ export function initCrashLog() {
         prev = null;
       }
       checkPreviousSession(prev);
-      push('app', 'launch', { update: 'embedded' });
+      push('app', 'launch', { update: deviceInfo().update_id && !deviceInfo().is_embedded_launch ? 'ota' : 'embedded' });
       await saveMarker();
       await persistPending();
       // İlk gönderim açılışı yormasın.

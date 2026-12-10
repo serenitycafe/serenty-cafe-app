@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Platform, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { colors, fonts, layout, radius, space } from '../theme';
 import { errorMessage, rpc } from '../lib/api';
 import { onRealtime, syncUser } from '../lib/session';
+import { useChatPresence } from '../lib/chatPresence';
 import { toast } from '../lib/toast';
 import { relTime, useApp, useAppStore } from '../state/AppState';
 import { Button, Chip, EmptyState, Icon, ListGroup, ListRow, Screen, ScreenHeader, SegmentedControl, Switch, T, Tag, TextField, haptic } from '../components/ui';
@@ -59,16 +60,22 @@ function LeafRating({ value, onChange, error }) {
   );
 }
 
-/* ------------------------------------------------- geçmiş görüşler */
+/* ------------------------------------------------- geçmiş görüşler
+   kind 'admin': Serenity ekibinin panelden başlattığı konuşma (puan yok).
+   Açık sohbette anlık durum (lib/chatPresence): panelde ekip bu sohbeti açtıysa
+   "Serenity ekibi çevrimiçi", yazıyorsa "Serenity ekibi yazıyor…". */
 function Thread({ t, open, onToggle, onReplied }) {
   const [reply, setReply] = useState('');
   const [busy, setBusy] = useState(false);
-  const st = STATUS[t.status] || STATUS.open;
+  const isAdmin = t.kind === 'admin';
+  const st = isAdmin ? { label: t.status === 'closed' ? 'Kapandı' : 'Mesaj', tone: t.status === 'closed' ? 'neutral' : 'accent' } : STATUS[t.status] || STATUS.open;
   const first = t.messages.find((m) => m.sender === 'user');
+  const live = useChatPresence(open ? t.id : null, 'user');
 
   const send = async () => {
     const body = reply.trim();
     if (!body || busy) return;
+    live.stopTyping();
     setBusy(true);
     try {
       const r = await rpc('feedback_user_reply', { p_thread: t.id, p_body: body });
@@ -93,16 +100,22 @@ function Thread({ t, open, onToggle, onReplied }) {
         onPress={onToggle}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
-        accessibilityLabel={`${t.rating} yapraklık görüş, ${st.label}${t.unread ? ', yeni yanıt var' : ''}. ${relTime(t.last_message_at)}`}
+        accessibilityLabel={`${isAdmin ? 'Serenity ekibinden mesaj' : `${t.rating} yapraklık görüş`}, ${st.label}${t.unread ? ', yeni yanıt var' : ''}. ${relTime(t.last_message_at)}`}
         style={styles.threadHead}
       >
         <View style={styles.threadLeaves}>
-          <Icon name="leaf" size={16} color={colors.accentText} fill={colors.accent} />
-          <T v="subhead" style={{ color: colors.textStrong }}>{t.rating}/5</T>
+          {isAdmin ? (
+            <Icon name="mail" size={16} color={colors.primary} />
+          ) : (
+            <>
+              <Icon name="leaf" size={16} color={colors.accentText} fill={colors.accent} />
+              <T v="subhead" style={{ color: colors.textStrong }}>{t.rating}/5</T>
+            </>
+          )}
         </View>
         <View style={{ flex: 1 }}>
           <T v="callout" numberOfLines={open ? undefined : 1} style={styles.threadTitle}>
-            {first?.body || (t.topics?.length ? t.topics.join(', ') : 'Puan')}
+            {isAdmin ? 'Serenity ekibinden mesaj' : first?.body || (t.topics?.length ? t.topics.join(', ') : 'Puan')}
           </T>
           <T v="caption">{relTime(t.last_message_at)}</T>
         </View>
@@ -112,16 +125,30 @@ function Thread({ t, open, onToggle, onReplied }) {
       </Pressable>
       {open ? (
         <View style={styles.threadBody}>
-          {t.topics?.length ? <T v="caption" style={{ marginBottom: space.xs }}>Konu: {t.topics.join(', ')}</T> : null}
+          {live.peerHere ? (
+            <View style={styles.live} accessibilityLiveRegion="polite">
+              <View style={styles.liveDot} />
+              <T v="caption" style={styles.liveText}>Serenity ekibi çevrimiçi</T>
+            </View>
+          ) : null}
+          {!isAdmin && t.topics?.length ? <T v="caption" style={{ marginBottom: space.xs }}>Konu: {t.topics.join(', ')}</T> : null}
           {t.messages.map((m, i) => (
-            <View key={i} style={[styles.msg, m.sender === 'staff' ? styles.msgStaff : styles.msgUser]}>
+            <View key={m.id ?? i} style={[styles.msg, m.sender === 'staff' ? styles.msgStaff : styles.msgUser]}>
               <T v="caption" style={m.sender === 'staff' ? styles.msgWhoStaff : null}>{m.sender === 'staff' ? 'Serenity ekibi' : 'Sen'} · {relTime(m.at)}</T>
               <T v="callout" style={m.sender === 'staff' ? { color: colors.textOnInverse } : null}>{m.body}</T>
             </View>
           ))}
+          {live.peerTyping ? (
+            <T v="caption" style={styles.typing} accessibilityLiveRegion="polite">Serenity ekibi yazıyor…</T>
+          ) : null}
           {t.status !== 'closed' ? (
             <View style={{ marginTop: space.sm }}>
-              <TextField value={reply} onChangeText={(x) => setReply(x.slice(0, MAX))} placeholder="Yanıt yaz…" multiline maxLength={MAX} inputStyle={styles.replyInput} accessibilityLabel="Yanıtın" />
+              <TextField
+                value={reply}
+                onChangeText={(x) => {
+                  setReply(x.slice(0, MAX));
+                  live.onDraftChange(x);
+                }} placeholder="Yanıt yaz…" multiline maxLength={MAX} inputStyle={styles.replyInput} accessibilityLabel="Yanıtın" />
               <Button title="Yanıtla" icon="send" small variant="secondary" onPress={send} loading={busy} disabled={!reply.trim()} style={{ marginTop: space.xs, alignSelf: 'flex-end' }} />
             </View>
           ) : (
@@ -165,6 +192,7 @@ function MyFeedback({ threads, loading, error, reload, onNew }) {
       {threads.map((t) => (
         <Thread key={t.id} t={t} open={openId === t.id} onToggle={() => toggle(t)} onReplied={reload} />
       ))}
+      <T v="footnote" style={styles.retention}>Mesajlar 30 gün saklanır, sonra otomatik silinir.</T>
     </View>
   );
 }
@@ -175,7 +203,9 @@ export default function Feedback() {
   const [tab, setTab] = useState('new');
   const [rating, setRating] = useState(0);
   const [ratingError, setRatingError] = useState('');
-  const [topics, setTopics] = useState([]);
+  // ?topic=… ile açılırsa konu önceden seçili gelir (ör. Öğrenci Doğrulama ekranından "İşletmeyle iletişime geç").
+  const { topic } = useLocalSearchParams();
+  const [topics, setTopics] = useState(() => (typeof topic === 'string' && topic.trim() ? [topic.trim().slice(0, 30)] : []));
   const [text, setText] = useState('');
   const [callMe, setCallMe] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -333,7 +363,7 @@ export default function Feedback() {
         <T v="subhead" style={styles.label}>Konu</T>
         <T v="footnote" style={styles.labelHint}>Birden fazla seçebilirsin</T>
         <View style={styles.chips}>
-          {TOPICS.map((t) => (
+          {[...TOPICS, ...topics.filter((t) => !TOPICS.includes(t))].map((t) => (
             <Chip key={t} label={t} active={topics.includes(t)} onPress={() => toggle(t)} />
           ))}
         </View>
@@ -395,4 +425,9 @@ const styles = StyleSheet.create({
   msgStaff: { backgroundColor: colors.surfaceInverse, alignSelf: 'flex-start' },
   msgWhoStaff: { color: colors.accentOnInverse },
   replyInput: { minHeight: 72, paddingTop: space.sm, textAlignVertical: 'top' },
+  live: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: space.xs },
+  liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.success ?? colors.primary },
+  liveText: { color: colors.primary, fontFamily: fonts.semibold },
+  typing: { marginTop: space.xs, fontStyle: 'italic' },
+  retention: { textAlign: 'center', marginTop: space.xs },
 });

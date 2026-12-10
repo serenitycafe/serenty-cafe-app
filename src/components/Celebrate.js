@@ -65,6 +65,7 @@ export default function Celebrate({ visible, kind, stamps, added = 1, onClose, t
     redeem: { icon: 'coffee', title: 'Afiyet olsun', text: "Ücretsiz kahven kullanıldı. Bu fincan Serenity'den sana." },
     gift: { icon: 'hand-heart', title: 'Hediye gönderildi', text: 'Arkadaşın ücretsiz kahvesini bir sonraki ziyaretinde kullanabilir.' },
     coupon: { icon: 'ticket-percent', title: 'İndirimin uygulandı', text: 'Çark kuponun hesabına işlendi. Afiyet olsun!' },
+    birthday: { icon: 'cake', title: 'İyi ki doğdun!', text: 'Pastan bizden, afiyet olsun. Doğum gününü Serenity’de kutladığın için teşekkür ederiz.' },
   }[kind || 'stamp'] || { icon: 'check', title: '', text: '' };
   const content = { ...base, title: title || base.title, text: text || base.text };
   useEffect(() => {
@@ -78,7 +79,7 @@ export default function Celebrate({ visible, kind, stamps, added = 1, onClose, t
   if (!visible) return null;
   return (
     <View style={styles.back} accessibilityViewIsModal>
-      {kind === 'full' || kind === 'gift' || kind === 'coupon' ? <Confetti /> : null}
+      {kind === 'full' || kind === 'gift' || kind === 'coupon' || kind === 'birthday' ? <Confetti /> : null}
       <Animated.View
         style={[
           styles.card,

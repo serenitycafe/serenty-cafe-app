@@ -5,6 +5,7 @@ import { router } from 'expo-router';
 import { colors, fonts, space } from '../../theme';
 import { useApp } from '../../state/AppState';
 import { useCatalog } from '../../state/catalog';
+import { useLevel } from '../../state/level';
 import { Avatar, Icon, LaurelSprig, ListGroup, ListRow, PageTitle, Screen, T, Tag, Wordmark } from '../../components/ui';
 
 const APP_VERSION = Constants.expoConfig?.version ?? '1.0.0';
@@ -28,6 +29,8 @@ function Stat({ value, label, first }) {
 export default function Profile() {
   const { user, tier, totalCoffees, stamps, freeCoffees, metrics, unread, unreadFeedback } = useApp();
   const { business, stampGoal, achievements, referral } = useCatalog();
+  const level = useLevel();
+  const studentStatus = level.isStudent ? 'Onaylı' : { pending: 'İnceleniyor', rejected: 'Reddedildi' }[level.verification?.status];
   const fullName = user.fullName || 'Serenity üyesi';
   const earned = useMemo(
     () => achievements.filter((a) => (Number(metrics?.[a.metric]) || 0) >= Math.max(1, Number(a.target) || 1)).length,
@@ -48,6 +51,13 @@ export default function Profile() {
         <View style={styles.identityText}>
           <T v="title" numberOfLines={1}>{fullName}</T>
           <Tag label={`${tier.name} üye${user.memberCode ? ` · No ${user.memberCode}` : ''}`} tone="accent" icon={tier.icon} style={styles.tag} />
+          {level.discount > 0 || level.role?.name || level.isStudent ? (
+            <View style={styles.levelTags}>
+              {level.discount > 0 ? <Tag label={`%${level.discount} indirim`} tone="primary" icon="percent" /> : null}
+              {level.role?.name ? <Tag label={level.role.name} icon="tag" /> : null}
+              {level.isStudent ? <Tag label="Öğrenci" icon="badge-check" /> : null}
+            </View>
+          ) : null}
           {user.memberSince ? <T v="footnote" style={styles.since}>{user.memberSince} tarihinden beri üye</T> : null}
         </View>
       </View>
@@ -74,6 +84,13 @@ export default function Profile() {
           title="Arkadaşını davet et"
           subtitle={referral?.rewardStamps ? `İlk kahvesinde ikinize ${referral.rewardStamps} yaprak` : undefined}
           onPress={() => router.push('/invite')}
+        />
+        <ListRow
+          icon="badge-check"
+          title="Öğrenci doğrulama"
+          value={studentStatus}
+          onPress={() => router.push('/student')}
+          accessibilityLabel={`Öğrenci doğrulama${studentStatus ? `, ${studentStatus}` : ''}`}
         />
         <ListRow icon="bell" title="Bildirimler" value={unread > 0 ? `${unread} yeni` : undefined} onPress={() => router.push('/notifications')} accessibilityLabel={`Bildirimler${unread > 0 ? `, ${unread} okunmamış` : ''}`} />
         <ListRow icon="settings" title="Ayarlar" subtitle="Profil, bildirim tercihleri, gizlilik, hesap" onPress={() => router.push('/settings')} />
@@ -115,6 +132,7 @@ const styles = StyleSheet.create({
   identity: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   identityText: { flex: 1, alignItems: 'flex-start' },
   tag: { marginTop: space.xs },
+  levelTags: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, marginTop: space.xs },
   since: { marginTop: space.xs },
   stats: {
     flexDirection: 'row',

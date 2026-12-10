@@ -7,7 +7,8 @@
     "npm:@supabase/postgrest-js@2.120.0": "2.120.0",
     "npm:@supabase/realtime-js@2.120.0": "2.120.0",
     "npm:@supabase/storage-js@2.120.0": "2.120.0",
-    "npm:aws4fetch@1.0.20": "1.0.20"
+    "npm:aws4fetch@1.0.20": "1.0.20",
+    "npm:source-map@0.7.4": "0.7.4"
   },
   "jsr": {
     "@supabase/supabase-js@2.120.0": {
@@ -62,6 +63,9 @@
     },
     "iceberg-js@0.8.1": {
       "integrity": "sha512-1dhVQZXhcHje7798IVM+xoo/1ZdVfzOMIc8/rgVSijRK38EDqOJoGula9N/8ZI5RD8QTxNQtK/Gozpr+qUqRRA=="
+    },
+    "source-map@0.7.4": {
+      "integrity": "sha512-l3BikUxvPOcn5E74dZiq5BGsTb5yEwhaTSzccU6t4sDOH8NWJCstKO5QT2CvtFoK6F0saL7p9xHAqHOlCPJygA=="
     },
     "tslib@2.8.1": {
       "integrity": "sha512-oJFu94HQb+KVduSUQL7wnpmqnfmLsOA/nAh6b6EH0wCEoK0/mPeXU6c3wKDV83MkOuHPRHtSXKKU99IBazS/2w=="

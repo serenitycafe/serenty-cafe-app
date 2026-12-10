@@ -11,7 +11,8 @@
 //       { action: "withdraw" }                     (müşteri) bekleyen başvurusunu geri çek — dosya silinir
 //       { action: "view", id }                     (panel: students görüntüle) 5 dk geçerli imzalı URL
 //       { action: "view_many", ids }               (panel: students görüntüle) bekleyenlerin URL'leri
-//       { action: "review", id, approve, reason }  (panel: students düzenle) ÖNCE R2'den sil, SONRA kaydı kapat
+//       { action: "review", id, approve, reason, valid_until }  (panel: students düzenle) ÖNCE R2'den sil,
+//                                                    SONRA kaydı kapat. Onayda valid_until (YYYY-MM-DD) zorunlu.
 //       { action: "audit" }                        (panel: students düzenle) bucket'ta bekleyen başvuruya
 //                                                    ait olmayan (yetim) belgeleri sil
 //
@@ -36,6 +37,14 @@ import { AwsClient } from 'npm:aws4fetch@1.0.20';
 import { adminClient, corsHeaders, json, log, userClient } from '../_shared/common.ts';
 
 const MAX_BYTES = 8 * 1024 * 1024;
+
+// Öğrenci indiriminin bitmesine bu kadar gün (ya da daha az) kaldıysa yeni belge yüklenebilir.
+const RENEW_DAYS = 30;
+function renewable(until: string | null | undefined): boolean {
+  if (!until) return false;
+  const end = Date.parse(until + 'T23:59:59+03:00');
+  return Number.isFinite(end) && end - Date.now() <= RENEW_DAYS * 86400_000;
+}
 const VIEW_TTL_SEC = 300;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -114,7 +123,7 @@ Deno.serve(async (req) => {
 
   // JSON gövdesi oturum kontrolünden ÖNCE okunur: panel işlemlerinde oturum, yetki ve kayıt
   // PARALEL sorgulansın ("Belgeyi Aç" sıralı üç ağ turunu beklemesin).
-  let body: { action?: string; id?: string; ids?: unknown; approve?: unknown; reason?: unknown } = {};
+  let body: { action?: string; id?: string; ids?: unknown; approve?: unknown; reason?: unknown; valid_until?: unknown } = {};
   if (!isUpload) {
     const len = Number(req.headers.get('content-length') ?? '0');
     if (len > 64_000) return fail(413, 'too_large', 'İstek çok büyük.');
@@ -159,13 +168,16 @@ Deno.serve(async (req) => {
       if (!kind) return fail(415, 'bad_type', 'Yalnızca PDF ya da fotoğraf (JPEG, PNG, WebP, HEIC) yüklenebilir.');
 
       const [{ data: profile }, { data: pending }, { count: recent }] = await Promise.all([
-        admin.from('profiles').select('is_student, is_active').eq('id', user.id).maybeSingle(),
+        admin.from('profiles').select('is_student, is_active, student_until').eq('id', user.id).maybeSingle(),
         admin.from('student_verifications').select('id').eq('user_id', user.id).eq('status', 'pending').limit(1),
         admin.from('student_verifications').select('id', { count: 'exact', head: true })
           .eq('user_id', user.id).gte('created_at', new Date(Date.now() - 3600_000).toISOString()),
       ]);
       if (!profile?.is_active) return fail(403, 'account_disabled', 'Hesabın pasif durumda.');
-      if (profile.is_student) return fail(409, 'already_student', 'Hesabın zaten öğrenci olarak doğrulandı.');
+      // Öğrencilik süresi bitmek üzereyse (RENEW_DAYS) güncel belgeyle yenileme yapılabilir.
+      if (profile.is_student && !renewable(profile.student_until)) {
+        return fail(409, 'already_student', 'Hesabın zaten öğrenci olarak doğrulandı.');
+      }
       if (pending?.length) return fail(409, 'pending_exists', 'İncelenmeyi bekleyen bir belgen zaten var.');
       if ((recent ?? 0) >= 5) return fail(429, 'rate_limited', 'Çok sık deneme yapıldı, biraz sonra tekrar dene.');
 
@@ -277,6 +289,10 @@ Deno.serve(async (req) => {
       if (typeof body.approve !== 'boolean') return fail(400, 'invalid', 'Karar belirtilmedi.');
       const reason = body.approve ? null : String(body.reason ?? '').trim().slice(0, 300);
       if (!body.approve && !reason) return fail(400, 'reason_required', 'Red sebebi yaz.');
+      const validUntil = body.approve ? String(body.valid_until ?? '') : '';
+      if (body.approve && !/^\d{4}-\d{2}-\d{2}$/.test(validUntil)) {
+        return fail(400, 'valid_until_required', 'İndirimin bitiş tarihini gir.');
+      }
       if (!(await deleteAndVerify(store, v.object_key))) {
         return fail(502, 'storage', "Belge R2'den silinemedi; karar kaydedilmedi. Tekrar dene.");
       }
@@ -285,6 +301,7 @@ Deno.serve(async (req) => {
         p_approve: body.approve,
         p_reviewer: user.id,
         p_reason: reason,
+        p_valid_until: validUntil || null,
       });
       if (error || res?.ok === false) {
         log('sv_finalize_failed', { code: error?.code ?? res?.code });
@@ -292,7 +309,7 @@ Deno.serve(async (req) => {
       }
       log('sv_review', { approve: body.approve });
       // file_deleted: panel "belge silindi" derken bu doğrulamaya dayanır (HEAD 404 görüldü).
-      return json(200, { ok: true, file_deleted: true, tier: res?.tier ?? null }, cors);
+      return json(200, { ok: true, file_deleted: true, tier: res?.tier ?? null, valid_until: res?.valid_until ?? null }, cors);
     }
 
     return fail(400, 'unknown_action', 'Bilinmeyen işlem.');

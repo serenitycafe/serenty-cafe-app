@@ -500,7 +500,7 @@ begin
   perform public.notify_user(p_user, 'loyalty',
     'İyi ki doğdun' || coalesce(' ' || nullif(trim(p_first), ''), '') || '! 🎂',
     'Serenity ailesi olarak doğum gününü kutlarız! İkramın bizden: uğradığında kasadaki QR''ı okut ve '
-      || '"Doğum günü ikramı"nı seç. Bu ikram yalnızca bugün geçerli.', '/scan?mode=birthday');
+      || '"Doğum günü ikramı"nı seç. Bu ikram yalnızca bugün geçerli.', '/scan');
 end $$;
 revoke all on function public._birthday_notify(uuid, text) from public, anon, authenticated;
 
