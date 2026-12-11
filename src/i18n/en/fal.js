@@ -264,4 +264,5 @@ export default {
   'Ekrandan ayrılma; falın hazır olunca kendiliğinden açılacak.': 'Stay on this screen; your reading will open automatically when it’s ready.',
   'Falın hazırlanıyor. Yaklaşık {n} dakika sürecek.': 'Your reading is being prepared. It will take about {n} minutes.',
   'Kalan süre {t}': 'Time left {t}',
+  'Falın hazırlanıyor': 'Preparing your reading',
 };

@@ -6,10 +6,12 @@ import { AccessibilityInfo, Animated, Easing, Image, Platform, Share, StyleSheet
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useKeepAwake } from 'expo-keep-awake';
+import { VideoView, useVideoPlayer } from 'expo-video';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { colors, elevation, fonts, gradients, radius, space } from '../theme';
-import { DEFAULT_PERSONA, FAL_WAIT_MS, FOCUS_OPTIONS, useFalStatus } from '../lib/fal';
+import { DEFAULT_PERSONA, FAL_COUNTDOWN_MS, FAL_THINK_MS, FAL_WAIT_MS, FOCUS_OPTIONS, useFalStatus } from '../lib/fal';
 import { TAROT_RATIO, tarotImage } from '../lib/tarotDeck';
 import { cardOfDay, moonPhase, useDailyRitual, useRitualStore, zodiacOf } from '../lib/dailyRitual';
 import { toast } from '../lib/toast';
@@ -311,96 +313,169 @@ export function Stars({ value = 3, size = 14, color = colors.accent }) {
   );
 }
 
-// Geri sayım boyunca gösterilen durumlar: [başlangıç oranı, metin]. Son durum ("Falın hazır!") yalnız yorum gelince.
-const PHASES = {
-  coffee: [
-    [0, t('Fincanına bakılıyor…')],
-    [0.35, t('Fincanındaki semboller yorumlanıyor…')],
-    [0.7, t('Fal yorumun hazırlanıyor…')],
-  ],
-  tarot: [
-    [0, t('Kartların açılıyor…')],
-    [0.35, t('Kartlarındaki semboller yorumlanıyor…')],
-    [0.7, t('Fal yorumun hazırlanıyor…')],
-  ],
+// Bekleme ekranı: önce sırayla 3 düşünme yazısı, ardından geri sayım. "Falın hazır!" yalnız yorum gelince.
+const THINKING = {
+  coffee: [t('Fincanına bakılıyor…'), t('Fincanındaki semboller yorumlanıyor…'), t('Fal yorumun hazırlanıyor…')],
+  tarot: [t('Kartların açılıyor…'), t('Kartlarındaki semboller yorumlanıyor…'), t('Fal yorumun hazırlanıyor…')],
 };
+const FAL_VIDEO = require('../../assets/video/fal-thinking.mp4');
+const FAL_POSTER = require('../../assets/video/fal-thinking-poster.jpg');
+const INK = 'rgba(16,11,8,';
 
 const mmss = (ms) => {
   const s = Math.max(0, Math.ceil(ms / 1000));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 
+/** Belirip kayan tek satır; etkin satırda nefes alan nokta, bitende onay. */
+function ThinkingLine({ text, state }) {
+  const enter = useRef(new Animated.Value(0)).current;
+  const breathe = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(enter, { toValue: 1, duration: 520, easing: Easing.out(Easing.cubic), useNativeDriver: ND }).start();
+  }, [enter]);
+  useEffect(() => {
+    if (state !== 'active') return undefined;
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(breathe, { toValue: 1, duration: 700, easing: Easing.inOut(Easing.quad), useNativeDriver: ND }),
+        Animated.timing(breathe, { toValue: 0, duration: 700, easing: Easing.inOut(Easing.quad), useNativeDriver: ND }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [state, breathe]);
+  const done = state === 'done';
+  return (
+    <Animated.View
+      style={[styles.thLine, { opacity: enter, transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] }]}
+    >
+      <View style={[styles.thMark, done && styles.thMarkDone]}>
+        {done ? (
+          <Icon name="check" size={12} color={colors.espresso} strokeWidth={3} />
+        ) : (
+          <Animated.View style={[styles.thDot, { opacity: breathe.interpolate({ inputRange: [0, 1], outputRange: [0.35, 1] }), transform: [{ scale: breathe.interpolate({ inputRange: [0, 1], outputRange: [0.7, 1.15] }) }] }]} />
+        )}
+      </View>
+      <T v="body" style={[styles.thText, done && styles.thTextDone]}>{text}</T>
+    </Animated.View>
+  );
+}
+
 /**
- * Yorum beklenirken: nefes alan halka + geri sayım + durum metni. readyAt: geri sayımın bittiği an (ms),
- * ready: yorum geldi ve süre doldu → "Falın hazır!". Bekleme boyunca ekran kapanmaz.
+ * Yorum beklenirken tam ekran: döngülü falcı videosu + alt panelde önce 3 düşünme yazısı, sonra 5:37'den
+ * geri sayım. readyAt: toplam sürenin bittiği an (ms); ready: yorum geldi ve süre doldu → "Falın hazır!".
+ * Süre duvar saatine göre hesaplanır (arka plana atılsa da doğru); bekleme boyunca ekran kapanmaz.
  */
 export function FalAnalyzing({ type = 'coffee', persona, readyAt, ready = false }) {
   useKeepAwake();
-  const pulse = useRef(new Animated.Value(0)).current;
-  const spin = useRef(new Animated.Value(0)).current;
-  const [now, setNow] = useState(Date.now());
-  const [startedAt] = useState(Date.now());
-  const phases = PHASES[type] || PHASES.coffee;
+  const insets = useSafeAreaInsets();
+  const [videoReady, setVideoReady] = useState(false);
+  const player = useVideoPlayer(FAL_VIDEO, (p) => {
+    p.loop = true;
+    p.muted = true;
+    p.audioMixingMode = 'mixWithOthers';
+    try {
+      p.play();
+    } catch {
+      // oynatılamazsa poster kalır
+    }
+  });
   useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulse, { toValue: 1, duration: 1400, easing: Easing.inOut(Easing.quad), useNativeDriver: ND }),
-        Animated.timing(pulse, { toValue: 0, duration: 1400, easing: Easing.inOut(Easing.quad), useNativeDriver: ND }),
-      ]),
-    );
-    const rot = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 16000, easing: Easing.linear, useNativeDriver: ND }));
-    loop.start();
-    rot.start();
-    const id = setInterval(() => setNow(Date.now()), 1000);
+    const sub = player.addListener('statusChange', ({ status }) => status === 'readyToPlay' && setVideoReady(true));
+    return () => sub.remove();
+  }, [player]);
+
+  const [startedAt] = useState(() => (readyAt ? readyAt - FAL_WAIT_MS : Date.now()));
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 250);
     AccessibilityInfo.announceForAccessibility?.(t('Falın hazırlanıyor. Yaklaşık {n} dakika sürecek.', { n: Math.round(FAL_WAIT_MS / 60000) }));
-    return () => {
-      loop.stop();
-      rot.stop();
-      clearInterval(id);
-    };
-  }, [pulse, spin]);
+    return () => clearInterval(id);
+  }, []);
   useEffect(() => {
     if (ready) AccessibilityInfo.announceForAccessibility?.(t('Falın hazır!'));
   }, [ready]);
+
+  const lines = THINKING[type] || THINKING.coffee;
+  const elapsed = now - startedAt;
+  const counting = ready || elapsed >= FAL_THINK_MS;
+  const active = Math.min(lines.length - 1, Math.floor(elapsed / (FAL_THINK_MS / lines.length)));
   const end = readyAt || startedAt + FAL_WAIT_MS;
-  const total = Math.max(1, end - startedAt);
-  const left = Math.max(0, end - now);
-  const frac = ready ? 1 : Math.min(1, (now - startedAt) / total);
-  const label = ready ? t('Falın hazır!') : [...phases].reverse().find(([at]) => frac >= at)[1];
+  const left = Math.min(FAL_COUNTDOWN_MS, Math.max(0, end - now));
+  const frac = ready ? 1 : 1 - left / FAL_COUNTDOWN_MS;
+
+  // Düşünme → geri sayım geçişi
+  const swap = useRef(new Animated.Value(counting ? 1 : 0)).current;
+  useEffect(() => {
+    Animated.timing(swap, { toValue: counting ? 1 : 0, duration: 650, easing: Easing.inOut(Easing.cubic), useNativeDriver: ND }).start();
+  }, [counting, swap]);
+  const pop = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (ready) Animated.spring(pop, { toValue: 1, friction: 6, tension: 90, useNativeDriver: ND }).start();
+  }, [ready, pop]);
+
   const name = persona?.name || DEFAULT_PERSONA.name;
   return (
-    <View style={styles.anWrap} accessibilityLiveRegion="polite">
-      <View style={styles.anStage}>
-        <Animated.View
-          style={[
-            styles.anRing,
-            {
-              opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.35, 0.8] }),
-              transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1.08] }) }],
-            },
-          ]}
-        />
-        <Animated.View style={[styles.anOrbit, { transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }]}>
-          <View style={styles.anStar} />
-        </Animated.View>
-        <View style={styles.anCore}>
-          {type === 'tarot' ? <MoonGlyph size={64} fraction={moonPhase().fraction} /> : <Icon name="coffee" size={40} color={colors.accentOnInverse} strokeWidth={1.5} />}
+    <View style={styles.anRoot}>
+      <Image source={FAL_POSTER} style={StyleSheet.absoluteFill} resizeMode="cover" />
+      <VideoView
+        player={player}
+        style={[StyleSheet.absoluteFill, { opacity: videoReady ? 1 : 0 }]}
+        contentFit="cover"
+        nativeControls={false}
+        allowsPictureInPicture={false}
+        pointerEvents="none"
+      />
+      <LinearGradient pointerEvents="none" colors={[`${INK}0.55)`, `${INK}0)`]} style={[styles.anTopShade, { height: insets.top + 90 }]} />
+      <LinearGradient
+        pointerEvents="none"
+        colors={[`${INK}0)`, `${INK}0.72)`, `${INK}0.94)`]}
+        locations={[0, 0.38, 1]}
+        style={styles.anBottomShade}
+      />
+
+      <View style={[styles.anTop, { paddingTop: insets.top + space.sm }]} pointerEvents="none">
+        <View style={styles.anChip}>
+          <Icon name="sparkles" size={13} color={colors.accentOnInverse} strokeWidth={2} />
+          <Text style={styles.anChipText}>{t('{name} bakıyor', { name })}</Text>
         </View>
       </View>
-      <T v="overline" style={{ color: colors.accentOnInverse, marginTop: space.xxl }}>{t('{name} bakıyor', { name })}</T>
-      <T v="title" style={styles.anTitle}>{label}</T>
-      <Text
-        style={styles.anCount}
-        accessibilityLabel={ready ? t('Falın hazır!') : t('Kalan süre {t}', { t: mmss(left) })}
-      >
-        {ready ? '0:00' : mmss(left)}
-      </Text>
-      <View style={styles.anBar}>
-        <View style={[styles.anBarFill, { width: `${Math.round(frac * 100)}%` }]} />
+
+      <View style={[styles.anPanel, { paddingBottom: insets.bottom + space.xl }]} accessibilityLiveRegion="polite">
+        <View style={styles.anSwapBox}>
+          <Animated.View
+            pointerEvents="none"
+            style={[styles.anLayer, { opacity: swap.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }), transform: [{ translateY: swap.interpolate({ inputRange: [0, 1], outputRange: [0, -14] }) }] }]}
+          >
+            {lines.slice(0, active + 1).map((line, i) => (
+              <ThinkingLine key={line} text={line} state={i < active ? 'done' : 'active'} />
+            ))}
+          </Animated.View>
+
+          <Animated.View
+            pointerEvents="none"
+            style={[styles.anLayer, styles.anCountLayer, { opacity: swap, transform: [{ translateY: swap.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] }]}
+          >
+            <Text style={styles.anKicker}>{ready ? t('Falın hazır!') : t('Falın hazırlanıyor')}</Text>
+            {ready ? (
+              <Animated.View style={[styles.anReady, { opacity: pop, transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }]}>
+                <Icon name="check" size={34} color={colors.espresso} strokeWidth={3} />
+              </Animated.View>
+            ) : (
+              <Text style={styles.anDigits} accessibilityLabel={t('Kalan süre {t}', { t: mmss(left) })}>
+                {mmss(left)}
+              </Text>
+            )}
+            <View style={styles.anBar}>
+              <View style={[styles.anBarFill, { width: `${Math.max(2, Math.round(frac * 100))}%` }]} />
+            </View>
+          </Animated.View>
+        </View>
+        <T v="footnote" style={styles.anFoot}>
+          {ready ? t('Falın açılıyor…') : t('Ekrandan ayrılma; falın hazır olunca kendiliğinden açılacak.')}
+        </T>
       </View>
-      <T v="footnote" style={{ color: colors.textOnInverseSecondary, textAlign: 'center', marginTop: space.md, maxWidth: 280 }}>
-        {ready ? t('Falın açılıyor…') : t('Ekrandan ayrılma; falın hazır olunca kendiliğinden açılacak.')}
-      </T>
     </View>
   );
 }
@@ -457,6 +532,28 @@ export function Stars3({ density = 'low' }) {
 export { LaurelSprig };
 
 const styles = StyleSheet.create({
+  anRoot: { ...StyleSheet.absoluteFill, backgroundColor: colors.espresso, overflow: 'hidden' },
+  anTopShade: { position: 'absolute', top: 0, left: 0, right: 0 },
+  anBottomShade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '58%' },
+  anTop: { position: 'absolute', top: 0, left: 0, right: 0, alignItems: 'center' },
+  anChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: 'rgba(16,11,8,0.45)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,203,81,0.45)' },
+  anChipText: { color: colors.textOnInverse, fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 1.2, textTransform: 'uppercase' },
+  anPanel: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: space.xl, alignItems: 'center' },
+  anSwapBox: { width: '100%', maxWidth: 360, height: 168, justifyContent: 'flex-end' },
+  anLayer: { position: 'absolute', left: 0, right: 0, bottom: 0, gap: 14 },
+  anCountLayer: { alignItems: 'center', gap: 0 },
+  anKicker: { color: colors.accentOnInverse, fontFamily: fonts.semibold, fontSize: 13, letterSpacing: 2, textTransform: 'uppercase' },
+  anDigits: { color: colors.textOnInverse, fontFamily: fonts.serif, fontSize: 76, lineHeight: 88, marginTop: 4, fontVariant: ['tabular-nums'], textShadowColor: 'rgba(255,203,81,0.35)', textShadowRadius: 18 },
+  anReady: { width: 72, height: 72, borderRadius: 36, marginVertical: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentOnInverse },
+  anBar: { width: 200, height: 3, borderRadius: 2, backgroundColor: 'rgba(247,243,234,0.16)', marginTop: space.sm, overflow: 'hidden' },
+  anBarFill: { height: '100%', borderRadius: 2, backgroundColor: colors.accentOnInverse },
+  anFoot: { color: colors.textOnInverseSecondary, textAlign: 'center', marginTop: space.lg, maxWidth: 290 },
+  thLine: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 16, backgroundColor: 'rgba(16,11,8,0.5)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,203,81,0.28)' },
+  thMark: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: colors.accentOnInverse },
+  thMarkDone: { backgroundColor: colors.accentOnInverse },
+  thDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.accentOnInverse },
+  thText: { flex: 1, color: colors.textOnInverse },
+  thTextDone: { color: colors.textOnInverseSecondary },
   // kart
   backFrame: { flex: 1, borderWidth: 1, borderColor: 'rgba(227,203,154,0.55)', padding: 3 },
   backFrameInner: { flex: 1, borderWidth: StyleSheet.hairlineWidth * 2, borderColor: 'rgba(227,203,154,0.28)', alignItems: 'center', justifyContent: 'center' },
@@ -503,16 +600,6 @@ const styles = StyleSheet.create({
   focusText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.text },
 
   // bekleme
-  anWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.xl },
-  anStage: { width: 190, height: 190, alignItems: 'center', justifyContent: 'center' },
-  anRing: { ...StyleSheet.absoluteFill, borderRadius: 95, borderWidth: 1, borderColor: colors.accent },
-  anOrbit: { ...StyleSheet.absoluteFill, alignItems: 'center' },
-  anStar: { width: 8, height: 8, borderRadius: 4, marginTop: -4, backgroundColor: colors.accentOnInverse, boxShadow: '0px 0px 10px rgba(227,203,154,0.9)' },
-  anCore: { width: 116, height: 116, borderRadius: 58, backgroundColor: 'rgba(247,243,234,0.08)', alignItems: 'center', justifyContent: 'center' },
-  anTitle: { color: colors.textOnInverse, textAlign: 'center', marginTop: space.xs },
-  anCount: { color: colors.textOnInverse, fontFamily: fonts.serif, fontSize: 44, lineHeight: 52, marginTop: space.lg, fontVariant: ['tabular-nums'] },
-  anBar: { width: 220, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.14)', marginTop: space.sm, overflow: 'hidden' },
-  anBarFill: { height: '100%', borderRadius: 2, backgroundColor: colors.accentOnInverse },
 
   // giriş
   promo: { flexDirection: 'row', alignItems: 'center', gap: space.md, borderRadius: radius.xl, padding: space.md, paddingLeft: space.lg, overflow: 'hidden' },

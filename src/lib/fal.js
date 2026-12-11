@@ -150,8 +150,13 @@ export const FOCUS_OPTIONS = [
   { key: 'general', label: t('Genel'), icon: 'sparkles' },
 ];
 
-/** Falcı "bakıyormuş" hissi: yorum erken gelse de bu süre (geri sayım) dolmadan açılmaz. Hatalar beklemez. */
-export const FAL_WAIT_MS = 6 * 60 * 1000;
+/**
+ * Falcı "bakıyormuş" hissi: önce 3 düşünme yazısı (FAL_THINK_MS), sonra 5:37'den geri sayım.
+ * Yorum erken gelse de toplam süre dolmadan açılmaz. Hatalar beklemez.
+ */
+export const FAL_THINK_MS = 23 * 1000;
+export const FAL_COUNTDOWN_MS = (5 * 60 + 37) * 1000;
+export const FAL_WAIT_MS = FAL_THINK_MS + FAL_COUNTDOWN_MS;
 
 /** Duvar saatine göre bekler: uygulama arka plana atılıp dönülse de readyAt'te biter (setTimeout askıya alınabilir). */
 export function waitUntil(readyAt) {

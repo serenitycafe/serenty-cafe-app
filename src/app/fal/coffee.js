@@ -87,10 +87,8 @@ export default function CoffeeFal() {
 
   if (step === 'analyzing') {
     return (
-      <View style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+      <View style={styles.root}>
         <ScreenStatusBar style="light" />
-        <LinearGradient colors={gradients.espresso} style={StyleSheet.absoluteFill} />
-        <Stars3 />
         <FalAnalyzing type="coffee" persona={persona} readyAt={readyAt} ready={ready} />
       </View>
     );

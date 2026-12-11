@@ -74,10 +74,8 @@ export default function TarotFal() {
 
   if (analyzing) {
     return (
-      <View style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+      <View style={styles.root}>
         <ScreenStatusBar style="light" />
-        <LinearGradient colors={gradients.mystic} style={StyleSheet.absoluteFill} />
-        <Stars3 density="high" />
         <FalAnalyzing type="tarot" persona={persona} readyAt={readyAt} ready={ready} />
       </View>
     );
