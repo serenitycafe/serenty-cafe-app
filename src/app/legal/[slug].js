@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Linking, Platform, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 
 import Markdown from '../../components/Markdown';
+import ScreenStatusBar from '../../components/ScreenStatusBar';
 import { Button, EmptyState, Screen, ScreenHeader, T } from '../../components/ui';
 import { isSupabaseConfigured, supabase } from '../../lib/supabase';
 import { colors, space } from '../../theme';
@@ -49,6 +50,8 @@ export default function LegalDoc() {
 
   return (
     <Screen header={<ScreenHeader title={title} close sheet />}>
+      {/* iOS sayfa kartı: kartın üstündeki koyu arka planda saat okunsun */}
+      {Platform.OS === 'ios' ? <ScreenStatusBar style="light" /> : null}
       {state.loading ? (
         <View style={styles.center}>
           <ActivityIndicator color={colors.primary} />

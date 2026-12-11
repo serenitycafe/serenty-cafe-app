@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, ActivityIndicator, Animated, Easing, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { StatusBar } from 'expo-status-bar';
+import ScreenStatusBar from '../components/ScreenStatusBar';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -211,7 +211,7 @@ export default function Scan() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.forestDeep }}>
-      <StatusBar style="light" />
+      <ScreenStatusBar style="light" />
       {camAllowed && focused ? (
         <CameraView
           style={StyleSheet.absoluteFill}

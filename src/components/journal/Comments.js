@@ -276,6 +276,7 @@ export default function Comments({ postId, question }) {
           style: 'destructive',
           onPress: async () => {
             if (!(await deleteComment(c.id))) return toast.error('Silinemedi.');
+            toast.success('Yorum silindi');
             setComments((list) =>
               c.parent_id
                 ? (list || []).map((x) => (x.id === c.parent_id ? { ...x, replies: x.replies.filter((r) => r.id !== c.id) } : x))

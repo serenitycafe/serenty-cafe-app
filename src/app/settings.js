@@ -86,6 +86,7 @@ export default function Settings() {
     save('marketing', async () => {
       await setMarketingConsent(v);
       if (v) toast.success('Teşekkürler', 'Kampanyalardan ilk sen haberdar olacaksın.');
+      else toast.info('Kampanya izni kapatıldı', 'Yaprak, ödül ve hesap bildirimlerin gelmeye devam eder.');
     });
   };
 
@@ -96,12 +97,21 @@ export default function Settings() {
     }
     const ok = await registerPush({ ask: true });
     readPerm();
-    if (ok) toast.success('Bildirimler açık', 'Yaprak ve ödül haberleri telefonuna gelecek.');
+    if (ok) {
+      toast.success('Bildirimler açık', 'Yaprak ve ödül haberleri telefonuna gelecek.');
+      return;
+    }
+    // İzin verilmedi mi, yoksa izin var ama cihaz kaydı mı olmadı?
+    const granted = await Notifications.getPermissionsAsync().then((p) => p.granted).catch(() => false);
+    if (granted) toast.error('Bildirimler açılamadı', 'Birazdan tekrar dener misin?');
+    else toast.info('Bildirimler kapalı', 'İstediğin zaman telefonunun Ayarlar bölümünden açabilirsin.');
   };
 
   const logout = async () => {
     const ok = await confirm('Çıkış yap', 'Yaprakların ve ödüllerin hesabında kayıtlı kalır.', 'Çıkış yap');
-    if (ok) await signOut();
+    if (!ok) return;
+    await signOut();
+    toast.info('Çıkış yapıldı', 'Görüşmek üzere!');
   };
 
   const removeAccount = async () => {

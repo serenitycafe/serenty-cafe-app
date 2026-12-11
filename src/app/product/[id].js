@@ -2,7 +2,7 @@
 // söyleneceğini özetler ve kartı göstermeye yönlendirir.
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Platform, StyleSheet, View } from 'react-native';
-import { StatusBar } from 'expo-status-bar';
+import ScreenStatusBar from '../../components/ScreenStatusBar';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, elevation, fonts, layout, motion, radius, space } from '../../theme';
@@ -166,7 +166,8 @@ function ProductDetail({ p }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      {!isTablet && hasPhoto ? <StatusBar style="light" /> : null}
+      {/* iOS'ta sayfa kartı: kartın üstünde koyu arka plan görünür → açık simgeler. Android tam ekran: fotoğraf varsa açık. */}
+      {Platform.OS === 'ios' || (!isTablet && hasPhoto) ? <ScreenStatusBar style="light" /> : null}
       <Screen topInset={false} footer={footer} contentStyle={isTablet ? { paddingTop: insets.top + space.huge } : null}>
       {/* Telefonda kapak fotoğrafı ekran kenarına taşar, içerik üstüne krem bir yaprak gibi biner */}
       <View style={[isTablet ? styles.heroTablet : styles.hero, { height: heroH }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -288,6 +289,7 @@ export default function Product() {
   if (!p) {
     return (
       <Screen header={<ScreenHeader close sheet />}>
+        {Platform.OS === 'ios' ? <ScreenStatusBar style="light" /> : null}
         <EmptyState icon="coffee" title="Ürün bulunamadı" body="Bu ürün menüden kaldırılmış olabilir." action="Menüye dön" onAction={() => router.replace('/menu')} />
       </Screen>
     );

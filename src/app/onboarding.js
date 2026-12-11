@@ -220,6 +220,13 @@ export default function Onboarding() {
         }}
       />
 
+      {/* Fotoğraf durum çubuğunun altına uzanır: koyu saat/pil simgeleri her fotoğrafta okunsun diye üstte ince beyaz geçiş */}
+      <LinearGradient
+        pointerEvents="none"
+        colors={['rgba(255,255,255,0.85)', 'rgba(255,255,255,0)']}
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top + 28 }}
+      />
+
       {showSkip && !last ? (
         <Pressable
           onPress={() => finish(true)}

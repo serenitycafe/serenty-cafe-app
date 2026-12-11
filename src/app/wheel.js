@@ -2,7 +2,7 @@
 // ağırlıklı seçilir; çark yalnızca dönen index'e animasyonla gelir. Kupon kasadaki QR okutularak kullanılır.
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { StatusBar } from 'expo-status-bar';
+import ScreenStatusBar from '../components/ScreenStatusBar';
 import { router } from 'expo-router';
 import { colors, elevation, fonts, layout, radius, space } from '../theme';
 import { fillPrize, formatLeft, spinWheel, useWheel } from '../state/AppState';
@@ -153,7 +153,7 @@ export default function WheelScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.forest }}>
-      <StatusBar style="light" />
+      <ScreenStatusBar style="light" />
       <Screen bg={colors.forest} header={<ScreenHeader title="Günün Çarkı" dark close />} contentStyle={{ alignItems: 'center' }}>
         <Text maxFontSizeMultiplier={1.3} style={styles.over}>{wheelCfg.cooldownHours === 24 ? 'HER GÜN BİR HAK' : `HER ${wheelCfg.cooldownHours} SAATTE BİR HAK`}</Text>
         <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={styles.title}>Çevir, indirimini kap</Text>

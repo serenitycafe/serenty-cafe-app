@@ -121,6 +121,11 @@ function LoadingList() {
   );
 }
 
+const syncUnread = (list) => {
+  const n = list.filter((x) => x.unread).length;
+  if (useAppStore.getState().unreadNotifications !== n) useAppStore.getState().patch({ unreadNotifications: n });
+};
+
 export default function Notifications() {
   const [items, setItems] = useState(null); // null = ilk yükleme
   const [error, setError] = useState(false);
@@ -128,7 +133,6 @@ export default function Notifications() {
   const [expandedId, setExpandedId] = useState(null);
   const unread = items ? items.filter((n) => n.unread).length : useAppStore.getState().unreadNotifications;
 
-  const syncUnread = (list) => useAppStore.getState().patch({ unreadNotifications: list.filter((n) => n.unread).length });
 
   const load = useCallback(async () => {
     try {
@@ -136,7 +140,6 @@ export default function Notifications() {
       const list = (Array.isArray(rows) ? rows : []).map(toItem);
       setItems(list);
       setError(false);
-      syncUnread(list);
     } catch {
       setError(true);
       setItems((p) => p || []);
@@ -147,12 +150,14 @@ export default function Notifications() {
     load();
   }, [load]);
 
-  const update = (fn) =>
-    setItems((p) => {
-      const next = fn(p || []);
-      syncUnread(next);
-      return next;
-    });
+  // Okunmamış sayacı (sekme rozeti, kart) liste değişince eşitlenir. setItems güncelleyicisinin İÇİNDE
+  // yapılmaz: React güncelleyiciyi çizim sırasında çalıştırır, oradan başka bir store'u güncellemek
+  // diğer bileşenleri çizim anında günceller ("Cannot update a component while rendering…").
+  useEffect(() => {
+    if (items) syncUnread(items);
+  }, [items]);
+
+  const update = (fn) => setItems((p) => fn(p || []));
 
   const open = (n) => {
     if (n.unread) {
@@ -183,6 +188,7 @@ export default function Notifications() {
     try {
       await rpc('hide_notification', { p_id: id });
     } catch {
+      toast.error('Silinemedi', 'İnternet bağlantını kontrol et.');
       load();
     }
   };

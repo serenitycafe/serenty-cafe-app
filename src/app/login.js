@@ -12,6 +12,7 @@ import { ErrorNote, LegalLink, OrDivider, SocialButton } from '../components/Aut
 import { Button, IconButton, T, TextField, Wordmark, haptic } from '../components/ui';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { EMAIL_RE, signInWithPassword } from '../services/auth';
+import { toast } from '../lib/toast';
 import { isAppleAvailable, isGoogleConfigured, signInWithApple, signInWithGoogle } from '../services/socialAuth';
 import { colors, fonts, layout, motion, radius, space } from '../theme';
 import { normalizeOnboarding, usePublicSetting } from '../lib/appConfig';
@@ -83,7 +84,12 @@ export default function Login() {
     setError('');
     setLoading(kind);
     try {
-      await fn();
+      // null = kullanıcı Apple/Google penceresini kapattı: bildirim yok.
+      const session = await fn();
+      if (session) {
+        haptic('success');
+        toast.success('Giriş yapıldı', 'Tekrar hoş geldin!');
+      }
     } catch (e) {
       haptic('error');
       setError(e?.message || 'Giriş yapılamadı. Tekrar dener misin?');

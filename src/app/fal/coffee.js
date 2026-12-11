@@ -3,7 +3,7 @@
 // Fotoğraf yalnız ritüeldir: cihazdan çıkmaz, sunucuya ya da yapay zekâya GÖNDERİLMEZ.
 import { useRef, useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
-import { StatusBar } from 'expo-status-bar';
+import ScreenStatusBar from '../../components/ScreenStatusBar';
 import { router, useIsFocused } from 'expo-router';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -77,7 +77,7 @@ export default function CoffeeFal() {
   if (step === 'analyzing') {
     return (
       <View style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-        <StatusBar style="light" />
+        <ScreenStatusBar style="light" />
         <FalAnalyzing type="coffee" persona={persona} />
       </View>
     );
@@ -86,7 +86,7 @@ export default function CoffeeFal() {
   if (step === 'camera') {
     return (
       <View style={styles.root}>
-        <StatusBar style="light" />
+        <ScreenStatusBar style="light" />
         {focused ? <CameraView ref={cam} style={StyleSheet.absoluteFill} facing="back" /> : null}
         <View style={[styles.camTop, { paddingTop: insets.top + space.xs }]}>
           <IconButton name="x" label="Kameradan çık" variant="inverse" color={colors.cream} onPress={() => setStep('intro')} />
@@ -106,7 +106,7 @@ export default function CoffeeFal() {
 
   return (
     <View style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom + space.md }]}>
-      <StatusBar style="light" />
+      <ScreenStatusBar style="light" />
       <View style={styles.head}>
         <IconButton name="x" label="Kapat" variant="inverse" color={colors.cream} onPress={close} />
         <T v="overline" style={{ color: colors.accentOnInverse }}>Kahve falı</T>

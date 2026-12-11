@@ -2,7 +2,7 @@
 // kartlar açılır, "Yorumla" → yorum hazırlanırken bekleme → yorum ekranı. Kartlar sunucuya ad + anlamla gider.
 import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { StatusBar } from 'expo-status-bar';
+import ScreenStatusBar from '../../components/ScreenStatusBar';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -63,7 +63,7 @@ export default function TarotFal() {
   if (analyzing) {
     return (
       <View style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-        <StatusBar style="light" />
+        <ScreenStatusBar style="light" />
         <FalAnalyzing type="tarot" persona={persona} />
       </View>
     );
@@ -71,7 +71,7 @@ export default function TarotFal() {
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
-      <StatusBar style="light" />
+      <ScreenStatusBar style="light" />
       <View style={styles.head}>
         <IconButton name="x" label="Kapat" variant="inverse" color={colors.cream} onPress={close} />
         <T v="overline" style={{ color: colors.accentOnInverse }}>Tarot · 3 kart</T>

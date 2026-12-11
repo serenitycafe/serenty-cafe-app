@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { View } from 'react-native';
-import { StatusBar } from 'expo-status-bar';
+import ScreenStatusBar from '../../components/ScreenStatusBar';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GAME_HTML } from '../../games/html';
@@ -92,7 +92,7 @@ export default function GameScreen() {
   }
   return (
     <View style={{ flex: 1, backgroundColor: colors.forest }}>
-      <StatusBar style="light" hidden />
+      <ScreenStatusBar style="light" hidden />
       <GameView
         html={html}
         onMessage={onMessage}

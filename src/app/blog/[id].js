@@ -6,7 +6,7 @@
 // ve okuma oturumu (src/lib/journal.js).
 import { useEffect, useRef } from 'react';
 import { Image, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { StatusBar } from 'expo-status-bar';
+import ScreenStatusBar from '../../components/ScreenStatusBar';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, fonts, layout, radius, space } from '../../theme';
@@ -130,7 +130,7 @@ export default function BlogPost() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      {!isTablet ? <StatusBar style="light" /> : null}
+      {!isTablet ? <ScreenStatusBar style="light" /> : null}
       <Screen
         topInset={false}
         contentStyle={isTablet ? { paddingTop: insets.top + space.huge } : null}

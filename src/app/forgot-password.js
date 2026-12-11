@@ -45,6 +45,7 @@ export default function ForgotPassword() {
   const send = () =>
     act(async () => {
       await requestPasswordReset(email);
+      toast.success('Kod gönderildi', `${email.trim()} adresine 6 haneli bir kod gönderdik. Gelen kutunu ve spam klasörünü kontrol et.`);
       setStep('code');
       setLeft(60);
     });
