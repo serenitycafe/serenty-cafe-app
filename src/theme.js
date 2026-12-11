@@ -18,16 +18,28 @@ export const brand = {
   border: '#DDE5D8', // Soft Border
 };
 
+// Kahve paleti: marka yeşilinin tamamlayıcısı. Yeşil = eylem ve kimlik, kahve = sıcaklık ve
+// zemin derinliği, altın = ödül. Yeşil ve kahve aynı alt tonda (sıcak, düşük doygunluk) seçildi;
+// yan yana geldiklerinde çatışmaz, koyu yüzeylerde altınla yüksek kontrast verir.
+export const coffee = {
+  espresso: '#2B1F18', // en koyu: koyu kahve yüzeyler (krem metin 14.6:1)
+  mocha: '#5B4032', // kahve tonlu ikon / metin (cream üzerinde 8.9:1)
+  caramel: '#B07D4F', // sıcak vurgu dolgusu (metin değil)
+  latte: '#E8DAC5', // sıcak yüzey
+  crema: '#F3EADB', // en açık sıcak zemin
+};
+
 // Semantik tokenlar. Uygulama şimdilik yalnızca açık temayı destekler
 // (app.json → userInterfaceStyle: "light"); koyu tema eklenirse bu nesnenin
 // ikinci bir kopyası tanımlanır, bileşenler yalnızca semantik adları kullanır.
 export const colors = {
   ...brand,
+  ...coffee,
 
   // zeminler
   bg: '#F7F3EA', // ekran zemini (cream)
   surface: '#FFFFFF', // kart / liste zemini
-  surfaceMuted: '#EFEADF', // gömülü alanlar: arama, segment, input
+  surfaceMuted: '#F0E9DC', // gömülü alanlar: arama, segment, input (sıcak)
   surfaceInverse: '#193B24', // tek koyu vurgu yüzeyi (Huzur Kartı, oyun alanı)
   surfaceOat: '#EFE6D5', // sıcak "latte" bandı: editoryal bölümler, foto yer tutucu
   //   textSecondary oat üzerinde 5.0:1, text 11.1:1, primary 6.6:1, accentText 5.0:1
@@ -50,15 +62,15 @@ export const colors = {
 
   // vurgu
   primary: '#2D5925', // eylemler, aktif durum — 7.4:1 cream üzerinde
-  primarySoft: '#E6EEE3', // seçili zemin
+  primarySoft: '#E3ECDF', // seçili zemin
   accent: '#C5A46D', // ödül vurgusu: yaprak, seviye (metin değil, dolgu)
   accentSoft: '#F3EAD7',
   accentText: '#7A5C28', // açık zeminde altın tonlu metin — 5.6:1
   accentOnInverse: '#E3CB9A', // koyu zeminde altın metin — 7.8:1
 
   // çizgiler
-  hairline: '#DDE5D8', // Soft Border
-  hairlineStrong: '#C9D4C3',
+  hairline: '#E6DECF', // sıcak ince çizgi: cream ve beyaz üzerinde yumuşak ayrım (yeşil-gri yerine kahve-krem)
+  hairlineStrong: '#D6CAB5',
   hairlineInverse: 'rgba(247,243,234,0.14)',
   gilt: 'rgba(197,164,109,0.55)', // altın ince çizgi: editoryal ayraç, süs
   giltSoft: 'rgba(197,164,109,0.22)',
@@ -73,6 +85,13 @@ export const colors = {
   scrim: ['rgba(28,20,14,0)', 'rgba(28,20,14,0.28)', 'rgba(28,20,14,0.74)', 'rgba(28,20,14,0.9)'],
   scrimTop: 'rgba(28,20,14,0.38)', // foto üstündeki yüzen düğmeler için kısa üst scrim
 
+  // ikon çipi tonları (liste satırı, hızlı işlem): her satır aynı yeşil değil, anlamına göre ton alır
+  tintGreenBg: '#E3ECDF',
+  tintGoldBg: '#F5EBD6',
+  tintCoffeeBg: '#F0E4D4',
+  tintSageBg: '#E8EEE3',
+  tintSage: '#4C6A43', // sage zeminde 5.9:1
+
   // eski adlar (geriye uyum)
   goldLight: '#E3CB9A',
   goldSoft: '#F3EAD7',
@@ -81,6 +100,15 @@ export const colors = {
   forestDeep: '#0F2617',
   muted: '#566557',
   mutedLight: '#78936A',
+};
+
+// Gradyanlar (expo-linear-gradient): yalnız kimlik yüzeylerinde (profil kartı, Huzur Kartı, davet bandı).
+export const gradients = {
+  forest: ['#2F5C2A', '#1C4228', '#11301C'], // marka yeşili → derin orman
+  espresso: ['#6A4A39', '#3F2C22', '#2B1F18'], // mocha → espresso
+  gold: ['#EBD3A2', '#C5A46D', '#A9844D'], // ödül, ilerleme çubuğu
+  latte: ['#F7F0E3', '#EFE3D0'], // sıcak açık kart
+  mystic: ['#24452F', '#16291E', '#2A1E17'], // fal: orman gecesi → espresso (mistik ama marka içinde)
 };
 
 export const fonts = {

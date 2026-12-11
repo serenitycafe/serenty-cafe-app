@@ -4,14 +4,17 @@ import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import ScreenStatusBar from '../../components/ScreenStatusBar';
 import { router } from 'expo-router';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, space } from '../../theme';
+import { colors, gradients, space } from '../../theme';
 import { DEFAULT_PERSONA, TAROT_POSITIONS, analyzeFal, loadFalPrefs, shuffledDeck, useFalStatus } from '../../lib/fal';
+import { TAROT_RATIO } from '../../lib/tarotDeck';
+import { useRitualStore } from '../../lib/dailyRitual';
 import { errorMessage } from '../../lib/api';
 import { toast } from '../../lib/toast';
 import { Button, IconButton, PressableScale, T, haptic } from '../../components/ui';
-import { FalAnalyzing, TarotCard } from '../../components/FalParts';
+import { FalAnalyzing, FlipCard, FocusPicker, Stars3, TarotCard } from '../../components/FalParts';
 
 export default function TarotFal() {
   const insets = useSafeAreaInsets();
@@ -21,9 +24,10 @@ export default function TarotFal() {
   const [deck, setDeck] = useState(shuffledDeck);
   const [picked, setPicked] = useState([]); // kart key'leri, seçim sırasıyla
   const [analyzing, setAnalyzing] = useState(false);
+  const focus = useRitualStore((s) => s.focus);
 
   const inner = Math.min(width, 600) - space.lg * 2;
-  const cols = width >= 700 ? 6 : 4;
+  const cols = width >= 700 ? 7 : 5;
   const cardW = Math.floor((inner - space.xs * (cols - 1)) / cols);
   const slotW = Math.floor((inner - space.sm * 2) / 3);
   const chosen = useMemo(() => picked.map((k) => deck.find((c) => c.key === k)).filter(Boolean), [picked, deck]);
@@ -51,7 +55,7 @@ export default function TarotFal() {
     try {
       const prefs = await loadFalPrefs();
       const cards = chosen.map((c, i) => ({ position: TAROT_POSITIONS[i].label, name: c.name, meaning: c.meaning, key: c.key }));
-      const reading = await analyzeFal({ falType: 'tarot', cards, prefs });
+      const reading = await analyzeFal({ falType: 'tarot', cards, prefs, focus });
       haptic('success');
       router.replace(`/fal/${reading.id}`);
     } catch (e) {
@@ -64,6 +68,8 @@ export default function TarotFal() {
     return (
       <View style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
         <ScreenStatusBar style="light" />
+        <LinearGradient colors={gradients.mystic} style={StyleSheet.absoluteFill} />
+        <Stars3 density="high" />
         <FalAnalyzing type="tarot" persona={persona} />
       </View>
     );
@@ -72,6 +78,8 @@ export default function TarotFal() {
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
       <ScreenStatusBar style="light" />
+      <LinearGradient colors={gradients.mystic} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+      <Stars3 density="high" />
       <View style={styles.head}>
         <IconButton name="x" label="Kapat" variant="inverse" color={colors.cream} onPress={close} />
         <T v="overline" style={{ color: colors.accentOnInverse }}>Tarot · 3 kart</T>
@@ -83,6 +91,9 @@ export default function TarotFal() {
           {done ? `${persona.name} kartlarını yorumlamaya hazır.` : 'Niyetini tut ve içinden gelen kartlara dokun.'}
         </T>
 
+        {/* Niyet: yorumun odağı */}
+        {!done ? <FocusPicker dark style={styles.focus} /> : null}
+
         {/* Açılım: Geçmiş / Şimdi / Gelecek */}
         <View style={styles.slots}>
           {TAROT_POSITIONS.map((pos, i) => {
@@ -91,12 +102,15 @@ export default function TarotFal() {
               <View key={pos.key} style={{ width: slotW, alignItems: 'center' }}>
                 {c ? (
                   <PressableScale onPress={() => toggle(c)} accessibilityLabel={`${pos.label}: ${c.name}, ${c.meaning}. Kaldırmak için dokun.`}>
-                    <TarotCard card={c} faceUp width={slotW} selected />
+                    <FlipCard card={c} width={slotW} flipped />
                   </PressableScale>
                 ) : (
-                  <View style={[styles.slot, { width: slotW, height: Math.round(slotW * 1.6) }]} />
+                  <View style={[styles.slot, { width: slotW, height: Math.round(slotW * TAROT_RATIO) }]}>
+                    <T v="title" style={styles.slotNo}>{i + 1}</T>
+                  </View>
                 )}
-                <T v="caption" style={styles.slotLabel}>{pos.label}</T>
+                <T v="caption" style={styles.slotLabel}>{pos.label.toLocaleUpperCase('tr-TR')}</T>
+                {c ? <T v="subhead" numberOfLines={1} style={styles.slotName}>{c.name}</T> : null}
                 <T v="caption" numberOfLines={2} style={styles.slotDesc}>{c ? c.meaning : pos.desc}</T>
               </View>
             );
@@ -133,13 +147,16 @@ export default function TarotFal() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.forest },
+  root: { flex: 1, backgroundColor: colors.forestDeep },
+  focus: { justifyContent: 'center', marginTop: space.md },
+  slotNo: { color: 'rgba(227,203,154,0.5)' },
+  slotName: { color: colors.cream, marginTop: 2, textAlign: 'center' },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.md, paddingTop: space.xs },
   scroll: { paddingHorizontal: space.lg, paddingTop: space.md, width: '100%', maxWidth: 600, alignSelf: 'center' },
   title: { color: colors.textOnInverse, textAlign: 'center' },
   sub: { color: colors.textOnInverseSecondary, textAlign: 'center', marginTop: space.xxs },
   slots: { flexDirection: 'row', justifyContent: 'space-between', marginTop: space.xl },
-  slot: { borderRadius: 14, borderWidth: 1, borderStyle: 'dashed', borderColor: 'rgba(227,203,154,0.5)' },
+  slot: { borderRadius: 12, borderWidth: 1, borderStyle: 'dashed', borderColor: 'rgba(227,203,154,0.5)', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(247,243,234,0.04)' },
   slotLabel: { color: colors.accentOnInverse, marginTop: space.xs, letterSpacing: 0.6 },
   slotDesc: { color: colors.textOnInverseSecondary, textAlign: 'center', marginTop: 2 },
   deck: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, marginTop: space.xl },

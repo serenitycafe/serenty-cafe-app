@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { colors, radius, space } from '../theme';
+import { LinearGradient } from 'expo-linear-gradient';
+import { colors, elevation, gradients, radius, space } from '../theme';
 import { formatLeft, useApp, useWheel } from '../state/AppState';
 import { useCatalogStore } from '../state/catalog';
 import { capTr, useLoyaltyItem } from '../lib/loyaltyItem';
@@ -41,7 +42,7 @@ export default function Rewards() {
     <View style={styles.root}>
       <Screen keyboard title="Ödüllerim" kicker="Huzur Kartın" header={<ScreenHeader title="Ödüllerim" />}>
         {/* Hero: ekrandaki tek koyu yüzey */}
-        <View style={styles.hero} accessible accessibilityLabel={`${freeCoffees} ücretsiz ${item.name} hakkın var. Kartında ${stamps} / ${goal} yaprak; ${left} ${item.name} sonra yeni hak.`}>
+        <LinearGradient colors={gradients.forest} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, elevation.soft]} accessible accessibilityLabel={`${freeCoffees} ücretsiz ${item.name} hakkın var. Kartında ${stamps} / ${goal} yaprak; ${left} ${item.name} sonra yeni hak.`}>
           <LaurelSprig size={140} color={colors.accent} opacity={0.14} style={styles.sprig} />
           <T v="overline" style={styles.heroOverline}>{`Ücretsiz ${item.name} hakkın`}</T>
           <View style={styles.heroNumberRow}>
@@ -57,7 +58,7 @@ export default function Rewards() {
             <LeafRow stamps={stamps} n={goal} />
             <T v="caption" style={styles.heroCaption}>{left} {item.name} sonra +1</T>
           </View>
-        </View>
+        </LinearGradient>
 
         {/* Günün Çarkı kuponları */}
         <SectionHeader title="Çark kuponların" action={wheelCfg.enabled ? (wheel.ready ? 'Çarkı çevir' : 'Çarka git') : undefined} onAction={() => router.push('/wheel')} style={styles.section} />
@@ -91,7 +92,7 @@ export default function Rewards() {
         ) : null}
 
         {/* Sıradakiler */}
-        <ListGroup title="Sıradaki ayrıcalıkların" style={styles.section}>
+        <ListGroup tint="gold" title="Sıradaki ayrıcalıkların" style={styles.section}>
           <ListRow icon="leaf" iconColor={colors.accentText} title={`${left} ${item.name} sonra 1 ${item.name}`} subtitle={`Kartında ${stamps}/${goal} yaprak var`} />
           {bday ? (
             <ListRow icon="cake-slice" iconColor={colors.accentText} title="Doğum günü sürprizi" subtitle={`${bday} · o gün sana bir bildirim gelecek`} />
@@ -120,7 +121,7 @@ export default function Rewards() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  hero: { backgroundColor: colors.surfaceInverse, borderRadius: radius.xl, padding: space.xl, overflow: 'hidden', marginTop: space.xs },
+  hero: { borderRadius: radius.xl, padding: space.xl, overflow: 'hidden', marginTop: space.xs },
   sprig: { position: 'absolute', right: -space.lg, top: -space.lg },
   heroOverline: { color: colors.textOnInverseSecondary },
   heroNumberRow: { flexDirection: 'row', alignItems: 'baseline', gap: space.xs, marginTop: space.xs },

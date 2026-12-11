@@ -2,7 +2,7 @@
 // Serenity'den hikâyeler → Arcade → Serenity Journal → üyelik ve ziyaret.
 // Bölümler bilerek farklı kurgulanır (tam genişlik carousel, asimetrik ızgara,
 // dikey hikâyeler, editoryal liste) — her şey aynı beyaz kart değildir.
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Linking, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { colors, elevation, fonts, layout, radius, ratio, space, type } from '../../theme';
@@ -324,6 +324,21 @@ export default function Home() {
   const item = useLoyaltyItem();
   const { isTablet, contentWidth, width } = useResponsive();
   const [refreshing, setRefreshing] = useState(false);
+  // EKRAN ALTI BÖLÜMLER İLK KAREDEN SONRA (Koordinat Uygulama Sağlığı #411/#457 dersi): orta-alt
+  // Android'de anasayfanın tamamını tek senkron commit'te kurmak JS'i 2+ sn kilitliyordu. Başlık,
+  // kart ve hızlı işlemler hemen; geri kalanı ilk kare çizildikten sonra startTransition ile gelir
+  // (geçiş render'ı dilimlenir, dokunuşlar araya girer). Bu bölümler ilk ekranın altında kalır.
+  const [belowFold, setBelowFold] = useState(false);
+  useEffect(() => {
+    let timer = null;
+    const raf = requestAnimationFrame(() => {
+      timer = setTimeout(() => startTransition(() => setBelowFold(true)), 0);
+    });
+    return () => {
+      cancelAnimationFrame(raf);
+      if (timer) clearTimeout(timer);
+    };
+  }, []);
   // yatay şeritler ve latte bandı tablette de ekran kenarına kadar taşar
   const side = Math.max(layout.gutter, (width - contentWidth) / 2);
   const board = useLeaderboard('stack', 10);
@@ -414,6 +429,8 @@ export default function Home() {
       {/* Akıllı Modüller: hava fırsatı · seni özledik (panelde modül kapalıyken null) */}
       <SmartHomeSection style={{ marginTop: space.xl }} />
 
+      {belowFold ? (
+      <>
       {/* Günün Çarkı: 24 saatte bir indirim kuponu */}
       <WheelPromo style={{ marginTop: space.xl }} />
       <FalPromo style={{ marginTop: space.xl }} />
@@ -533,6 +550,8 @@ export default function Home() {
         <Wordmark size="xs" align="center" mark={false} style={{ marginTop: space.sm }} />
         <T v="caption" style={{ marginTop: space.xxs }}>{business.region}</T>
       </View>
+      </>
+      ) : null}
     </Screen>
   );
 }

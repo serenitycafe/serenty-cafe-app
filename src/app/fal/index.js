@@ -1,72 +1,114 @@
-// Fal merkezi (Koordinat app/fal/index.js): falcı karşılaması + bugünkü hak, fal türleri, günlük görev,
-// isteğe bağlı kişiselleştirme ve geçmiş fallar. Ayarlar panelden (fal.settings / fal.persona).
+// Fal merkezi — her gün geri dönülen küçük bir ritüel:
+//   mistik karşılama (falcı + bugünkü hak + seri) → Günün Kartı (her gün ücretsiz, dönen kart, aşk/iş/tavsiye,
+//   olumlama, sabah hatırlatması) → Ay bugün + burç → "Bugün neyi merak ediyorsun?" niyeti → fal türleri
+//   (görselli büyük kartlar) → günlük görev → kişiselleştirme → davet → geçmiş fallar (kart küçük resimleriyle).
+// Ayarlar panelden (fal.settings / fal.persona). Günlük ritüel cihazda (lib/dailyRitual), hak harcamaz.
 import { useEffect, useState } from 'react';
-import { RefreshControl, StyleSheet, View } from 'react-native';
+import { RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
+import { LinearGradient } from 'expo-linear-gradient';
 
-import { colors, elevation, fonts, radius, space } from '../../theme';
-import { DEFAULT_PERSONA, FAL_PREFS, FAL_TYPES, SUMMARY_AXES, falDate, loadFalPrefs, saveFalPrefs, useFalHistory, useFalStatus } from '../../lib/fal';
+import { colors, elevation, fonts, gradients, radius, space } from '../../theme';
+import { DEFAULT_PERSONA, FAL_PREFS, FAL_TYPES, SUMMARY_AXES, falDate, loadFalPrefs, saveFalPrefs, tarotByKey, tarotByName, useFalHistory, useFalStatus } from '../../lib/fal';
+import { useDailyRitual } from '../../lib/dailyRitual';
 import { errorMessage } from '../../lib/api';
 import { toast } from '../../lib/toast';
-import { Chip, EmptyState, Icon, LaurelSprig, ListGroup, ListRow, PressableScale, Screen, ScreenHeader, SectionHeader, Skeleton, T } from '../../components/ui';
+import { useApp } from '../../state/AppState';
+import { Chip, EmptyState, Icon, ListGroup, ListRow, PressableScale, Screen, ScreenHeader, SectionHeader, Skeleton, T } from '../../components/ui';
+import { CardBack, CardFace, DailyCard, FocusPicker, MoonCard, Stars3 } from '../../components/FalParts';
 import DailyQuests from '../../components/DailyQuests';
 import { useLoyaltyItem } from '../../lib/loyaltyItem';
 
-function rightsText(s) {
-  const free = Number(s?.free_left) || 0;
-  const credits = Number(s?.credits) || 0;
-  if (free > 0) return `Bugün ${free} ücretsiz fal hakkın var`;
-  if (credits > 0) return `Ücretsiz hakkın bitti · ${credits} fal kredin var`;
-  return 'Bugünkü hakkını kullandın';
+function greeting() {
+  const h = new Date().getHours();
+  if (h < 5) return 'İyi geceler';
+  if (h < 12) return 'Günaydın';
+  if (h < 18) return 'Tünaydın';
+  return 'İyi akşamlar';
 }
 
-function Hero({ status }) {
-  const persona = { ...DEFAULT_PERSONA, ...(status?.persona || {}) };
-  const free = Number(status?.free_left) || 0;
-  const credits = Number(status?.credits) || 0;
+function Pill({ icon, text, strong }) {
   return (
-    <View style={styles.hero}>
-      <LaurelSprig size={170} color={colors.accent} opacity={0.14} style={styles.heroSprig} />
-      <T v="overline" style={{ color: colors.accentOnInverse }}>{persona.title}</T>
-      <T v="largeTitle" style={styles.heroTitle}>{persona.name}</T>
-      <T v="callout" style={{ color: colors.textOnInverseSecondary, marginTop: space.xxs }}>{persona.welcome}</T>
-      <View style={styles.heroStats}>
-        <View style={styles.stat}>
-          <T v="number" style={styles.statNo}>{free}</T>
-          <T v="caption" style={styles.statLabel}>ücretsiz hak</T>
-        </View>
-        <View style={styles.statSep} />
-        <View style={styles.stat}>
-          <T v="number" style={styles.statNo}>{credits}</T>
-          <T v="caption" style={styles.statLabel}>fal kredisi</T>
-        </View>
-        <View style={styles.statSep} />
-        <View style={styles.stat}>
-          <T v="number" style={styles.statNo}>{Number(status?.daily_free) || 0}</T>
-          <T v="caption" style={styles.statLabel}>günlük hak</T>
-        </View>
-      </View>
+    <View style={[styles.pill, strong && styles.pillStrong]}>
+      <Icon name={icon} size={13} color={strong ? colors.forest : colors.accentOnInverse} fill={icon === 'flame' ? (strong ? colors.forest : colors.accentOnInverse) : 'none'} strokeWidth={2} />
+      <Text maxFontSizeMultiplier={1.3} style={[styles.pillText, strong && { color: colors.forest }]}>{text}</Text>
     </View>
   );
 }
 
-function TypeCard({ t, enabled, canRead, onPress }) {
+function Hero({ status, firstName, streak }) {
+  const persona = { ...DEFAULT_PERSONA, ...(status?.persona || {}) };
+  const free = Number(status?.free_left) || 0;
+  const credits = Number(status?.credits) || 0;
+  return (
+    <LinearGradient colors={gradients.mystic} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, elevation.soft]}>
+      <Stars3 density="high" />
+      <View pointerEvents="none" style={styles.heroOrb} />
+      <View style={styles.heroFan} pointerEvents="none">
+        <View style={{ transform: [{ rotate: '-14deg' }, { translateX: 18 }] }}>
+          <CardBack width={50} />
+        </View>
+        <View style={{ transform: [{ rotate: '6deg' }, { translateY: -6 }] }}>
+          <CardBack width={56} />
+        </View>
+      </View>
+      <Text maxFontSizeMultiplier={1.3} style={styles.heroKicker}>{`${greeting()}${firstName ? `, ${firstName}` : ''}`}</Text>
+      <Text maxFontSizeMultiplier={1.3} style={styles.heroTitle}>{`${persona.name} seni bekliyor`}</Text>
+      <T v="callout" style={styles.heroWelcome}>{persona.welcome}</T>
+      <View style={styles.pills}>
+        <Pill icon="sparkles" text={free > 0 ? `${free} ücretsiz fal` : 'Ücretsiz hak yarın'} strong={free > 0} />
+        {credits > 0 ? <Pill icon="gem" text={`${credits} kredi`} /> : null}
+        {streak > 0 ? <Pill icon="flame" text={`${streak} gün seri`} /> : null}
+      </View>
+    </LinearGradient>
+  );
+}
+
+/** Büyük fal türü kartı: tarot (açılmış üç kart görseli) / kahve (espresso + fincan). */
+function TypeCard({ t, enabled, onPress }) {
   const off = !enabled;
+  const tarot = t.key === 'tarot';
   return (
     <PressableScale
       onPress={onPress}
       disabled={off}
-      scaleTo={0.98}
+      scaleTo={0.97}
       containerStyle={{ flex: 1 }}
-      style={[styles.type, off && { opacity: 0.5 }]}
-      accessibilityLabel={`${t.title}. ${t.desc}.${off ? ' Şu an kapalı.' : canRead ? '' : ' Bugünkü hakkın bitti.'}`}
+      style={[styles.type, elevation.soft, off && { opacity: 0.5 }]}
+      accessibilityLabel={`${t.title}. ${t.desc}.${off ? ' Şu an kapalı.' : ''}`}
       accessibilityHint={off ? undefined : 'Falı başlatır'}
     >
-      <View style={styles.typeIcon}>
-        <Icon name={t.icon} size={26} color={colors.accentOnInverse} strokeWidth={1.7} />
+      <LinearGradient colors={tarot ? gradients.mystic : gradients.espresso} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+      <Stars3 />
+      <View style={styles.typeArt} pointerEvents="none">
+        {tarot ? (
+          <>
+            <View style={{ position: 'absolute', transform: [{ rotate: '-16deg' }, { translateX: -30 }, { translateY: 6 }] }}>
+              <CardFace card={tarotByKey('star')} width={52} />
+            </View>
+            <View style={{ position: 'absolute', transform: [{ rotate: '16deg' }, { translateX: 30 }, { translateY: 6 }] }}>
+              <CardFace card={tarotByKey('sun')} width={52} />
+            </View>
+            <View style={{ position: 'absolute' }}>
+              <CardFace card={tarotByKey('lovers')} width={58} />
+            </View>
+          </>
+        ) : (
+          <View style={styles.cup}>
+            <View style={styles.cupRing}>
+              <Icon name="coffee" size={46} color={colors.accentOnInverse} strokeWidth={1.3} />
+            </View>
+          </View>
+        )}
       </View>
-      <T v="headline" style={{ color: colors.textStrong, marginTop: space.sm }}>{t.title}</T>
-      <T v="footnote" style={{ marginTop: 2 }}>{off ? 'Şu an kapalı' : t.desc}</T>
+      <View style={styles.typeText}>
+        <Text maxFontSizeMultiplier={1.3} style={styles.typeTitle}>{t.title}</Text>
+        <Text maxFontSizeMultiplier={1.3} numberOfLines={2} style={styles.typeDesc}>{off ? 'Şu an kapalı' : t.desc}</Text>
+        <View style={styles.typeGo}>
+          <Text maxFontSizeMultiplier={1.2} style={styles.typeGoText}>Başla</Text>
+          <Icon name="arrow-right" size={14} color={colors.forest} strokeWidth={2.2} />
+        </View>
+      </View>
     </PressableScale>
   );
 }
@@ -90,14 +132,40 @@ function Prefs() {
           <Chip key={o.key} label={o.label} multi active={prefs.relationship === o.key} onPress={() => set('relationship', o.key)} />
         ))}
       </View>
-      <T v="subhead" style={{ marginTop: space.sm }}>En çok merak ettiğin</T>
-      <View style={styles.chips}>
-        {FAL_PREFS.curiousTopic.map((o) => (
-          <Chip key={o.key} label={o.label} multi active={prefs.curiousTopic === o.key} onPress={() => set('curiousTopic', o.key)} />
-        ))}
-      </View>
-      <T v="footnote" style={{ marginTop: space.xs }}>İsteğe bağlı; yalnız bu cihazda saklanır ve falını kişiselleştirir.</T>
+      <T v="footnote" style={{ marginTop: space.xs }}>İsteğe bağlı; yalnız bu cihazda saklanır ve falını kişiselleştirir. Doğum tarihin (profil) burcunu belirler.</T>
     </View>
+  );
+}
+
+/** Geçmiş fal satırı: tarot için üç kartın küçük resmi, kahve için fincan. */
+function HistoryItem({ r }) {
+  const t = FAL_TYPES[r.fal_type] || FAL_TYPES.coffee;
+  const best = SUMMARY_AXES.reduce((a, b) => ((r.summary?.[b.key] || 0) > (r.summary?.[a.key] || 0) ? b : a), SUMMARY_AXES[0]);
+  const cards = (Array.isArray(r.cards) ? r.cards : []).slice(0, 3).map((c) => tarotByKey(c?.key) || tarotByName(c?.name)).filter(Boolean);
+  return (
+    <PressableScale onPress={() => router.push(`/fal/${r.id}`)} scaleTo={0.98} hapticKind="select" style={styles.hist} accessibilityLabel={`${t.title}, ${falDate(r.created_at)}${cards.length ? `, ${cards.map((c) => c.name).join(', ')}` : ''}`} accessibilityHint="Falı açar">
+      <View style={styles.histArt}>
+        {cards.length ? (
+          cards.map((c, i) => (
+            <View key={c.key} style={{ position: 'absolute', left: i * 12, transform: [{ rotate: `${(i - 1) * 8}deg` }] }}>
+              <CardFace card={c} width={28} />
+            </View>
+          ))
+        ) : (
+          <View style={styles.histCup}>
+            <Icon name="coffee" size={20} color={colors.accentOnInverse} />
+          </View>
+        )}
+      </View>
+      <View style={{ flex: 1 }}>
+        <T v="callout" style={{ fontFamily: fonts.semibold, color: colors.textStrong }}>{t.title}</T>
+        <T v="footnote" numberOfLines={1} style={{ marginTop: 2 }}>
+          {cards.length ? cards.map((c) => c.name).join(' · ') : r.summary ? `Öne çıkan: ${best.label}` : 'Fincan yorumu'}
+        </T>
+        <T v="caption" style={{ marginTop: 2 }}>{falDate(r.created_at)}</T>
+      </View>
+      <Icon name="chevron-right" size={18} color={colors.textTertiary} />
+    </PressableScale>
   );
 }
 
@@ -107,8 +175,8 @@ function History() {
   if (loading && !rows.length) {
     return (
       <View style={{ gap: space.xs }}>
-        <Skeleton height={56} radius={radius.md} />
-        <Skeleton height={56} radius={radius.md} />
+        <Skeleton height={72} radius={radius.lg} />
+        <Skeleton height={72} radius={radius.lg} />
       </View>
     );
   }
@@ -117,35 +185,25 @@ function History() {
     return <EmptyState icon="history" title="Henüz falın yok" body="İlk falın burada saklanır; istediğin zaman yeniden okuyabilirsin." style={{ paddingVertical: space.lg }} />;
   }
   return (
-    <ListGroup>
-      {rows.map((r) => {
-        const t = FAL_TYPES[r.fal_type] || FAL_TYPES.coffee;
-        const best = SUMMARY_AXES.reduce((a, b) => ((r.summary?.[b.key] || 0) > (r.summary?.[a.key] || 0) ? b : a), SUMMARY_AXES[0]);
-        const cards = Array.isArray(r.cards) ? r.cards.map((c) => c.name).filter(Boolean).join(' · ') : '';
-        return (
-          <ListRow
-            key={r.id}
-            icon={t.icon}
-            title={t.title}
-            subtitle={[falDate(r.created_at), cards || (r.summary ? `Öne çıkan: ${best.label}` : '')].filter(Boolean).join(' · ')}
-            onPress={() => router.push(`/fal/${r.id}`)}
-            accessibilityHint="Falı açar"
-          />
-        );
-      })}
-    </ListGroup>
+    <View style={{ gap: space.xs }}>
+      {rows.map((r) => (
+        <HistoryItem key={r.id} r={r} />
+      ))}
+    </View>
   );
 }
 
 export default function FalHome() {
   const { data: status, loading, error, reload } = useFalStatus();
+  const { user } = useApp();
+  const ritual = useDailyRitual();
   const [prefsOpen, setPrefsOpen] = useState(false);
   const item = useLoyaltyItem();
   const canRead = (Number(status?.free_left) || 0) > 0 || (Number(status?.credits) || 0) > 0;
 
   const start = (t) => {
     if (!canRead) {
-      toast.info('Bugünkü fal hakkın bitti', 'Günlük görevi tamamla ya da arkadaşını davet et, yeni hak kazan.');
+      toast.info('Bugünkü fal hakkın bitti', 'Günlük görevi tamamla ya da arkadaşını davet et, yeni hak kazan. Günün kartı her gün ücretsiz.');
       return;
     }
     router.push(t.route);
@@ -155,8 +213,8 @@ export default function FalHome() {
   if (loading && !status) {
     body = (
       <View style={{ gap: space.md }}>
-        <Skeleton height={190} radius={radius.xl} />
-        <Skeleton height={140} radius={radius.lg} />
+        <Skeleton height={210} radius={radius.xl} />
+        <Skeleton height={260} radius={radius.xl} />
       </View>
     );
   } else if (!status) {
@@ -166,23 +224,31 @@ export default function FalHome() {
   } else {
     body = (
       <>
-        <Hero status={status} />
-        <View style={[styles.rights, !canRead && { backgroundColor: colors.accentSoft }]}>
-          <Icon name={canRead ? 'sparkles' : 'hourglass'} size={18} color={canRead ? colors.primary : colors.accentText} />
-          <T v="footnote" style={{ flex: 1, color: canRead ? colors.primary : colors.accentText, fontFamily: fonts.semibold }}>
-            {canRead ? rightsText(status) : 'Bugünkü hakkını kullandın. Günlük görevi tamamla ya da arkadaşını davet et, yeni hak kazan.'}
-          </T>
-        </View>
+        <Hero status={status} firstName={user?.firstName} streak={ritual.streak} />
+
+        <DailyCard userId={user?.id} style={{ marginTop: space.lg }} />
+
+        <MoonCard birthDate={user?.birthDate} style={{ marginTop: space.md }} />
+
+        <SectionHeader serif eyebrow="Niyetini seç" title="Bugün neyi merak ediyorsun?" style={styles.section} />
+        <FocusPicker />
+        <T v="footnote" style={{ marginTop: space.xs }}>Seçtiğin konu falının odağı olur. Seçmezsen fal kendi hikâyesini anlatır.</T>
 
         <SectionHeader serif eyebrow="Ne baktıralım?" title="Fal türleri" style={styles.section} />
         <View style={styles.types}>
-          {Object.values(FAL_TYPES).map((t) => (
-            <TypeCard key={t.key} t={t} enabled={status.types?.[t.key] !== false} canRead={canRead} onPress={() => start(t)} />
+          {[FAL_TYPES.tarot, FAL_TYPES.coffee].map((t) => (
+            <TypeCard key={t.key} t={t} enabled={status.types?.[t.key] !== false} onPress={() => start(t)} />
           ))}
         </View>
-        {status.busy ? (
-          <T v="footnote" style={{ marginTop: space.sm }}>Önceki falın hâlâ hazırlanıyor; birazdan geçmiş fallarında görünecek.</T>
+        {!canRead ? (
+          <View style={styles.rights}>
+            <Icon name="hourglass" size={18} color={colors.accentText} />
+            <T v="footnote" style={{ flex: 1, color: colors.accentText, fontFamily: fonts.semibold }}>
+              Bugünkü fal hakkını kullandın. Günlük görevi tamamla ya da arkadaşını davet et, yeni hak kazan.
+            </T>
+          </View>
         ) : null}
+        {status.busy ? <T v="footnote" style={{ marginTop: space.sm }}>Önceki falın hâlâ hazırlanıyor; birazdan geçmiş fallarında görünecek.</T> : null}
 
         <DailyQuests style={styles.section} />
 
@@ -194,7 +260,7 @@ export default function FalHome() {
         {prefsOpen ? <Prefs /> : null}
 
         <ListGroup style={{ marginTop: space.md }}>
-          <ListRow icon="user-plus" title="Arkadaşını davet et" subtitle={`Arkadaşın ilk ${item.acc} alınca ikinize de ${Number(status.referral_credit) || 0} fal kredisi`} onPress={() => router.push('/invite')} />
+          <ListRow icon="user-plus" tint="gold" title="Arkadaşını davet et" subtitle={`Arkadaşın ilk ${item.acc} alınca ikinize de ${Number(status.referral_credit) || 0} fal kredisi`} onPress={() => router.push('/invite')} />
         </ListGroup>
 
         <SectionHeader serif eyebrow="Saklanan yorumlar" title="Geçmiş falların" style={styles.section} />
@@ -209,8 +275,6 @@ export default function FalHome() {
 
   return (
     <Screen
-      title="Fal"
-      kicker={status?.persona?.title || DEFAULT_PERSONA.title}
       header={<ScreenHeader title="Fal" subtitle={status?.persona?.title || DEFAULT_PERSONA.title} />}
       refreshControl={<RefreshControl refreshing={false} onRefresh={reload} tintColor={colors.primary} />}
     >
@@ -220,20 +284,35 @@ export default function FalHome() {
 }
 
 const styles = StyleSheet.create({
-  hero: { backgroundColor: colors.surfaceInverse, borderRadius: radius.xl, padding: space.lg, overflow: 'hidden', marginTop: space.xs, ...elevation.soft },
-  heroSprig: { position: 'absolute', right: -space.xl, top: -space.lg },
-  heroTitle: { color: colors.textOnInverse, marginTop: 2 },
-  heroStats: { flexDirection: 'row', alignItems: 'center', marginTop: space.lg, paddingTop: space.md, borderTopWidth: 1, borderTopColor: colors.hairlineInverse },
-  stat: { flex: 1, alignItems: 'center' },
-  statNo: { color: colors.accentOnInverse },
-  statLabel: { color: colors.textOnInverseSecondary, marginTop: 2 },
-  statSep: { width: 1, height: 32, backgroundColor: colors.hairlineInverse },
-  rights: { flexDirection: 'row', alignItems: 'center', gap: space.xs, marginTop: space.md, backgroundColor: colors.primarySoft, borderRadius: radius.md, padding: space.sm },
+  hero: { borderRadius: radius.xl, padding: space.xl, overflow: 'hidden', marginTop: space.xs },
+  heroOrb: { position: 'absolute', width: 240, height: 240, borderRadius: 120, top: -120, right: -90, backgroundColor: 'rgba(197,164,109,0.12)' },
+  heroFan: { position: 'absolute', right: space.lg, top: space.lg, flexDirection: 'row', alignItems: 'flex-end' },
+  heroKicker: { fontFamily: fonts.serifItalic, fontSize: 15, lineHeight: 20, color: colors.accentOnInverse },
+  heroTitle: { fontFamily: fonts.serif, fontSize: 28, lineHeight: 34, color: colors.cream, marginTop: space.xxs, maxWidth: '70%' },
+  heroWelcome: { color: colors.textOnInverseSecondary, marginTop: space.xs, maxWidth: '82%' },
+  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, marginTop: space.lg },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 11, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: 'rgba(227,203,154,0.12)', borderWidth: StyleSheet.hairlineWidth * 2, borderColor: 'rgba(227,203,154,0.3)' },
+  pillStrong: { backgroundColor: colors.accentOnInverse, borderColor: colors.accentOnInverse },
+  pillText: { fontFamily: fonts.bold, fontSize: 12, color: colors.accentOnInverse },
+
   section: { marginTop: space.xxl },
   types: { flexDirection: 'row', gap: space.sm },
-  type: { backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.hairline, padding: space.md, minHeight: 150 },
-  typeIcon: { width: 52, height: 52, borderRadius: radius.pill, backgroundColor: colors.surfaceInverse, alignItems: 'center', justifyContent: 'center' },
+  type: { borderRadius: radius.xl, overflow: 'hidden', minHeight: 236 },
+  typeArt: { height: 120, alignItems: 'center', justifyContent: 'center', marginTop: space.sm },
+  cup: { alignItems: 'center', justifyContent: 'center' },
+  cupRing: { width: 92, height: 92, borderRadius: 46, borderWidth: 1, borderColor: 'rgba(227,203,154,0.45)', backgroundColor: 'rgba(247,243,234,0.06)', alignItems: 'center', justifyContent: 'center' },
+  typeText: { padding: space.md, paddingTop: space.xs },
+  typeTitle: { fontFamily: fonts.serif, fontSize: 20, lineHeight: 26, color: colors.cream },
+  typeDesc: { fontFamily: fonts.medium, fontSize: 12, lineHeight: 16, color: colors.textOnInverseSecondary, marginTop: 2, minHeight: 32 },
+  typeGo: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', marginTop: space.sm, paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: colors.accentOnInverse },
+  typeGoText: { fontFamily: fonts.bold, fontSize: 12, color: colors.forest },
+  rights: { flexDirection: 'row', alignItems: 'center', gap: space.xs, marginTop: space.md, backgroundColor: colors.accentSoft, borderRadius: radius.md, padding: space.sm },
+
   prefsHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 48, marginTop: space.xl, paddingHorizontal: space.xxs },
   prefs: { backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.hairline, padding: space.md },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, marginTop: space.xs },
+
+  hist: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.hairline, padding: space.sm, paddingRight: space.md, ...elevation.card },
+  histArt: { width: 58, height: 52, justifyContent: 'center' },
+  histCup: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.mocha, alignItems: 'center', justifyContent: 'center', marginLeft: 4 },
 });

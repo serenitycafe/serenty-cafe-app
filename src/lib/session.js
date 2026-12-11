@@ -5,16 +5,16 @@
  * - Realtime: loyalty_accounts (yaprak/ödül), user_coupons (kupon kullanıldı), feedback_threads (yanıt geldi).
  * - account_disabled / not_authenticated → yerel çıkış.
  */
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { create } from 'zustand';
 
 import { signOutGoogle } from '../services/socialAuth';
-import { useAppStore } from '../state/AppState';
+import { flushScoreQueue, useAppStore } from '../state/AppState';
 import { useCatalogStore } from '../state/catalog';
 import { flushAnalytics, setAnalyticsUser, track } from './analytics';
 import { rpc, setAuthErrorHandler } from './api';
 import { registerPush, unregisterPush } from './push';
-import { isSupabaseConfigured, supabase } from './supabase';
+import { ChunkedSecureStore, isSupabaseConfigured, supabase } from './supabase';
 import { toast } from './toast';
 
 export const useSession = create(() => ({
@@ -109,6 +109,23 @@ async function onSignedIn(session) {
     syncUser({ force: true });
     registerPush({ ask: false });
     track('session_start');
+    // Çevrimdışıyken biten turların skorları (kuyruk) gönderilsin
+    setTimeout(() => flushScoreQueue().catch(() => {}), 3000);
+  }
+}
+
+/** Depodaki oturumu ağ beklemeden okur (yalnız kullanıcı kimliği için; token'ı istemci yeniler). */
+async function readStoredSession() {
+  try {
+    const key = supabase.auth.storageKey;
+    if (!key) return null;
+    const raw = Platform.OS === 'web' ? globalThis.localStorage?.getItem(key) : await ChunkedSecureStore.getItem(key);
+    if (!raw) return null;
+    const s = JSON.parse(raw);
+    const sess = s?.currentSession ?? s;
+    return sess?.user?.id && sess?.refresh_token ? sess : null;
+  } catch {
+    return null;
   }
 }
 
@@ -128,13 +145,21 @@ export function initSession() {
     return;
   }
 
-  supabase.auth
-    .getSession()
-    .then(({ data }) => {
+  // ÖNCE DEPO, SONRA getSession (Koordinat Uygulama Sağlığı #411 dersi): süresi dolmuş token + zayıf
+  // ağda getSession yenilemeyi geri çekilmeli tekrarlarla bekler ve açılış saniyelerce asılı kalır.
+  // Depodaki oturum yerel ve anında; token arka planda yenilenir. Sunucu oturumu iptal ettiyse
+  // yenileme SIGNED_OUT verir ve aşağıdaki dinleyici kullanıcıyı girişe alır.
+  (async () => {
+    const stored = await readStoredSession();
+    if (stored) onSignedIn(stored);
+    try {
+      const { data } = await supabase.auth.getSession();
       if (data?.session) onSignedIn(data.session);
-      else useSession.setState({ status: 'signedOut' });
-    })
-    .catch(() => useSession.setState({ status: 'signedOut' }));
+      else if (!stored) useSession.setState({ status: 'signedOut' });
+    } catch {
+      if (!stored) useSession.setState({ status: 'signedOut' });
+    }
+  })();
 
   supabase.auth.onAuthStateChange((event, session) => {
     // Supabase istemcisi içinde beklememek için sonraki tura ertelenir.
@@ -154,6 +179,7 @@ export function initSession() {
     if (state === 'active') {
       syncUser();
       useCatalogStore.getState().refresh();
+      flushScoreQueue().catch(() => {});
     } else if (state === 'background') {
       flushAnalytics();
     }

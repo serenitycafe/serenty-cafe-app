@@ -149,6 +149,20 @@ export function beginGameSession(game) {
   };
 }
 
+/** Oyunda tek kare ≥ 1,2 sn sürdü (shell 'freeze' mesajı) — Koordinat ui_freeze karşılığı. */
+export function reportGameFreeze(game, ms) {
+  captureCrash('ui_freeze', `Oyun karesi dondu: ${game}`, {
+    category: 'freeze', severity: 'warning', extra: { game, freeze_ms: ms }, dedupeKey: `freeze:${game}`,
+  });
+}
+
+/** Oyun kodunda yakalanan JS hatası (shell 'error' mesajı; oyun döngüsü sürer). */
+export function reportGameError(game, message) {
+  captureCrash('js_error', `${game}: ${String(message || 'oyun hatası').slice(0, 300)}`, {
+    category: 'game', severity: 'error', extra: { game }, dedupeKey: `gamejs:${game}:${String(message || '').slice(0, 60)}`,
+  });
+}
+
 /** Oyun içi kaynak (ses / görsel) hatası — oyunu durdurmayan sorunlar. */
 export function reportGameAsset(game, kind, err) {
   captureCrash(kind === 'audio' ? 'audio' : 'asset_load', `${game}: ${kind === 'audio' ? 'ses' : 'görsel'} yüklenemedi — ${err?.message || err}`, {

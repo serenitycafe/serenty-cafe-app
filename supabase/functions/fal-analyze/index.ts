@@ -828,7 +828,9 @@ Deno.serve(async (req) => {
     if (!ai.ok) {
       await release();
       log('fal_ai_failed', { reason: ai.reason });
-      return fail(502, 'ai_failed', 'Yorum üretilemedi, tekrar dene. Hakkın iade edildi.');
+      // reason: kısa teknik neden (ör. "OpenAI 401 invalid_api_key") — anahtar / kişisel veri içermez;
+      // Uygulama Sağlığı'nda sorunun kaynağını görmek için.
+      return json(502, { ok: false, code: 'ai_failed', message: 'Yorum üretilemedi, tekrar dene. Hakkın iade edildi.', reason: String(ai.reason || '').slice(0, 80) });
     }
 
     const content = sanitizeReading(ai.content);

@@ -91,7 +91,7 @@ export default function Campaign() {
         ))}
       </View>
 
-      <ListGroup title="Koşullar" style={{ marginTop: space.xxl }} footer="Kampanyalar diğer indirimlerle birleştirilemez. Serenity Cafe kampanya koşullarını değiştirme hakkını saklı tutar.">
+      <ListGroup tint="coffee" title="Koşullar" style={{ marginTop: space.xxl }} footer="Kampanyalar diğer indirimlerle birleştirilemez. Serenity Cafe kampanya koşullarını değiştirme hakkını saklı tutar.">
         <ListRow icon="clock" title="Geçerlilik" subtitle={info.when} />
         <ListRow icon="map-pin" title="Şube" subtitle={business.region} />
         <ListRow icon="id-card" title="Gerekli" subtitle="Uygulamadaki Huzur Kartın" />

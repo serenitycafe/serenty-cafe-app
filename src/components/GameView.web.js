@@ -1,9 +1,14 @@
-import { useEffect, useRef } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import { colors } from '../theme';
 
 // Web: oyun HTML'i iframe (srcDoc) içinde çalışır; iletişim window.postMessage ile.
-export default function GameView({ html, onMessage, onLoad }) {
+const GameView = forwardRef(function GameView({ html, onMessage, onLoad }, outer) {
   const ref = useRef(null);
+  useImperativeHandle(outer, () => ({
+    send(msg) {
+      ref.current?.contentWindow?.postMessage(JSON.stringify(msg), '*');
+    },
+  }));
   const cb = useRef(onMessage);
   cb.current = onMessage;
   useEffect(() => {
@@ -24,7 +29,9 @@ export default function GameView({ html, onMessage, onLoad }) {
       onLoad={onLoad ? () => onLoad() : undefined}
     />
   );
-}
+});
+
+export default GameView;
 
 // Web'de ısındırılacak bir motor yok.
 export function WebViewWarmup() {

@@ -11,7 +11,7 @@ import { useEffect, useMemo, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 
-import { rpc, run } from '../lib/api';
+import { isNetworkError, rpc, run } from '../lib/api';
 import { noteScoreOutcome, withOp } from '../lib/health/healthOps';
 import { supabase } from '../lib/supabase';
 import { fillItem } from '../lib/loyaltyItem';
@@ -212,17 +212,91 @@ export async function applyInviteCode(code) {
   return r;
 }
 
-export async function submitScore(gameId, score) {
-  let r;
+// Skor kuyruğu (Koordinat blok-firtinasi dersi): ağ hatasında skor kaybolmaz, cihazda bekler ve
+// bağlantı gelince (uygulama öne dönünce / oyun açılınca / sonraki skorda) sırayla gönderilir.
+// Aylık tablo olduğu için yalnız AYNI ay içindeki ve 24 saatten genç kayıtlar gönderilir.
+const SCORE_Q_KEY = 'serenity_score_queue_v1';
+const SCORE_Q_MAX = 20;
+const SCORE_Q_TTL = 24 * 60 * 60 * 1000;
+const monthOf = (t) => {
+  const d = new Date(t);
+  return d.getFullYear() * 12 + d.getMonth();
+};
+async function readScoreQ() {
   try {
-    r = await withOp('score_submit', () => rpc('submit_game_score', { p_game: gameId, p_score: Math.floor(score) }), { game: gameId });
+    const list = JSON.parse((await AsyncStorage.getItem(SCORE_Q_KEY)) || '[]');
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+async function writeScoreQ(list) {
+  try {
+    if (list.length) await AsyncStorage.setItem(SCORE_Q_KEY, JSON.stringify(list.slice(-SCORE_Q_MAX)));
+    else await AsyncStorage.removeItem(SCORE_Q_KEY);
+  } catch {
+    // depolama yazılamadıysa kuyruk bu oturumla sınırlı kalır
+  }
+}
+let scoreLock = Promise.resolve();
+const withScoreLock = (fn) => {
+  const p = scoreLock.then(fn, fn);
+  scoreLock = p.catch(() => {});
+  return p;
+};
+
+async function sendScore(gameId, n) {
+  const r = await withOp('score_submit', () => rpc('submit_game_score', { p_game: gameId, p_score: n }), { game: gameId });
+  if (r?.ok) store().patch((s) => ({ best: { ...s.best, [gameId]: r.best } }));
+  return r;
+}
+
+/** Bekleyen skorları gönderir. Ağ yine yoksa kalanlar sonraki denemeye bırakılır. */
+export function flushScoreQueue() {
+  return withScoreLock(async () => {
+    if (!store().userId) return 0;
+    const now = Date.now();
+    const list = (await readScoreQ()).filter((e) => now - e.at < SCORE_Q_TTL && monthOf(e.at) === monthOf(now));
+    let sent = 0;
+    while (list.length) {
+      const e = list[0];
+      try {
+        await sendScore(e.game, e.score);
+        sent += 1;
+      } catch (err) {
+        if (isNetworkError(err)) break; // hâlâ çevrimdışı
+      }
+      list.shift(); // gönderildi ya da kalıcı hata (tekrar denemenin anlamı yok)
+    }
+    await writeScoreQ(list);
+    return sent;
+  });
+}
+
+/**
+ * Tur sonu skoru. Dönüş: sunucu yanıtı ({ ok, best, rank, improved } / { ok:false, code })
+ * ya da ağ yoksa { ok:false, code:'queued' } — skor cihazda bekler, sonra gönderilir.
+ */
+export async function submitScore(gameId, score) {
+  const n = Math.floor(score);
+  try {
+    const r = await withScoreLock(() => sendScore(gameId, n));
     noteScoreOutcome(gameId, r?.ok ? 'ok' : 'rejected');
+    flushScoreQueue().catch(() => {});
+    return r;
   } catch (e) {
+    if (isNetworkError(e)) {
+      await withScoreLock(async () => {
+        const list = await readScoreQ();
+        list.push({ game: gameId, score: n, at: Date.now() });
+        await writeScoreQ(list);
+      });
+      noteScoreOutcome(gameId, 'queued');
+      return { ok: false, code: 'queued' };
+    }
     noteScoreOutcome(gameId, 'error');
     throw e;
   }
-  if (r?.ok) store().patch((s) => ({ best: { ...s.best, [gameId]: r.best } }));
-  return r;
 }
 
 export const fetchLeaderboard = (gameId, limit = 50) => rpc('game_leaderboard', { p_game: gameId, p_month: null, p_limit: limit });

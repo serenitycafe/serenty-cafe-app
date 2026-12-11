@@ -129,11 +129,12 @@ export default function Settings() {
 
   return (
     <Screen title="Ayarlar" kicker="Hesabın ve tercihlerin" header={<ScreenHeader title="Ayarlar" />}>
-      <ListGroup title="Profil" style={styles.first}>
+      <ListGroup tint="green" title="Profil" style={styles.first}>
         <ListRow icon="user" title={user.fullName || 'Ad soyad'} subtitle={user.email || undefined} onPress={() => router.push('/edit-profile')} accessibilityHint="Profil bilgilerini düzenle" />
       </ListGroup>
 
       <ListGroup
+        tint="gold"
         title="Bildirimler"
         style={styles.group}
         footer={
@@ -164,6 +165,7 @@ export default function Settings() {
       </ListGroup>
 
       <ListGroup
+        tint="sage"
         title="İzinler ve gizlilik"
         style={styles.group}
         footer="Kampanya izni 6563 sayılı Kanun kapsamında ticari elektronik ileti onayıdır; isteğe bağlıdır ve istediğin an geri alabilirsin. Kapalıyken kampanya bildirimi gönderilmez."
@@ -183,7 +185,7 @@ export default function Settings() {
         />
       </ListGroup>
 
-      <ListGroup title="Cihaz" style={styles.group}>
+      <ListGroup tint="sage" title="Cihaz" style={styles.group}>
         <ListRow
           icon={muted ? 'volume-x' : 'volume-2'}
           title="Ses"
@@ -198,14 +200,14 @@ export default function Settings() {
         />
       </ListGroup>
 
-      <ListGroup title="Yasal" style={styles.group}>
+      <ListGroup tint="coffee" title="Yasal" style={styles.group}>
         {LEGAL.map(([slug, title, icon]) => (
           <ListRow key={slug} icon={icon} title={title} onPress={() => router.push(`/legal/${slug}`)} />
         ))}
       </ListGroup>
 
       {business.instagramUrl ? (
-        <ListGroup title="Bize ulaş" style={styles.group}>
+        <ListGroup tint="gold" title="Bize ulaş" style={styles.group}>
           <ListRow
             icon="instagram"
             title="Instagram"
@@ -218,7 +220,7 @@ export default function Settings() {
         </ListGroup>
       ) : null}
 
-      <ListGroup title="Hesap" style={styles.group}>
+      <ListGroup tint="green" title="Hesap" style={styles.group}>
         <ListRow icon="log-out" title="Çıkış yap" chevron={false} onPress={logout} accessibilityHint="Onay istenir" />
         <ListRow
           icon="trash-2"

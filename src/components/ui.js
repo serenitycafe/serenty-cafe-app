@@ -1,5 +1,5 @@
 // Serenity UI kiti — tüm ekranlar yalnızca bu bileşenleri ve theme tokenlarını kullanır.
-import { Children, createContext, isValidElement, useContext, useEffect, useRef, useState } from 'react';
+import { Children, cloneElement, createContext, isValidElement, useContext, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -19,7 +19,7 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
-import { colors, elevation, fonts, layout, motion, radius, space, type } from '../theme';
+import { colors, elevation, fonts, gradients, layout, motion, radius, space, type } from '../theme';
 import { LUCIDE } from './icons.generated';
 
 const ND = Platform.OS !== 'web';
@@ -228,6 +228,9 @@ export function IconButton({ name, onPress, label, variant = 'plain', size = 44,
     primary: { bg: colors.primary, border: colors.primary, fg: colors.cream },
     // fotoğraf üzerinde yüzen düğme: krem zemin + yumuşak gölge, her fotoğrafta okunur
     glass: { bg: 'rgba(247,243,234,0.94)', border: 'transparent', fg: colors.textStrong },
+    // başlık çubuğu düğmesi: beyaz yuvarlak çip + sıcak ince kenar + kâğıt gölgesi
+    chip: { bg: colors.surface, border: colors.hairline, fg: colors.textStrong },
+    chipInverse: { bg: 'rgba(247,243,234,0.10)', border: 'rgba(247,243,234,0.16)', fg: colors.cream },
   }[variant];
   return (
     <PressableScale
@@ -236,7 +239,7 @@ export function IconButton({ name, onPress, label, variant = 'plain', size = 44,
       hapticKind="select"
       hitSlop={size < 44 ? (44 - size) / 2 : undefined}
       containerStyle={style}
-      style={[{ width: size, height: size, borderRadius: size / 2, backgroundColor: V.bg, borderWidth: 1, borderColor: V.border, alignItems: 'center', justifyContent: 'center' }, variant === 'glass' && elevation.soft]}
+      style={[{ width: size, height: size, borderRadius: size / 2, backgroundColor: V.bg, borderWidth: 1, borderColor: V.border, alignItems: 'center', justifyContent: 'center' }, variant === 'glass' && elevation.soft, variant === 'chip' && elevation.card]}
     >
       <Icon name={name} size={iconSize} color={color || V.fg} />
       {badge ? <View style={styles.dotBadge} accessibilityElementsHidden /> : null}
@@ -283,8 +286,12 @@ export function SectionHeader({ title, eyebrow, action, onAction, style, light, 
 }
 
 // Gruplanmış liste (iOS inset grouped)
-export function ListGroup({ children, style, title, footer }) {
-  const items = (Array.isArray(children) ? children : [children]).flat().filter(Boolean);
+// tint: gruptaki satırların ikon çipi tonu (satır kendi tint'ini verirse o geçerli)
+export function ListGroup({ children, style, title, footer, tint }) {
+  const items = (Array.isArray(children) ? children : [children])
+    .flat()
+    .filter(Boolean)
+    .map((c) => (tint && isValidElement(c) && c.type === ListRow && !c.props.tint ? cloneElement(c, { tint }) : c));
   return (
     <View style={style}>
       {title ? <T v="overline" style={styles.groupTitle} accessibilityRole="header">{title}</T> : null}
@@ -301,12 +308,21 @@ export function ListGroup({ children, style, title, footer }) {
   );
 }
 
-export function ListRow({ icon, iconColor, title, subtitle, value, onPress, right, chevron = !!onPress, destructive, accessibilityLabel, accessibilityHint }) {
+// İkon çipi tonları: satırın anlamına göre (yeşil = hesap/eylem, altın = ödül, kahve = geçmiş/iletişim, sage = bilgi)
+const ROW_TINT = {
+  green: { bg: colors.tintGreenBg, fg: colors.primary },
+  gold: { bg: colors.tintGoldBg, fg: colors.accentText },
+  coffee: { bg: colors.tintCoffeeBg, fg: colors.mocha },
+  sage: { bg: colors.tintSageBg, fg: colors.tintSage },
+};
+
+export function ListRow({ icon, iconColor, tint = 'green', title, subtitle, value, onPress, right, chevron = !!onPress, destructive, accessibilityLabel, accessibilityHint }) {
+  const tone = ROW_TINT[tint] || ROW_TINT.green;
   const content = (
     <View style={styles.row}>
       {icon ? (
-        <View style={[styles.rowIcon, destructive && { backgroundColor: colors.dangerSoft }]}>
-          <Icon name={icon} size={20} color={destructive ? colors.danger : iconColor || colors.primary} />
+        <View style={[styles.rowIcon, { backgroundColor: tone.bg }, destructive && { backgroundColor: colors.dangerSoft }]}>
+          <Icon name={icon} size={19} color={destructive ? colors.danger : iconColor || tone.fg} />
         </View>
       ) : null}
       <View style={{ flex: 1, paddingVertical: 12 }}>
@@ -458,6 +474,16 @@ export function Sticky({ children, style, line }) {
   return <View style={[styles.sticky, line && styles.stickyLine, style]}>{children}</View>;
 }
 
+// Başlık altı imza çizgisi: altın gradyan kısa çizgi + yumuşak uzantı (Soft Geometry: yuvarlak uçlar)
+function TitleRule() {
+  return (
+    <View style={styles.titleRule} aria-hidden>
+      <LinearGradient colors={gradients.gold} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.titleRuleGold} />
+      <View style={styles.titleRuleTail} />
+    </View>
+  );
+}
+
 // Büyük editoryal başlık (pinned mod): kaydırınca ScreenHeader'daki küçük başlığa devreder.
 function LargeTitle({ kicker, title, lead, right }) {
   return (
@@ -465,7 +491,8 @@ function LargeTitle({ kicker, title, lead, right }) {
       <View style={{ flex: 1 }}>
         {kicker ? <Kicker>{kicker}</Kicker> : null}
         <T v="largeTitle" accessibilityRole="header">{title}</T>
-        {lead ? <T v="callout" style={{ color: colors.textSecondary, marginTop: 6 }}>{lead}</T> : null}
+        <TitleRule />
+        {lead ? <T v="callout" style={{ color: colors.textSecondary, marginTop: space.sm }}>{lead}</T> : null}
       </View>
       {right ? <View style={{ marginTop: 4 }}>{right}</View> : null}
     </View>
@@ -560,7 +587,8 @@ export function PageTitle({ overline, kicker, title, subtitle, right, style }) {
         {kicker ? <Kicker>{kicker}</Kicker> : null}
         {overline ? <T v="overline" style={{ marginBottom: 4 }}>{overline}</T> : null}
         <T v="largeTitle" accessibilityRole="header">{title}</T>
-        {subtitle ? <T v="callout" style={{ color: colors.textSecondary, marginTop: 4 }}>{subtitle}</T> : null}
+        <TitleRule />
+        {subtitle ? <T v="callout" style={{ color: colors.textSecondary, marginTop: space.sm }}>{subtitle}</T> : null}
       </View>
       {right ? <View style={{ flexDirection: 'row', gap: 4, marginTop: 2 }}>{right}</View> : null}
     </View>
@@ -578,23 +606,41 @@ export function ScreenHeader({ title, subtitle, right, dark, onBack, transparent
   const ctx = useContext(ScrollCtx);
   const back = onBack || (() => (router.canGoBack() ? router.back() : router.replace('/')));
   const iosSheet = sheet && Platform.OS === 'ios';
-  // Pinned mod: içerik kayınca alt çizgi belirir; ekranın büyük başlığı varsa küçük başlık ancak o kayınca görünür.
+  // Pinned mod: içerik kayınca alt çizgi ve yumuşak gölge belirir; ekranın büyük başlığı varsa küçük
+  // başlık ancak o kayınca görünür (aşağıdan yukarı hafif kayarak).
   const line = ctx ? ctx.scrollY.interpolate({ inputRange: [0, 14], outputRange: [0, 1], extrapolate: 'clamp' }) : 0;
   const titleOpacity = ctx?.largeTitle ? ctx.scrollY.interpolate({ inputRange: [28, 64], outputRange: [0, 1], extrapolate: 'clamp' }) : 1;
+  const titleShift = ctx?.largeTitle ? ctx.scrollY.interpolate({ inputRange: [28, 64], outputRange: [6, 0], extrapolate: 'clamp' }) : 0;
   return (
-    <View style={[styles.header, { paddingTop: iosSheet ? space.sm : insets.top + 4 }, transparent ? null : { backgroundColor: dark ? colors.forest : colors.bg }]}>
-      {!transparent ? <Animated.View pointerEvents="none" style={[styles.headerLine, dark && { backgroundColor: colors.hairlineInverse }, { opacity: line }]} /> : null}
+    <View style={[styles.header, { paddingTop: iosSheet ? space.md : insets.top + 6 }, transparent ? null : { backgroundColor: dark ? colors.forest : colors.bg }]}>
+      {!transparent ? (
+        <Animated.View pointerEvents="none" style={[styles.headerShade, dark && styles.headerShadeDark, { opacity: line }]}>
+          <View style={[styles.headerLine, dark && { backgroundColor: colors.hairlineInverse }]} />
+        </Animated.View>
+      ) : null}
       {iosSheet ? <View style={[styles.grabber, dark && { backgroundColor: colors.textOnInverseSecondary }]} /> : null}
-      <IconButton name={close ? 'x' : 'chevron-left'} label={close ? 'Kapat' : 'Geri'} onPress={back} variant={dark ? 'inverse' : 'plain'} iconSize={close ? 22 : 26} color={dark ? colors.cream : colors.textStrong} />
-      <Animated.View style={{ flex: 1, alignItems: 'center', opacity: titleOpacity }}>
+      <IconButton
+        name={close ? 'x' : 'chevron-left'}
+        label={close ? 'Kapat' : 'Geri'}
+        onPress={back}
+        variant={transparent ? 'glass' : dark ? 'chipInverse' : 'chip'}
+        size={40}
+        iconSize={close ? 20 : 22}
+        style={styles.headerBtn}
+      />
+      <Animated.View style={{ flex: 1, alignItems: 'center', paddingHorizontal: space.xxs, opacity: titleOpacity, transform: [{ translateY: titleShift }] }}>
         {title ? (
           <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" numberOfLines={1} style={[styles.headerTitle, dark && { color: colors.cream }]}>
             {title}
           </Text>
         ) : null}
-        {subtitle ? <T v="caption" numberOfLines={1} style={dark && { color: colors.textOnInverseSecondary }}>{subtitle}</T> : null}
+        {subtitle ? (
+          <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={[styles.headerSub, dark && { color: colors.accentOnInverse }]}>
+            {subtitle}
+          </Text>
+        ) : null}
       </Animated.View>
-      <View style={{ minWidth: 44, alignItems: 'flex-end' }}>{right}</View>
+      <View style={[styles.headerRight, styles.headerBtn]}>{right}</View>
     </View>
   );
 }
@@ -890,8 +936,8 @@ const styles = StyleSheet.create({
   groupTitle: { marginBottom: space.xs, marginLeft: space.xxs },
   groupFooter: { marginTop: space.xs, marginHorizontal: space.xxs },
   row: { minHeight: 56, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.md, gap: space.sm },
-  rowIcon: { width: 32, height: 32, borderRadius: radius.sm, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
-  rowSep: { height: StyleSheet.hairlineWidth * 2, backgroundColor: colors.hairline, marginLeft: 60 },
+  rowIcon: { width: 34, height: 34, borderRadius: 12, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
+  rowSep: { height: StyleSheet.hairlineWidth * 2, backgroundColor: colors.hairline, marginLeft: 62 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hairline },
   chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
   chipText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.text },
@@ -905,9 +951,17 @@ const styles = StyleSheet.create({
   fieldMsg: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 },
   footer: { paddingHorizontal: layout.gutter, paddingTop: space.sm, backgroundColor: colors.bg, borderTopWidth: 1, borderTopColor: colors.hairline },
   pageTitle: { flexDirection: 'row', alignItems: 'flex-start', paddingTop: space.xs, paddingBottom: space.lg },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.xs, paddingBottom: space.xxs, gap: space.xxs, minHeight: 52 },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.sm, paddingBottom: space.xs, gap: space.xs, minHeight: 56, zIndex: 2 },
+  headerBtn: { minWidth: 40 },
+  headerRight: { alignItems: 'flex-end', flexDirection: 'row', justifyContent: 'flex-end', gap: space.xxs },
+  headerShade: { ...StyleSheet.absoluteFillObject, boxShadow: '0px 10px 18px -16px rgba(59,43,32,0.45)' },
+  headerShadeDark: { boxShadow: '0px 10px 18px -14px rgba(0,0,0,0.6)' },
+  headerSub: { fontFamily: fonts.serifItalic, fontSize: 12, lineHeight: 16, color: colors.accentText, marginTop: 1 },
+  titleRule: { flexDirection: 'row', alignItems: 'center', marginTop: space.sm, gap: 6 },
+  titleRuleGold: { width: 28, height: 3, borderRadius: 2 },
+  titleRuleTail: { width: 6, height: 3, borderRadius: 2, backgroundColor: colors.gilt },
   grabber: { position: 'absolute', top: 6, left: '50%', marginLeft: -18, width: 36, height: 5, borderRadius: 3, backgroundColor: colors.border },
-  headerTitle: { fontFamily: fonts.bold, fontSize: 17, lineHeight: 22, color: colors.textStrong },
+  headerTitle: { fontFamily: fonts.serif, fontSize: 18, lineHeight: 24, letterSpacing: 0.1, color: colors.textStrong },
   empty: { alignItems: 'center', paddingVertical: space.xxxl, paddingHorizontal: space.xl },
   emptyHalo: { width: 84, height: 84, borderRadius: 42, borderWidth: 1, borderColor: colors.gilt, alignItems: 'center', justifyContent: 'center' },
   emptyIcon: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },

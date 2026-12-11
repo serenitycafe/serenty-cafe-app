@@ -4,11 +4,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { Share, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 
-import { colors, radius, space } from '../../theme';
+import { colors, fonts, radius, space } from '../../theme';
 import { FAL_TYPES, SUMMARY_AXES, TAROT_POSITIONS, falDate, fetchFalReading, tarotByKey, tarotByName } from '../../lib/fal';
 import { errorMessage } from '../../lib/api';
-import { Button, Card, EmptyState, Icon, IconButton, Screen, ScreenHeader, Skeleton, T } from '../../components/ui';
-import { Stars, TarotCard } from '../../components/FalParts';
+import { Button, Card, EmptyState, Icon, IconButton, Screen, ScreenHeader, Skeleton, T, useResponsive } from '../../components/ui';
+import { CardFace, Stars } from '../../components/FalParts';
 import Markdown from '../../components/Markdown';
 
 const TYPE_LABEL = { coffee: 'Kahve falı', tarot: 'Tarot' };
@@ -23,16 +23,19 @@ function plain(md) {
 }
 
 function Cards({ cards }) {
+  const { contentWidth } = useResponsive();
   const list = (Array.isArray(cards) ? cards : []).slice(0, 3);
   if (!list.length) return null;
+  const w = Math.min(150, Math.floor((contentWidth - space.sm * 2) / 3));
   return (
     <View style={styles.cards}>
       {list.map((c, i) => {
-        const card = tarotByKey(c?.key) || tarotByName(c?.name) || { no: '', name: c?.name || '', icon: 'sparkles' };
+        const card = tarotByKey(c?.key) || tarotByName(c?.name) || { key: '', no: '', name: c?.name || '', icon: 'sparkles' };
         return (
-          <View key={`${c?.key || c?.name}-${i}`} style={{ alignItems: 'center', flex: 1 }}>
-            <TarotCard card={card} faceUp width={92} />
-            <T v="caption" style={styles.cardPos}>{c?.position || TAROT_POSITIONS[i]?.label}</T>
+          <View key={`${c?.key || c?.name}-${i}`} style={{ alignItems: 'center', width: w }} accessible accessibilityLabel={`${c?.position || TAROT_POSITIONS[i]?.label}: ${card.name}`}>
+            <CardFace card={card} width={w} />
+            <T v="caption" style={styles.cardPos}>{(c?.position || TAROT_POSITIONS[i]?.label || '').toLocaleUpperCase('tr-TR')}</T>
+            <T v="subhead" numberOfLines={1} style={styles.cardName}>{card.name}</T>
           </View>
         );
       })}
@@ -142,7 +145,7 @@ export default function FalReading() {
         <ScreenHeader
           title="Falın"
           onBack={() => (router.canGoBack() ? router.back() : router.replace('/fal'))}
-          right={r ? <IconButton name="share-2" label="Falı paylaş" onPress={share} /> : null}
+          right={r ? <IconButton name="share-2" label="Falı paylaş" onPress={share} variant="chip" size={40} iconSize={20} /> : null}
         />
       }
     >
@@ -153,7 +156,8 @@ export default function FalReading() {
 
 const styles = StyleSheet.create({
   cards: { flexDirection: 'row', justifyContent: 'space-between', gap: space.sm },
-  cardPos: { color: colors.accentText, marginTop: space.xs },
+  cardPos: { color: colors.accentText, marginTop: space.sm, letterSpacing: 1 },
+  cardName: { color: colors.textStrong, fontFamily: fonts.serif, marginTop: 2 },
   insight: { color: colors.textStrong, textAlign: 'center', paddingHorizontal: space.sm },
   axes: { paddingVertical: space.sm, paddingHorizontal: space.lg, gap: space.xs },
   axis: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: 6 },

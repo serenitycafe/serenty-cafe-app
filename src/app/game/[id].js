@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Platform, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Animated, AppState, Platform, StyleSheet, View } from 'react-native';
 import ScreenStatusBar from '../../components/ScreenStatusBar';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GAME_HTML } from '../../games/html';
 import GameView from '../../components/GameView';
-import { beginGameSession } from '../../lib/health/healthOps';
+import { beginGameSession, reportGameError, reportGameFreeze } from '../../lib/health/healthOps';
 import { getLoyaltyItem } from '../../lib/loyaltyItem';
 import { toast } from '../../lib/toast';
 import { noteGameRound, useGameSession } from '../../lib/gameSession';
-import { submitScore, useApp, useAppStore } from '../../state/AppState';
+import { flushScoreQueue, submitScore, useApp, useAppStore } from '../../state/AppState';
 import { useCatalog } from '../../state/catalog';
 import { colors, fonts, space } from '../../theme';
 import { Button, Ornament, T, haptic } from '../../components/ui';
@@ -54,13 +54,30 @@ export default function GameScreen() {
   const raw = active ? GAME_HTML[id] : null;
 
   // Uygulama Sağlığı: oyun oturumu (yükleme süresi/hatası, süre, skor sonucu).
+  // Kare istatistiği (fps, kare süresi, takılma, donma) oyun kabuğundan 'frames' mesajıyla gelir.
   const session = useRef(null);
+  const frames = useRef(null);
   useEffect(() => {
     if (!raw || typeof id !== 'string') return undefined;
     const s = beginGameSession(id);
     session.current = s;
-    return () => s.end();
+    return () => s.end(frames.current || undefined);
   }, [raw, id]);
+
+  // Arka plan: oyun döngüsü + ses tamamen durur (Android arka planda aşırı CPU'da uygulamayı öldürür).
+  const view = useRef(null);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st === 'background' || st === 'inactive') view.current?.send({ type: 'bg' });
+      else if (st === 'active') view.current?.send({ type: 'fg' });
+    });
+    return () => sub.remove();
+  }, []);
+
+  // Daha önce çevrimdışı biten turların skorları
+  useEffect(() => {
+    flushScoreQueue().catch(() => {});
+  }, []);
 
   // Oyun yalnızca açılışta bir kez kurulur (skor değişince yeniden yüklenmesin)
   const html = useMemo(() => {
@@ -83,7 +100,9 @@ export default function GameScreen() {
     if (!Number.isFinite(n) || n <= 0 || typeof id !== 'string') return;
     try {
       const r = await submitScore(id, n);
-      if (r?.ok) {
+      if (r?.code === 'queued') {
+        toast.info('Skorun kaydedildi', 'Bağlantı gelince liderlik tablosuna işlenecek.');
+      } else if (r?.ok) {
         if (r.improved) toast.success('Yeni ay rekorun!', r.rank ? `Bu ay ${r.rank}. sıradasın.` : 'Skorun tabloya işlendi.');
       } else if (r?.code === 'rate_limited') {
         toast.info('Biraz mola', 'Kısa sürede çok fazla skor gönderildi. Birazdan tekrar oyna.');
@@ -99,6 +118,18 @@ export default function GameScreen() {
     if (!m) return;
     if (m.type === 'ready') {
       markReady();
+      return;
+    }
+    if (m.type === 'frames') {
+      frames.current = { fps: m.fps, frames: m.frames, ft_p50: m.ft_p50, ft_p95: m.ft_p95, jank: m.jank, freezes: m.freezes };
+      return;
+    }
+    if (m.type === 'freeze') {
+      reportGameFreeze(id, m.ms);
+      return;
+    }
+    if (m.type === 'error') {
+      reportGameError(id, m.message);
       return;
     }
     if (m.type === 'exit') {
@@ -126,6 +157,7 @@ export default function GameScreen() {
     <View style={{ flex: 1, backgroundColor: colors.forest }}>
       <ScreenStatusBar style="light" hidden />
       <GameView
+        ref={view}
         html={html}
         onMessage={onMessage}
         onLoad={() => {

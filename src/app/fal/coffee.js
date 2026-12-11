@@ -5,15 +5,17 @@ import { useRef, useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import ScreenStatusBar from '../../components/ScreenStatusBar';
 import { router, useIsFocused } from 'expo-router';
+import { LinearGradient } from 'expo-linear-gradient';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, fonts, radius, space } from '../../theme';
+import { colors, fonts, gradients, radius, space } from '../../theme';
 import { DEFAULT_PERSONA, analyzeFal, loadFalPrefs, useFalStatus } from '../../lib/fal';
+import { useRitualStore } from '../../lib/dailyRitual';
 import { errorMessage } from '../../lib/api';
 import { toast } from '../../lib/toast';
 import { Button, Icon, IconButton, PressableScale, T, haptic } from '../../components/ui';
-import { FalAnalyzing } from '../../components/FalParts';
+import { FalAnalyzing, FocusPicker, Stars3 } from '../../components/FalParts';
 
 const STEPS = [
   { icon: 'coffee', text: 'Türk kahveni iç; dibinde biraz telve kalsın.' },
@@ -32,6 +34,7 @@ export default function CoffeeFal() {
   const [photo, setPhoto] = useState(null);
   const [shooting, setShooting] = useState(false);
   const cam = useRef(null);
+  const focus = useRitualStore((s) => s.focus);
 
   const close = () => (router.canGoBack() ? router.back() : router.replace('/fal'));
 
@@ -65,7 +68,7 @@ export default function CoffeeFal() {
     setStep('analyzing');
     try {
       const prefs = await loadFalPrefs();
-      const reading = await analyzeFal({ falType: 'coffee', prefs });
+      const reading = await analyzeFal({ falType: 'coffee', prefs, focus });
       haptic('success');
       router.replace(`/fal/${reading.id}`);
     } catch (e) {
@@ -78,6 +81,8 @@ export default function CoffeeFal() {
     return (
       <View style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
         <ScreenStatusBar style="light" />
+        <LinearGradient colors={gradients.espresso} style={StyleSheet.absoluteFill} />
+        <Stars3 />
         <FalAnalyzing type="coffee" persona={persona} />
       </View>
     );
@@ -107,6 +112,8 @@ export default function CoffeeFal() {
   return (
     <View style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom + space.md }]}>
       <ScreenStatusBar style="light" />
+      <LinearGradient colors={gradients.espresso} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+      <Stars3 />
       <View style={styles.head}>
         <IconButton name="x" label="Kapat" variant="inverse" color={colors.cream} onPress={close} />
         <T v="overline" style={{ color: colors.accentOnInverse }}>Kahve falı</T>
@@ -129,6 +136,7 @@ export default function CoffeeFal() {
         <View style={styles.body}>
           <T v="title" style={styles.title}>{`${persona.name} fincanını bekliyor`}</T>
           <T v="callout" style={styles.sub}>{persona.welcome}</T>
+          <FocusPicker dark style={{ justifyContent: 'center', marginTop: space.lg }} />
           <View style={styles.steps}>
             {STEPS.map((s, i) => (
               <View key={s.text} style={styles.step}>
@@ -150,7 +158,7 @@ export default function CoffeeFal() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.forest },
+  root: { flex: 1, backgroundColor: colors.espresso },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.md, paddingTop: space.xs },
   body: { flex: 1, paddingHorizontal: space.lg, justifyContent: 'center', width: '100%', maxWidth: 560, alignSelf: 'center' },
   title: { color: colors.textOnInverse, textAlign: 'center' },

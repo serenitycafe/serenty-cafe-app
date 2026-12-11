@@ -214,7 +214,7 @@ export default function Notifications() {
         <ScreenHeader
           title="Bildirimler"
           subtitle={unread > 0 ? `${unread} okunmamış` : undefined}
-          right={unread > 0 && items ? <IconButton name="check-check" label="Tümünü okundu say" onPress={markAllRead} color={colors.primary} /> : null}
+          right={unread > 0 && items ? <IconButton name="check-check" label="Tümünü okundu say" onPress={markAllRead} color={colors.primary} variant="chip" size={40} iconSize={20} /> : null}
         />
       }
     >

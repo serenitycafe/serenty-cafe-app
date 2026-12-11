@@ -479,6 +479,7 @@
     var isRecord = S.score > S.best;
     if (isRecord) { S.best = S.score; try { localStorage.setItem('serenity_best_' + S.game.id, String(S.best)); } catch (e) {} }
     S.post({ type: 'score', score: S.score, best: S.best, isRecord: isRecord });
+    sendFrames();
     setTimeout(function () {
       $('o-title').textContent = opt.title || 'Oyun Bitti';
       $('o-score').textContent = S.score;
@@ -493,7 +494,7 @@
       S.sfx(isRecord && S.score > 0 ? 'win' : 'gameover', { vol: 0.55 });
     }, opt.delay == null ? 650 : opt.delay);
   };
-  S.exit = function () { S.post({ type: 'exit' }); };
+  S.exit = function () { sendFrames(); S.post({ type: 'exit' }); };
 
   // butonlar
   function on(id, fn) { $(id).addEventListener('click', function (e) { e.stopPropagation(); unlockAudio(); fn(); }); }
@@ -554,21 +555,72 @@
     if (S.state === 'menu' && (e.key === 'Enter' || e.key === ' ')) { S.start(); return; }
     if (S.state === 'play' && S.game.key) { S.game.key(e.key); if (e.key.indexOf('Arrow') === 0 || e.key === ' ') e.preventDefault(); }
   });
-  document.addEventListener('visibilitychange', function () { if (document.hidden) S.pause(); });
+  // ---------- arka plan: döngü + ses tamamen durur ----------
+  // (Koordinat Uygulama Sağlığı: Android, arka planda dönmeye devam eden döngü / ses akışı yüzünden
+  // uygulamayı EXCESSIVE_RESOURCE_USAGE ile öldürüyordu.) Gizlenince oyun duraklar, rAF zinciri kesilir,
+  // AudioContext askıya alınır; öne dönünce döngü yeniden kurulur (oyun "Mola" ekranında bekler).
+  var running = true, sleeping = false;
+  function sleep() {
+    if (sleeping) return;
+    sleeping = true;
+    S.pause();
+    sendFrames();
+    running = false;
+    try { if (AC && AC.state === 'running') AC.suspend(); } catch (e) {}
+  }
+  function wake() {
+    if (!sleeping) return;
+    sleeping = false;
+    if (!running && S.game) { running = true; last = performance.now(); requestAnimationFrame(loop); }
+  }
+  function host(d) {
+    if (!d) return;
+    if (d.type === 'pause') S.pause();
+    else if (d.type === 'bg') sleep();
+    else if (d.type === 'fg') wake();
+  }
+  window.__host = host;
+  document.addEventListener('visibilitychange', function () { if (document.hidden) sleep(); else wake(); });
+  window.addEventListener('pagehide', sleep);
   window.addEventListener('message', function (e) {
     var d = e.data;
     if (typeof d === 'string') { try { d = JSON.parse(d); } catch (er) { return; } }
-    if (d && d.type === 'pause') S.pause();
+    host(d);
   });
-  document.addEventListener('message', function (e) { try { var d = JSON.parse(e.data); if (d.type === 'pause') S.pause(); } catch (er) {} });
+  document.addEventListener('message', function (e) { try { host(JSON.parse(e.data)); } catch (er) {} });
+
+  // ---------- kare ölçümü (Uygulama Sağlığı: fps, kare süresi, takılma, donma) ----------
+  // Yalnız oyun oynanırken ve sayfa görünürken ölçülür. Donma: tek kare ≥ 1,2 sn.
+  var fr = { n: 0, sum: 0, jank: 0, freezes: 0, hist: new Uint32Array(64) };
+  function noteFrame(ms) {
+    if (ms <= 0) return;
+    fr.n++; fr.sum += ms;
+    if (ms > 50) fr.jank++;
+    fr.hist[Math.min(63, Math.floor(ms / 2))]++;
+    if (ms >= 1200) { fr.freezes++; S.post({ type: 'freeze', ms: Math.round(ms) }); }
+  }
+  function pct(p) {
+    var want = fr.n * p, acc = 0;
+    for (var i = 0; i < 64; i++) { acc += fr.hist[i]; if (acc >= want) return i * 2 + 1; }
+    return 128;
+  }
+  function sendFrames() {
+    if (fr.n < 30) return;
+    S.post({ type: 'frames', frames: fr.n, fps: Math.round(10000 * fr.n / fr.sum) / 10, ft_p50: pct(0.5), ft_p95: pct(0.95), jank: fr.jank, freezes: fr.freezes });
+  }
 
   // ---------- döngü ----------
   var last = performance.now();
   function loop(now) {
+    if (!running) return;
     requestAnimationFrame(loop);
-    var dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+    var raw = now - last;
+    var dt = Math.min(0.05, Math.max(0, raw / 1000));
     last = now;
     var g = S.game;
+    // Mola: oyun durgun, kare değişmez → çizim atlanır (pil / CPU)
+    if (S.state === 'pause') return;
+    if (S.state === 'play' && !document.hidden) noteFrame(raw);
     try {
       if (S.state === 'play') { S.t += dt; if (g.update) g.update(dt); updFx(dt); }
       else if (S.state === 'over') { if (g.update && g.updateAfterOver) g.update(dt); updFx(dt); }

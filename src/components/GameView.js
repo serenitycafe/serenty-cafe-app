@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { forwardRef, memo, useImperativeHandle, useRef } from 'react';
 import { View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { colors } from '../theme';
@@ -14,9 +14,17 @@ export const WebViewWarmup = memo(function WebViewWarmup() {
 });
 
 // Native: oyun HTML'i WebView içinde çalışır; oyun ↔ uygulama iletişimi postMessage ile.
-export default function GameView({ html, onMessage, onLoad, onLoadError }) {
+// ref.send({ type: 'bg' | 'fg' | 'pause' }) → oyun kabuğundaki window.__host
+const GameView = forwardRef(function GameView({ html, onMessage, onLoad, onLoadError }, ref) {
+  const web = useRef(null);
+  useImperativeHandle(ref, () => ({
+    send(msg) {
+      web.current?.injectJavaScript(`window.__host&&window.__host(${JSON.stringify(msg)});true;`);
+    },
+  }));
   return (
     <WebView
+      ref={web}
       source={{ html, baseUrl: 'https://serenity.local/' }}
       originWhitelist={['*']}
       onMessage={(e) => {
@@ -52,4 +60,6 @@ export default function GameView({ html, onMessage, onLoad, onLoadError }) {
       containerStyle={{ backgroundColor: colors.forest }}
     />
   );
-}
+});
+
+export default GameView;

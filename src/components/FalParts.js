@@ -1,46 +1,300 @@
 // Fal ekranlarının ortak parçaları (Koordinat app/fal/_components.js karşılığı, Serenity tasarım diliyle):
-// tarot kartı, puan yıldızları, "falın hazırlanıyor" ekranı ve ana sayfa / oyunlar girişi (FalPromo).
+// tarot kartı (Rider–Waite–Smith görselleri), kart sırtı, dönen kart, ay evresi, Günün Kartı, niyet seçici,
+// puan yıldızları, "falın hazırlanıyor" ekranı ve ana sayfa / oyunlar girişi (FalPromo).
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Image, Platform, Share, StyleSheet, Switch as RNSwitch, Text, View } from 'react-native';
 import { router } from 'expo-router';
+import { LinearGradient } from 'expo-linear-gradient';
+import Svg, { Circle, Path } from 'react-native-svg';
 
-import { colors, elevation, fonts, radius, space } from '../theme';
-import { DEFAULT_PERSONA, useFalStatus } from '../lib/fal';
+import { colors, elevation, fonts, gradients, radius, space } from '../theme';
+import { DEFAULT_PERSONA, FOCUS_OPTIONS, useFalStatus } from '../lib/fal';
+import { TAROT_RATIO, tarotImage } from '../lib/tarotDeck';
+import { cardOfDay, moonPhase, useDailyRitual, useRitualStore, zodiacOf } from '../lib/dailyRitual';
+import { toast } from '../lib/toast';
 import { useApp } from '../state/AppState';
-import { Icon, LaurelSprig, PressableScale, T } from './ui';
+import { Button, Icon, Kicker, LaurelSprig, PressableScale, T, haptic } from './ui';
 
 const ND = Platform.OS !== 'web';
 
-/** Tarot kartı: yüzü kapalı (desen) ya da açık (numara, ikon, ad). */
-export function TarotCard({ card, faceUp, width = 96, selected, label, style }) {
-  const h = Math.round(width * 1.6);
+/* ------------------------------------------------------------------ kart */
+
+/** Kart sırtı: mistik gradyan, altın çift çerçeve, ortada ay + yıldızlar. */
+export function CardBack({ width = 96, style }) {
+  const h = Math.round(width * TAROT_RATIO);
+  const r = Math.max(8, width * 0.09);
+  const emblem = Math.round(width * 0.44);
   return (
-    <View style={[styles.tCard, { width, height: h }, selected && styles.tSelected, style]}>
-      {faceUp && card ? (
-        <View style={styles.tFace}>
-          <Text maxFontSizeMultiplier={1.1} style={[styles.tNo, { fontSize: Math.max(12, width * 0.16) }]}>{card.no}</Text>
-          <View style={[styles.tIcon, { width: width * 0.5, height: width * 0.5, borderRadius: width * 0.25 }]}>
-            <Icon name={card.icon} size={Math.round(width * 0.26)} color={colors.accentOnInverse} strokeWidth={1.6} />
-          </View>
-          <Text maxFontSizeMultiplier={1.1} numberOfLines={2} style={[styles.tName, { fontSize: Math.max(11, width * 0.12) }]}>
-            {card.name}
-          </Text>
+    <View style={[{ width, height: h, borderRadius: r, overflow: 'hidden' }, style]}>
+      <LinearGradient colors={gradients.mystic} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+      <View style={[styles.backFrame, { borderRadius: r - 3, margin: Math.max(4, width * 0.05) }]}>
+        <View style={[styles.backFrameInner, { borderRadius: r - 5 }]}>
+          <Svg width={emblem} height={emblem} viewBox="0 0 100 100">
+            <Circle cx="50" cy="50" r="46" stroke={colors.accent} strokeOpacity={0.55} strokeWidth="1.5" fill="none" />
+            <Circle cx="50" cy="50" r="38" stroke={colors.accent} strokeOpacity={0.25} strokeWidth="1" fill="none" />
+            {/* hilal */}
+            <Path d="M58 26a26 26 0 1 0 0 48a20 20 0 1 1 0-48z" fill={colors.accentOnInverse} fillOpacity={0.9} />
+            {/* yıldızlar */}
+            <Path d="M74 30l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill={colors.accentOnInverse} />
+            <Path d="M70 62l1.4 3.4 3.4 1.4-3.4 1.4-1.4 3.4-1.4-3.4-3.4-1.4 3.4-1.4z" fill={colors.accentOnInverse} fillOpacity={0.7} />
+          </Svg>
+          <View style={[styles.backDot, { top: 6, left: 6 }]} />
+          <View style={[styles.backDot, { top: 6, right: 6 }]} />
+          <View style={[styles.backDot, { bottom: 6, left: 6 }]} />
+          <View style={[styles.backDot, { bottom: 6, right: 6 }]} />
         </View>
-      ) : (
-        <View style={styles.tBack}>
-          <View style={styles.tBackInner}>
-            <LaurelSprig size={Math.round(width * 0.5)} color={colors.accent} opacity={0.55} />
-          </View>
-        </View>
-      )}
-      {label ? (
-        <View style={styles.tLabel}>
-          <Text maxFontSizeMultiplier={1.1} style={styles.tLabelText}>{label}</Text>
-        </View>
-      ) : null}
+      </View>
     </View>
   );
 }
+
+/** Kart yüzü: RWS görseli, krem paspartu + ince altın kenar. */
+export function CardFace({ card, width = 96, style }) {
+  const h = Math.round(width * TAROT_RATIO);
+  const r = Math.max(8, width * 0.09);
+  const src = card ? tarotImage(card.key) : null;
+  return (
+    <View style={[styles.face, { width, height: h, borderRadius: r, padding: Math.max(2, width * 0.025) }, style]}>
+      {src ? (
+        <Image source={src} resizeMode="cover" style={{ flex: 1, width: '100%', borderRadius: r - 3 }} accessibilityIgnoresInvertColors />
+      ) : (
+        <View style={styles.faceFallback}>
+          <Icon name={card?.icon || 'sparkles'} size={Math.round(width * 0.3)} color={colors.accentText} />
+          <Text maxFontSizeMultiplier={1.1} numberOfLines={2} style={[styles.faceName, { fontSize: Math.max(11, width * 0.12) }]}>{card?.name}</Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
+/** Tarot kartı: yüzü kapalı (sırt) ya da açık (görsel). */
+export function TarotCard({ card, faceUp, width = 96, selected, style }) {
+  return (
+    <View style={[selected && styles.selected, { borderRadius: Math.max(8, width * 0.09) }, style]}>
+      {faceUp && card ? <CardFace card={card} width={width} /> : <CardBack width={width} />}
+    </View>
+  );
+}
+
+/** Dönen kart: flipped=false sırt, true yüz. 3B dönüş (Y ekseni). */
+export function FlipCard({ card, width = 120, flipped, style }) {
+  const v = useRef(new Animated.Value(flipped ? 1 : 0)).current;
+  useEffect(() => {
+    Animated.spring(v, { toValue: flipped ? 1 : 0, useNativeDriver: ND, friction: 7, tension: 40 }).start();
+  }, [flipped, v]);
+  const h = Math.round(width * TAROT_RATIO);
+  const back = { transform: [{ perspective: 900 }, { rotateY: v.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '180deg'] }) }] };
+  const front = { transform: [{ perspective: 900 }, { rotateY: v.interpolate({ inputRange: [0, 1], outputRange: ['180deg', '360deg'] }) }] };
+  return (
+    <View style={[{ width, height: h }, style]}>
+      <Animated.View style={[StyleSheet.absoluteFill, styles.hideBack, back, { opacity: v.interpolate({ inputRange: [0, 0.5, 0.51, 1], outputRange: [1, 1, 0, 0] }) }]}>
+        <CardBack width={width} />
+      </Animated.View>
+      <Animated.View style={[StyleSheet.absoluteFill, styles.hideBack, front, { opacity: v.interpolate({ inputRange: [0, 0.49, 0.5, 1], outputRange: [0, 0, 1, 1] }) }]}>
+        <CardFace card={card} width={width} />
+      </Animated.View>
+    </View>
+  );
+}
+
+/* ------------------------------------------------------------------ ay */
+
+/** Ay evresi simgesi: aydınlık kısım altın, karanlık kısım koyu. */
+export function MoonGlyph({ size = 48, fraction = 0.25 }) {
+  const r = 46;
+  const c = 50;
+  const k = Math.cos(2 * Math.PI * fraction); // 1 yeni ay, -1 dolunay
+  const rx = Math.abs(k) * r;
+  const waxing = fraction < 0.5;
+  const crescent = k > 0;
+  // dış yay (aydınlık taraf) + terminatör (elips)
+  const outer = waxing ? `M${c},${c - r} A${r},${r} 0 0 1 ${c},${c + r}` : `M${c},${c - r} A${r},${r} 0 0 0 ${c},${c + r}`;
+  const sweep = waxing ? (crescent ? 0 : 1) : crescent ? 1 : 0;
+  const lit = `${outer} A${rx},${r} 0 0 ${sweep} ${c},${c - r} Z`;
+  return (
+    <Svg width={size} height={size} viewBox="0 0 100 100" aria-hidden>
+      <Circle cx={c} cy={c} r={r} fill="#22382A" stroke={colors.accent} strokeOpacity={0.35} strokeWidth="1.5" />
+      <Path d={lit} fill={colors.accentOnInverse} />
+    </Svg>
+  );
+}
+
+/** Ay bugün + burç: küçük editoryal kart. */
+export function MoonCard({ birthDate, style }) {
+  const m = moonPhase();
+  const sign = zodiacOf(birthDate);
+  return (
+    <View style={[styles.moon, style]} accessible accessibilityLabel={`Ay bugün ${m.name}, yüzde ${Math.round(m.illumination * 100)} aydınlık. ${m.tip}${sign ? ` Burcun ${sign}.` : ''}`}>
+      <View style={styles.moonGlyph}>
+        <MoonGlyph size={54} fraction={m.fraction} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <View style={styles.moonHead}>
+          <Text maxFontSizeMultiplier={1.3} style={styles.moonEyebrow}>AY BUGÜN</Text>
+          {sign ? (
+            <View style={styles.sign}>
+              <Icon name="sparkle" size={11} color={colors.accentText} strokeWidth={2} />
+              <Text maxFontSizeMultiplier={1.3} style={styles.signText}>{sign}</Text>
+            </View>
+          ) : null}
+        </View>
+        <Text maxFontSizeMultiplier={1.3} style={styles.moonName}>
+          {m.name} <Text style={styles.moonPct}>· %{Math.round(m.illumination * 100)}</Text>
+        </Text>
+        <T v="footnote" style={{ marginTop: 2 }}>{m.tip}</T>
+      </View>
+    </View>
+  );
+}
+
+/* ------------------------------------------------------------------ günün kartı */
+
+function Line({ icon, label, text }) {
+  return (
+    <View style={styles.line}>
+      <View style={styles.lineIcon}>
+        <Icon name={icon} size={15} color={colors.accentText} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text maxFontSizeMultiplier={1.3} style={styles.lineLabel}>{label}</Text>
+        <T v="callout" style={{ color: colors.text, marginTop: 1 }}>{text}</T>
+      </View>
+    </View>
+  );
+}
+
+/** Günün Kartı: her gün ücretsiz, dokununca dönen kart + aşk / iş / tavsiye + olumlama + seri. */
+export function DailyCard({ userId, style }) {
+  const ritual = useDailyRitual();
+  const reveal = useRitualStore((s) => s.reveal);
+  const setReminder = useRitualStore((s) => s.setReminder);
+  const card = cardOfDay(userId);
+  const open = ritual.revealedToday;
+  const [busy, setBusy] = useState(false);
+
+  const onReveal = () => {
+    if (open) return;
+    haptic('success');
+    reveal();
+    AccessibilityInfo.announceForAccessibility?.(`Günün kartın: ${card.name}. ${card.meaning}.`);
+  };
+  const toggleReminder = async (on) => {
+    setBusy(true);
+    const ok = await setReminder(on);
+    setBusy(false);
+    if (!ok) toast.info('Bildirim izni gerekli', 'Hatırlatma için ayarlardan Serenity bildirimlerine izin ver.');
+    else if (on) toast.success('Hatırlatma kuruldu', 'Her sabah 09:30’da günün kartını hatırlatacağız.');
+  };
+  const share = () => {
+    Share.share({ message: `Günün kartım: ${card.name} ✦\n“${card.affirmation}”\n\nSerenity Cafe` }).catch(() => {});
+  };
+
+  return (
+    <LinearGradient colors={gradients.latte} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.daily, elevation.card, style]}>
+      <View pointerEvents="none" style={styles.dailyOrb} />
+      <View style={styles.dailyHead}>
+        <View style={{ flex: 1 }}>
+          <Kicker>Günün Kartı</Kicker>
+          <T v="title" accessibilityRole="header">{open ? card.name : 'Bugün seni ne bekliyor?'}</T>
+        </View>
+        {ritual.streak > 0 ? (
+          <View style={styles.streak} accessible accessibilityLabel={`${ritual.streak} gün üst üste`}>
+            <Icon name="flame" size={14} color={colors.caramel} fill={colors.caramel} />
+            <Text maxFontSizeMultiplier={1.3} style={styles.streakText}>{ritual.streak} gün</Text>
+          </View>
+        ) : null}
+      </View>
+
+      <View style={styles.dailyBody}>
+        <PressableScale onPress={onReveal} disabled={open} scaleTo={0.96} hapticKind={null} accessibilityLabel={open ? `${card.name} kartı` : 'Günün kartını aç'} accessibilityHint={open ? undefined : 'Kartı çevirir'}>
+          <FlipCard card={card} width={118} flipped={open} />
+        </PressableScale>
+        <View style={{ flex: 1, justifyContent: 'center' }}>
+          {open ? (
+            <>
+              <Text maxFontSizeMultiplier={1.3} style={styles.cardNo}>{card.no} · BÜYÜK ARKANA</Text>
+              <T v="callout" style={{ color: colors.textStrong, fontFamily: fonts.semibold, marginTop: 4 }}>{capFirst(card.meaning)}</T>
+              <View style={styles.affirm}>
+                <Text maxFontSizeMultiplier={1.4} style={styles.affirmText}>“{card.affirmation}”</Text>
+              </View>
+            </>
+          ) : (
+            <>
+              <T v="callout" style={{ color: colors.text }}>Niyetini tut, nefes al ve kartına dokun.</T>
+              <T v="footnote" style={{ marginTop: space.xxs }}>Her gün ücretsiz · fal hakkından düşmez</T>
+              <Button title="Kartımı aç" icon="sparkles" small onPress={onReveal} style={{ marginTop: space.md, alignSelf: 'flex-start' }} />
+            </>
+          )}
+        </View>
+      </View>
+
+      {open ? (
+        <View style={styles.lines}>
+          <Line icon="heart" label="AŞK" text={card.love} />
+          <Line icon="target" label="İŞ & PARA" text={card.work} />
+          <Line icon="sparkles" label="GÜNÜN TAVSİYESİ" text={card.advice} />
+          <View style={styles.dailyActions}>
+            <Button title="Paylaş" icon="share-2" variant="secondary" small onPress={share} style={{ flex: 1 }} />
+            <Button title="3 kart aç" icon="layers" small onPress={() => router.push('/fal/tarot')} style={{ flex: 1 }} />
+          </View>
+        </View>
+      ) : null}
+
+      {Platform.OS !== 'web' ? (
+        <View style={styles.reminder}>
+          <Icon name="bell" size={16} color={colors.textSecondary} />
+          <T v="footnote" style={{ flex: 1 }}>Her sabah 09:30’da hatırlat</T>
+          <RNSwitch
+            value={!!ritual.reminder}
+            disabled={busy}
+            onValueChange={toggleReminder}
+            trackColor={{ true: colors.primary, false: colors.hairlineStrong }}
+            thumbColor={colors.white}
+            accessibilityLabel="Günün kartı için her sabah hatırlat"
+          />
+        </View>
+      ) : null}
+    </LinearGradient>
+  );
+}
+
+const capFirst = (s) => (s ? s.charAt(0).toLocaleUpperCase('tr-TR') + s.slice(1) : s);
+
+/* ------------------------------------------------------------------ niyet */
+
+/** "Bugün neyi merak ediyorsun?" — fal yorumunun odağı (fal-analyze focus). */
+export function FocusPicker({ style, dark }) {
+  const focus = useRitualStore((s) => s.focus);
+  const setFocus = useRitualStore((s) => s.setFocus);
+  const load = useRitualStore((s) => s.load);
+  useEffect(() => {
+    load();
+  }, [load]);
+  return (
+    <View style={[styles.focusRow, style]} accessibilityRole="radiogroup">
+      {FOCUS_OPTIONS.map((o) => {
+        const on = focus === o.key;
+        return (
+          <PressableScale
+            key={o.key}
+            onPress={() => setFocus(o.key)}
+            hapticKind="select"
+            scaleTo={0.95}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: on }}
+            accessibilityLabel={o.label}
+            style={[styles.focus, dark && styles.focusDark, on && (dark ? styles.focusOnDark : styles.focusOn)]}
+          >
+            <Icon name={o.icon} size={15} color={on ? (dark ? colors.forest : colors.cream) : dark ? colors.accentOnInverse : colors.accentText} fill={on && o.icon === 'heart' ? (dark ? colors.forest : colors.cream) : 'none'} />
+            <Text maxFontSizeMultiplier={1.3} style={[styles.focusText, dark && { color: colors.cream }, on && { color: dark ? colors.forest : colors.cream }]}>{o.label}</Text>
+          </PressableScale>
+        );
+      })}
+    </View>
+  );
+}
+
+/* ------------------------------------------------------------------ diğer */
 
 /** 1–5 arası puan (yıldız). */
 export function Stars({ value = 3, size = 14, color = colors.accent }) {
@@ -62,6 +316,7 @@ const STEPS = {
 /** Yorum beklenirken: nefes alan halka + dönen adımlar. */
 export function FalAnalyzing({ type = 'coffee', persona }) {
   const pulse = useRef(new Animated.Value(0)).current;
+  const spin = useRef(new Animated.Value(0)).current;
   const [step, setStep] = useState(0);
   const steps = STEPS[type] || STEPS.coffee;
   useEffect(() => {
@@ -71,30 +326,36 @@ export function FalAnalyzing({ type = 'coffee', persona }) {
         Animated.timing(pulse, { toValue: 0, duration: 1400, easing: Easing.inOut(Easing.quad), useNativeDriver: ND }),
       ]),
     );
+    const rot = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 16000, easing: Easing.linear, useNativeDriver: ND }));
     loop.start();
+    rot.start();
     const t = setInterval(() => setStep((s) => Math.min(s + 1, steps.length - 1)), 4500);
     AccessibilityInfo.announceForAccessibility?.('Falın hazırlanıyor, bu biraz sürebilir.');
     return () => {
       loop.stop();
+      rot.stop();
       clearInterval(t);
     };
-  }, [pulse, steps.length]);
+  }, [pulse, spin, steps.length]);
   const name = persona?.name || DEFAULT_PERSONA.name;
   return (
     <View style={styles.anWrap} accessibilityLiveRegion="polite">
       <View style={styles.anStage}>
-      <Animated.View
-        style={[
-          styles.anRing,
-          {
-            opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.35, 0.8] }),
-            transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1.08] }) }],
-          },
-        ]}
-      />
-      <View style={styles.anCore}>
-        <Icon name={type === 'tarot' ? 'layers' : 'coffee'} size={40} color={colors.accentOnInverse} strokeWidth={1.5} />
-      </View>
+        <Animated.View
+          style={[
+            styles.anRing,
+            {
+              opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.35, 0.8] }),
+              transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1.08] }) }],
+            },
+          ]}
+        />
+        <Animated.View style={[styles.anOrbit, { transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }]}>
+          <View style={styles.anStar} />
+        </Animated.View>
+        <View style={styles.anCore}>
+          {type === 'tarot' ? <MoonGlyph size={64} fraction={moonPhase().fraction} /> : <Icon name="coffee" size={40} color={colors.accentOnInverse} strokeWidth={1.5} />}
+        </View>
       </View>
       <T v="overline" style={{ color: colors.accentOnInverse, marginTop: space.xxl }}>{`${name} bakıyor`}</T>
       <T v="title" style={styles.anTitle}>{steps[step]}</T>
@@ -106,58 +367,112 @@ export function FalAnalyzing({ type = 'coffee', persona }) {
 }
 
 /**
- * Ana sayfa / Oyunlar girişi: falcı kartı + bugünkü hak. Fal kapalıysa (panel) ya da oturum yoksa
+ * Ana sayfa / Oyunlar girişi: günün kartı kancası + bugünkü hak. Fal kapalıysa (panel) ya da oturum yoksa
  * hiçbir şey çizmez.
  */
 export function FalPromo({ style }) {
   const { user } = useApp();
   const { data } = useFalStatus();
+  const ritual = useDailyRitual();
   if (!user?.id || !data || data.enabled === false) return null;
   const persona = { ...DEFAULT_PERSONA, ...(data.persona || {}) };
   const free = Number(data.free_left) || 0;
   const credits = Number(data.credits) || 0;
-  const rights = free > 0 ? `Bugün ${free} ücretsiz fal hakkın var` : credits > 0 ? `${credits} fal kredin var` : 'Bugünkü hakkını kullandın';
+  const rights = free > 0 ? `${free} ücretsiz fal hakkın var` : credits > 0 ? `${credits} fal kredin var` : 'Fal hakkın yarın yenilenir';
+  const fresh = !ritual.revealedToday;
+  const title = fresh ? 'Günün kartın seni bekliyor' : `${persona.name} falına baksın`;
+  const sub = fresh ? `Ücretsiz aç · ${rights}` : `${ritual.streak > 0 ? `${ritual.streak} gündür buradasın · ` : ''}Kahve falı · Tarot`;
   return (
-    <PressableScale
-      onPress={() => router.push('/fal')}
-      scaleTo={0.98}
-      style={[styles.promo, style]}
-      accessibilityLabel={`${persona.title}: ${persona.name}. Kahve falı ve tarot. ${rights}.`}
-      accessibilityHint="Fal ekranını açar"
-    >
-      <LaurelSprig size={120} color={colors.accent} opacity={0.14} style={styles.promoSprig} />
-      <View style={styles.promoIcon}>
-        <Icon name="coffee" size={24} color={colors.forest} strokeWidth={2} />
+    <PressableScale onPress={() => router.push('/fal')} scaleTo={0.98} containerStyle={style} style={[styles.promo, elevation.soft]} accessibilityLabel={`${persona.title}. ${title}. ${sub}.`} accessibilityHint="Fal ekranını açar">
+      <LinearGradient colors={gradients.mystic} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+      <Stars3 />
+      <View style={{ transform: [{ rotate: '-8deg' }] }}>
+        <CardBack width={44} />
       </View>
       <View style={{ flex: 1 }}>
         <T v="overline" numberOfLines={1} style={{ color: colors.accentOnInverse }}>{persona.title}</T>
-        <T v="headline" style={{ color: colors.textOnInverse, marginVertical: 2 }}>{`${persona.name} falına baksın`}</T>
-        <T v="footnote" numberOfLines={1} style={{ color: colors.textOnInverseSecondary }}>{`Kahve falı · Tarot · ${rights}`}</T>
+        <T v="headline" style={{ color: colors.textOnInverse, marginVertical: 2 }}>{title}</T>
+        <T v="footnote" numberOfLines={1} style={{ color: colors.textOnInverseSecondary }}>{sub}</T>
       </View>
+      {fresh ? <View style={styles.promoDot} /> : null}
       <Icon name="chevron-right" size={20} color={colors.textOnInverseSecondary} />
     </PressableScale>
   );
 }
 
-const styles = StyleSheet.create({
-  tCard: { borderRadius: radius.md, backgroundColor: colors.surfaceInverse, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(227,203,154,0.35)' },
-  tSelected: { borderColor: colors.accent, borderWidth: 2, ...elevation.soft },
-  tFace: { flex: 1, alignItems: 'center', justifyContent: 'space-between', paddingVertical: space.sm, paddingHorizontal: 6 },
-  tNo: { fontFamily: fonts.serif, color: colors.accentOnInverse, letterSpacing: 1 },
-  tIcon: { borderWidth: 1, borderColor: 'rgba(227,203,154,0.4)', alignItems: 'center', justifyContent: 'center' },
-  tName: { fontFamily: fonts.serif, color: colors.textOnInverse, textAlign: 'center' },
-  tBack: { flex: 1, padding: 6 },
-  tBackInner: { flex: 1, borderRadius: radius.sm, borderWidth: 1, borderColor: 'rgba(227,203,154,0.35)', alignItems: 'center', justifyContent: 'center' },
-  tLabel: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(15,38,23,0.86)', paddingVertical: 4 },
-  tLabelText: { color: colors.accentOnInverse, fontFamily: fonts.bold, fontSize: 11, textAlign: 'center', letterSpacing: 0.6 },
+/** Koyu yüzeylerde küçük yıldız serpintisi (statik, dekor). */
+export function Stars3({ density = 'low' }) {
+  const pts =
+    density === 'high'
+      ? [[8, 14, 2], [22, 70, 1.5], [36, 30, 1], [52, 12, 2], [64, 56, 1.5], [78, 24, 1], [88, 74, 2], [94, 40, 1], [14, 86, 1], [44, 80, 1.5], [70, 88, 1], [30, 52, 1]]
+      : [[12, 20, 1.5], [40, 80, 1], [62, 16, 2], [84, 60, 1.5], [92, 22, 1]];
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill} aria-hidden>
+      {pts.map(([x, y, s], i) => (
+        <View key={i} style={{ position: 'absolute', left: `${x}%`, top: `${y}%`, width: s * 2, height: s * 2, borderRadius: s, backgroundColor: colors.accentOnInverse, opacity: 0.35 + (i % 3) * 0.2 }} />
+      ))}
+    </View>
+  );
+}
 
+export { LaurelSprig };
+
+const styles = StyleSheet.create({
+  // kart
+  backFrame: { flex: 1, borderWidth: 1, borderColor: 'rgba(227,203,154,0.55)', padding: 3 },
+  backFrameInner: { flex: 1, borderWidth: StyleSheet.hairlineWidth * 2, borderColor: 'rgba(227,203,154,0.28)', alignItems: 'center', justifyContent: 'center' },
+  backDot: { position: 'absolute', width: 4, height: 4, borderRadius: 2, backgroundColor: 'rgba(227,203,154,0.6)' },
+  face: { backgroundColor: '#FBF6EC', borderWidth: 1, borderColor: colors.gilt },
+  faceFallback: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.xs },
+  faceName: { fontFamily: fonts.serif, color: colors.textStrong, textAlign: 'center' },
+  selected: { boxShadow: '0px 0px 0px 2px #C5A46D, 0px 10px 24px -8px rgba(197,164,109,0.6)' },
+  hideBack: { backfaceVisibility: 'hidden' },
+
+  // ay
+  moon: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.hairline, padding: space.md, ...elevation.card },
+  moonGlyph: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.forestDeep, alignItems: 'center', justifyContent: 'center' },
+  moonHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.xs },
+  moonEyebrow: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.2, color: colors.textSecondary },
+  moonName: { fontFamily: fonts.serif, fontSize: 18, lineHeight: 24, color: colors.textStrong, marginTop: 2 },
+  moonPct: { fontFamily: fonts.semibold, fontSize: 13, color: colors.accentText },
+  sign: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.pill, backgroundColor: colors.tintGoldBg },
+  signText: { fontFamily: fonts.bold, fontSize: 11, color: colors.accentText },
+
+  // günün kartı
+  daily: { borderRadius: radius.xl, padding: space.lg, borderWidth: 1, borderColor: colors.giltSoft, overflow: 'hidden' },
+  dailyOrb: { position: 'absolute', width: 200, height: 200, borderRadius: 100, right: -80, top: -90, backgroundColor: 'rgba(197,164,109,0.14)' },
+  dailyHead: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
+  streak: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.pill, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hairline },
+  streakText: { fontFamily: fonts.bold, fontSize: 12, color: colors.mocha },
+  dailyBody: { flexDirection: 'row', gap: space.lg, marginTop: space.md, alignItems: 'center' },
+  cardNo: { fontFamily: fonts.bold, fontSize: 10, letterSpacing: 1.4, color: colors.accentText },
+  affirm: { marginTop: space.sm, paddingLeft: space.sm, borderLeftWidth: 2, borderLeftColor: colors.accent },
+  affirmText: { fontFamily: fonts.serifItalic, fontSize: 16, lineHeight: 22, color: colors.textStrong },
+  lines: { marginTop: space.lg, gap: space.sm, paddingTop: space.md, borderTopWidth: StyleSheet.hairlineWidth * 2, borderTopColor: colors.giltSoft },
+  line: { flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' },
+  lineIcon: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
+  lineLabel: { fontFamily: fonts.bold, fontSize: 10, letterSpacing: 1.3, color: colors.accentText },
+  dailyActions: { flexDirection: 'row', gap: space.sm, marginTop: space.xs },
+  reminder: { flexDirection: 'row', alignItems: 'center', gap: space.xs, marginTop: space.md, paddingTop: space.sm, borderTopWidth: StyleSheet.hairlineWidth * 2, borderTopColor: colors.giltSoft },
+
+  // niyet
+  focusRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
+  focus: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 38, borderRadius: radius.pill, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hairline },
+  focusOn: { backgroundColor: colors.forest, borderColor: colors.forest },
+  focusDark: { backgroundColor: 'rgba(247,243,234,0.08)', borderColor: 'rgba(227,203,154,0.3)' },
+  focusOnDark: { backgroundColor: colors.accentOnInverse, borderColor: colors.accentOnInverse },
+  focusText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.text },
+
+  // bekleme
   anWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.xl },
-  anStage: { width: 180, height: 180, alignItems: 'center', justifyContent: 'center' },
-  anRing: { ...StyleSheet.absoluteFillObject, borderRadius: 90, borderWidth: 1, borderColor: colors.accent },
-  anCore: { width: 112, height: 112, borderRadius: 56, backgroundColor: 'rgba(247,243,234,0.08)', alignItems: 'center', justifyContent: 'center' },
+  anStage: { width: 190, height: 190, alignItems: 'center', justifyContent: 'center' },
+  anRing: { ...StyleSheet.absoluteFillObject, borderRadius: 95, borderWidth: 1, borderColor: colors.accent },
+  anOrbit: { ...StyleSheet.absoluteFillObject, alignItems: 'center' },
+  anStar: { width: 8, height: 8, borderRadius: 4, marginTop: -4, backgroundColor: colors.accentOnInverse, boxShadow: '0px 0px 10px rgba(227,203,154,0.9)' },
+  anCore: { width: 116, height: 116, borderRadius: 58, backgroundColor: 'rgba(247,243,234,0.08)', alignItems: 'center', justifyContent: 'center' },
   anTitle: { color: colors.textOnInverse, textAlign: 'center', marginTop: space.xs },
 
-  promo: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: colors.surfaceInverse, borderRadius: radius.xl, padding: space.md, overflow: 'hidden', ...elevation.soft },
-  promoSprig: { position: 'absolute', right: -space.lg, top: -space.md },
-  promoIcon: { width: 52, height: 52, borderRadius: radius.pill, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
+  // giriş
+  promo: { flexDirection: 'row', alignItems: 'center', gap: space.md, borderRadius: radius.xl, padding: space.md, paddingLeft: space.lg, overflow: 'hidden' },
+  promoDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.accent },
 });

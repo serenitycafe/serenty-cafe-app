@@ -138,9 +138,18 @@ export const fetchFalReading = (id) =>
  * Fal yorumu ister (edge function). Döner: reading { id, fal_type, summary, content, cards, created_at }.
  * İş hataları ApiError(code) olarak fırlar (daily_limit, busy …).
  */
-export async function analyzeFal({ falType, cards, prefs }) {
+// "Bugün neyi merak ediyorsun?" niyeti → fal-analyze body.focus (sunucu anahtarları doğrular)
+export const FOCUS_OPTIONS = [
+  { key: 'love', label: 'Aşk', icon: 'heart' },
+  { key: 'career', label: 'Kariyer', icon: 'target' },
+  { key: 'money', label: 'Para', icon: 'coins' },
+  { key: 'family', label: 'Aile', icon: 'house' },
+  { key: 'general', label: 'Genel', icon: 'sparkles' },
+];
+
+export async function analyzeFal({ falType, cards, prefs, focus }) {
   if (!isSupabaseConfigured) throw new ApiError('not_configured', MESSAGES.not_configured);
-  const call = supabase.functions.invoke('fal-analyze', { body: { falType, cards: cards || undefined, prefs: prefs || undefined } });
+  const call = supabase.functions.invoke('fal-analyze', { body: { falType, cards: cards || undefined, prefs: prefs || undefined, focus: focus || undefined } });
   let timer;
   const timeout = new Promise((_, reject) => {
     timer = setTimeout(() => reject(new ApiError('timeout')), 65000);

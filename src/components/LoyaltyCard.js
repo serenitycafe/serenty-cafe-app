@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Animated, Image, Platform, StyleSheet, Text, View } from 'react-native';
-import { colors, elevation, fonts, radius, space, type } from '../theme';
+import { LinearGradient } from 'expo-linear-gradient';
+import { colors, elevation, fonts, gradients, radius, space, type } from '../theme';
 import { useApp } from '../state/AppState';
 import { useCatalogStore } from '../state/catalog';
 import { useLoyaltyItem } from '../lib/loyaltyItem';
@@ -47,6 +48,9 @@ export default function LoyaltyCard({ onPress, compact }) {
       accessibilityHint="Kamerayı açar; kasadaki QR'ı okutunca kartına yaprak eklenir"
       style={styles.card}
     >
+      {/* Orman gradyanı + yumuşak altın daire: profil kimlik kartıyla aynı dil */}
+      <LinearGradient pointerEvents="none" colors={gradients.forest} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+      <View pointerEvents="none" style={styles.orb} />
       <LaurelSprig size={180} color={colors.accent} opacity={0.07} style={styles.decor} />
 
       <View style={styles.top}>
@@ -92,6 +96,7 @@ export default function LoyaltyCard({ onPress, compact }) {
 }
 
 const styles = StyleSheet.create({
+  orb: { position: 'absolute', width: 240, height: 240, borderRadius: 120, top: -110, right: -80, backgroundColor: 'rgba(197,164,109,0.10)' },
   card: { backgroundColor: colors.surfaceInverse, borderRadius: radius.xl, padding: space.lg, overflow: 'hidden', ...elevation.soft },
   decor: { position: 'absolute', right: -48, top: -36 },
   top: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
