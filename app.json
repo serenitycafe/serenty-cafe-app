@@ -10,7 +10,7 @@
     "backgroundColor": "#17221B",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.serenitycafe.app",
+      "bundleIdentifier": "com.serentycafe.app",
       "usesAppleSignIn": true,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
@@ -28,7 +28,7 @@
       "appleTeamId": "WL49B3L974"
     },
     "android": {
-      "package": "com.serenitycafe.app",
+      "package": "com.serentycafe.app",
       "adaptiveIcon": {
         "backgroundColor": "#17221B",
         "foregroundImage": "./assets/android-icon-foreground.png",

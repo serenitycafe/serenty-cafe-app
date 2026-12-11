@@ -62,8 +62,8 @@ Dashboard → **Authentication** (çoğu `config.toml` ile gelir; `npx supabase 
 - **Şifremi unuttum** → Resend SMTP. `cp supabase/.env.example supabase/.env`, `RESEND_API_KEY` ve
   `SMTP_SENDER_EMAIL` (ör. `no-reply@serenitycafetr.com`) değerlerini yazın (dosya git'e girmez), sonra
   `npx supabase config push`. Alan adının Resend'de doğrulanmış olması gerekir.
-- **Apple** (iOS): Apple Developer → `com.serenitycafe.app` → *Sign in with Apple*. Supabase → Providers → Apple →
-  Client IDs `com.serenitycafe.app`. Yerel giriş kullanıldığından secret gerekmez.
+- **Apple** (iOS): Apple Developer → `com.serentycafe.app` → *Sign in with Apple*. Supabase → Providers → Apple →
+  Client IDs `com.serentycafe.app`. Yerel giriş kullanıldığından secret gerekmez.
 - **Google** (isteğe bağlı): Google Cloud'da Web + iOS + Android OAuth istemcileri. Supabase → Providers → Google:
   Client IDs `<web-id>,<ios-id>`, Client Secret = web secret, *Skip nonce check* açık. Uygulama için
   `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`, `GOOGLE_IOS_URL_SCHEME` (EAS ortam

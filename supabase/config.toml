@@ -54,7 +54,7 @@ content_path = "./supabase/templates/recovery.html"
 
 [auth.external.apple]
 enabled = true
-client_id = "com.serenitycafe.app"
+client_id = "com.serentycafe.app"
 secret = ""
 
 [auth.external.google]

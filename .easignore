@@ -1,0 +1,67 @@
+# EAS derleme arşivi kuralları (.gitignore'un kopyası; tek fark: google-services.json yerel derlemeye girer).
+# .gitignore değişirse burayı da güncelleyin.
+# Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
+
+# dependencies
+node_modules/
+
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# Native
+.kotlin/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# Metro
+.metro-health-check*
+
+# debug
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# macOS
+.DS_Store
+*.pem
+
+# env files — gizli değerler ASLA repoya girmez .
+# Yalnızca değer içermeyen şablon (.env.example) izlenir.
+.env
+.env.*
+.env*.local
+!.env.example
+
+# typescript
+*.tsbuildinfo
+
+# generated native folders
+/ios
+/android
+
+
+# Supabase CLI yerel durumu ve fonksiyon ortam dosyaları (gizli anahtarlar içerebilir)
+supabase/.temp/
+supabase/.branches/
+supabase/functions/.env
+supabase/**/.env*
+!supabase/**/.env.example
+
+# Claude Code yerel ayarları
+.claude/settings.local.json
+
+# Firebase (EAS dosya ortam değişkeni GOOGLE_SERVICES_JSON ile verilir; depoya girmez)
+GoogleService-Info.plist
+# Firebase hizmet hesabı anahtarı (gizli; EAS credentials ile yüklenir, depoya ve derleme arşivine girmez)
+*firebase-adminsdk*.json
+
+# Derlemede gerekmeyen kaynak video (uygulama assets/video/ kullanır)
+/telling-thinking.mp4
+/build

@@ -60,3 +60,6 @@ google-services.json
 GoogleService-Info.plist
 # Firebase hizmet hesabı anahtarı (gizli; EAS credentials ile yüklenir, depoya ve derleme arşivine girmez)
 *firebase-adminsdk*.json
+
+# Yerel EAS derleme çıktıları
+/build
