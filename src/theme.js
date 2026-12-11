@@ -1,115 +1,212 @@
-// Serenity Cafe tasarım sistemi — Organic UI · Luxury Minimalism · Soft Geometry (+ hafif Mystical Editorial)
-// Kurallar: sınırlı ve sıcak palet, görsel öncelikli yüzeyler, tek seviye yumuşak
-// derinlik (elevation.soft), 4pt boşluk ızgarası, yumuşak ve cömert radius ölçeği,
-// serif (Playfair) marka, başlık ve rakam vurgusunda.
-// Editoryal katman: italik serif "kicker" (altın), altın tonlu ince çizgi (gilt) ve ✦ süsü
-// yalnız bölüm girişlerinde ve boş durumlarda; gövde metni her zaman sade Manrope.
-// Kontrast oranları yorumlarda (WCAG AA: normal metin ≥ 4.5, büyük metin ≥ 3).
+// Serenity Cafe tasarım sistemi — Luxury Dark · Editorial · Immersive · hafif Glassmorphism
+// Palet "Bold Coffee": gece ormanı zemin (#17221B), tonlu yüzeyler (#27372D), taze yeşil eylem (#93CB70),
+// sıcak sarı ödül (#FFCB51), pudra pembe duygusal vurgu (#E9ACA9).
+// Kurallar: tonlu yüzeylerle derinlik (çizgi yerine ton farkı), yumuşak gölge + ortam ışıltısı,
+// başlıklar Playfair (editoryal serif), gövde Manrope; kartlar 20–28, düğmeler kapsül.
+// Kontrast oranları yorumlarda (WCAG AA: normal metin ≥ 4.5, büyük metin ≥ 3) — #17221B zemine göre.
 
-// Marka paleti (müşteriden gelen, değiştirilmez)
+import { Appearance } from 'react-native';
+import { getPref } from './lib/prefs';
+
+// Marka paleti
 export const brand = {
-  green: '#2D5925', // Serenity Green
-  forest: '#193B24', // Deep Forest
-  sage: '#78936A', // Sage Green
-  gold: '#C5A46D', // Soft Gold
-  cream: '#F7F3EA', // Warm Cream
-  white: '#FFFFFF', // Pure White
-  olive: '#233026', // Dark Olive
-  border: '#DDE5D8', // Soft Border
+  green: '#93CB70', // Fresh Green — eylem
+  forest: '#17221B', // Night Forest — zemin
+  sage: '#8FAE80', // Sage — süs, ikincil ikon
+  gold: '#FFCB51', // Sun Gold — ödül
+  cream: '#F7F3EA', // Warm Cream — koyu yüzeyde metin
+  white: '#FFFFFF',
+  olive: '#27372D', // Deep Olive — tonlu yüzey
+  border: 'rgba(247,243,234,0.10)',
+  blush: '#E9ACA9', // Blush — duygusal vurgu (fal, sevgi, kutlama)
 };
 
-// Kahve paleti: marka yeşilinin tamamlayıcısı. Yeşil = eylem ve kimlik, kahve = sıcaklık ve
-// zemin derinliği, altın = ödül. Yeşil ve kahve aynı alt tonda (sıcak, düşük doygunluk) seçildi;
-// yan yana geldiklerinde çatışmaz, koyu yüzeylerde altınla yüksek kontrast verir.
+// Kahve tonları (ikincil sıcaklık)
 export const coffee = {
-  espresso: '#2B1F18', // en koyu: koyu kahve yüzeyler (krem metin 14.6:1)
-  mocha: '#5B4032', // kahve tonlu ikon / metin (cream üzerinde 8.9:1)
-  caramel: '#B07D4F', // sıcak vurgu dolgusu (metin değil)
-  latte: '#E8DAC5', // sıcak yüzey
-  crema: '#F3EADB', // en açık sıcak zemin
+  espresso: '#1E1814',
+  mocha: '#E9ACA9', // geriye uyum: "kahve" tonlu ikon artık blush
+  caramel: '#E8A75A',
+  latte: '#2A3A30',
+  crema: '#33463A',
 };
 
-// Semantik tokenlar. Uygulama şimdilik yalnızca açık temayı destekler
-// (app.json → userInterfaceStyle: "light"); koyu tema eklenirse bu nesnenin
-// ikinci bir kopyası tanımlanır, bileşenler yalnızca semantik adları kullanır.
-export const colors = {
+// Tema seçimi: Ayarlar › Görünüm (system | light | dark). "system" → telefonun teması.
+// Açılışta bir kez belirlenir; değişince uygulama yeniden yüklenir (bkz. lib/prefs).
+const themePref = getPref('theme');
+/** Etkin şema: 'dark' | 'light' */
+export const SCHEME = themePref === 'system' ? (Appearance.getColorScheme() === 'light' ? 'light' : 'dark') : themePref;
+export const isDark = SCHEME === 'dark';
+export const THEME_PREF = themePref;
+
+// Semantik tokenlar — KOYU tema. Bileşenler yalnız semantik adları kullanır.
+const darkColors = {
   ...brand,
   ...coffee,
 
-  // zeminler
-  bg: '#F7F3EA', // ekran zemini (cream)
-  surface: '#FFFFFF', // kart / liste zemini
-  surfaceMuted: '#F0E9DC', // gömülü alanlar: arama, segment, input (sıcak)
-  surfaceInverse: '#193B24', // tek koyu vurgu yüzeyi (Huzur Kartı, oyun alanı)
-  surfaceOat: '#EFE6D5', // sıcak "latte" bandı: editoryal bölümler, foto yer tutucu
-  //   textSecondary oat üzerinde 5.0:1, text 11.1:1, primary 6.6:1, accentText 5.0:1
+  // zeminler (tonal surfaces: zemin → yüzey → yükseltilmiş yüzey)
+  bg: '#17221B',
+  surface: '#1F2D24', // kart / liste
+  surfaceRaised: '#27372D', // seçili / yükseltilmiş
+  surfaceMuted: '#243329', // gömülü alanlar: arama, segment, input
+  surfaceInverse: '#0F1712', // en koyu vurgu yüzeyi (Huzur Kartı, oyun alanı)
+  surfaceOat: '#1C2921', // editoryal bant
+  glass: 'rgba(39,55,45,0.62)', // buzlu cam (BlurView üstü)
+  glassBorder: 'rgba(247,243,234,0.12)',
 
   // metin
-  text: '#233026', // olive — 12.5:1 cream üzerinde
-  textStrong: '#193B24', // başlıklar — 11.2:1
-  textSecondary: '#566557', // açıklama — 5.6:1 cream, 6.2:1 beyaz
-  textTertiary: '#78936A', // yalnızca ikon / büyük metin — 3.1:1
-  textOnInverse: '#F7F3EA', // koyu yüzeyde — 11.2:1
-  textOnInverseSecondary: '#B7C4B0', // koyu yüzeyde ikincil — 6.8:1
-  textOnPrimary: '#F7F3EA', // yeşil buton üzerinde — 7.4:1
-  textEspresso: '#3B2B20', // editoryal gövde metni (blog) — 12.2:1 cream, 10.9:1 oat
+  text: '#E8E6DD', // 13.1:1
+  textStrong: '#F7F3EA', // 14.6:1
+  textSecondary: '#A9B7A6', // 7.6:1
+  textTertiary: '#7D8F7B', // yalnız ikon / büyük metin — 4.4:1
+  textOnInverse: '#F7F3EA',
+  textOnInverseSecondary: '#B5C2B1',
+  textOnPrimary: '#17221B', // yeşil düğme üstünde — 9.6:1
+  textEspresso: '#E8E6DD', // editoryal gövde (blog)
 
-  // fotoğraf üzerindeki metin: her zaman Scrim ile birlikte kullanılır.
-  // Metin, scrim opaklığının ≥ 0.72 olduğu alt bölgeye yerleşir; en kötü durumda
-  // (saf beyaz piksel) bile: textOnPhoto 6.5:1, textOnPhotoSecondary 5.5:1, accentOnInverse 4.6:1
   textOnPhoto: '#F7F3EA',
   textOnPhotoSecondary: '#E9E0CF',
 
   // vurgu
-  primary: '#2D5925', // eylemler, aktif durum — 7.4:1 cream üzerinde
-  primarySoft: '#E3ECDF', // seçili zemin
-  accent: '#C5A46D', // ödül vurgusu: yaprak, seviye (metin değil, dolgu)
-  accentSoft: '#F3EAD7',
-  accentText: '#7A5C28', // açık zeminde altın tonlu metin — 5.6:1
-  accentOnInverse: '#E3CB9A', // koyu zeminde altın metin — 7.8:1
+  primary: '#93CB70', // 9.6:1
+  primarySoft: 'rgba(147,203,112,0.14)',
+  accent: '#FFCB51', // ödül dolgusu
+  accentSoft: 'rgba(255,203,81,0.13)',
+  accentText: '#FFCB51', // 11.4:1
+  accentOnInverse: '#FFCB51',
 
-  // çizgiler
-  hairline: '#E6DECF', // sıcak ince çizgi: cream ve beyaz üzerinde yumuşak ayrım (yeşil-gri yerine kahve-krem)
-  hairlineStrong: '#D6CAB5',
-  hairlineInverse: 'rgba(247,243,234,0.14)',
-  gilt: 'rgba(197,164,109,0.55)', // altın ince çizgi: editoryal ayraç, süs
-  giltSoft: 'rgba(197,164,109,0.22)',
-  veil: 'rgba(247,243,234,0.94)', // sabitlenen başlık / yapışkan bölüm zemini (cream, hafif saydam)
+  // çizgiler (az kullanılır: derinlik tonla verilir)
+  hairline: 'rgba(247,243,234,0.08)',
+  hairlineStrong: 'rgba(247,243,234,0.16)',
+  hairlineInverse: 'rgba(247,243,234,0.12)',
+  gilt: 'rgba(255,203,81,0.5)',
+  giltSoft: 'rgba(255,203,81,0.18)',
+  veil: 'rgba(23,34,27,0.92)',
 
   // durum
-  danger: '#A8432F', // 6.0:1 beyaz üzerinde
-  dangerSoft: '#F6E4DF',
-  success: '#2D5925',
-  overlay: 'rgba(25,59,36,0.48)',
-  // espresso tonlu scrim durakları (üst → alt); gradient yalnızca fotoğraf okunurluğu için
-  scrim: ['rgba(28,20,14,0)', 'rgba(28,20,14,0.28)', 'rgba(28,20,14,0.74)', 'rgba(28,20,14,0.9)'],
-  scrimTop: 'rgba(28,20,14,0.38)', // foto üstündeki yüzen düğmeler için kısa üst scrim
+  danger: '#F2897B', // 6.9:1
+  dangerSoft: 'rgba(242,137,123,0.14)',
+  success: '#93CB70',
+  overlay: 'rgba(5,10,7,0.62)',
+  scrim: ['rgba(10,15,12,0)', 'rgba(10,15,12,0.3)', 'rgba(10,15,12,0.76)', 'rgba(10,15,12,0.92)'],
+  scrimTop: 'rgba(10,15,12,0.42)',
 
-  // ikon çipi tonları (liste satırı, hızlı işlem): her satır aynı yeşil değil, anlamına göre ton alır
-  tintGreenBg: '#E3ECDF',
-  tintGoldBg: '#F5EBD6',
-  tintCoffeeBg: '#F0E4D4',
-  tintSageBg: '#E8EEE3',
-  tintSage: '#4C6A43', // sage zeminde 5.9:1
+  // ikon çipi tonları
+  tintGreenBg: 'rgba(147,203,112,0.14)',
+  tintGoldBg: 'rgba(255,203,81,0.13)',
+  tintCoffeeBg: 'rgba(233,172,169,0.14)',
+  tintSageBg: 'rgba(247,243,234,0.07)',
+  tintSage: '#C9D8C2',
+
+  // tema bağımlı yardımcılar
+  textOnAccent: '#17221B', // altın dolgu üstünde
+  bar: 'rgba(23,34,27,0.78)', // yüzen sekme çubuğu / cam başlık zemini (BlurView üstü)
+  blurTint: 'dark',
+  statusBar: 'light', // varsayılan durum çubuğu simgeleri
+  keyboard: 'dark',
 
   // eski adlar (geriye uyum)
-  goldLight: '#E3CB9A',
-  goldSoft: '#F3EAD7',
-  sageSoft: '#EEF2EA',
-  greenSoft: '#E6EEE3',
-  forestDeep: '#0F2617',
-  muted: '#566557',
-  mutedLight: '#78936A',
+  goldLight: '#FFDB85',
+  goldSoft: 'rgba(255,203,81,0.13)',
+  sageSoft: 'rgba(247,243,234,0.07)',
+  greenSoft: 'rgba(147,203,112,0.14)',
+  forestDeep: '#0F1712',
+  muted: '#A9B7A6',
+  mutedLight: '#7D8F7B',
 };
 
-// Gradyanlar (expo-linear-gradient): yalnız kimlik yüzeylerinde (profil kartı, Huzur Kartı, davet bandı).
-export const gradients = {
-  forest: ['#2F5C2A', '#1C4228', '#11301C'], // marka yeşili → derin orman
-  espresso: ['#6A4A39', '#3F2C22', '#2B1F18'], // mocha → espresso
-  gold: ['#EBD3A2', '#C5A46D', '#A9844D'], // ödül, ilerleme çubuğu
-  latte: ['#F7F0E3', '#EFE3D0'], // sıcak açık kart
-  mystic: ['#24452F', '#16291E', '#2A1E17'], // fal: orman gecesi → espresso (mistik ama marka içinde)
+// Semantik tokenlar — AÇIK tema ("Light Luxury"): sıcak krem zemin, beyaz kartlar, derin orman
+// yeşili eylem (#3A7428, kremde 5.1:1), altın ödül dolgusu; kimlik yüzeyleri (Huzur Kartı, fal)
+// koyu kalır: açık zeminde güçlü kontrast ve lüks his.
+const lightColors = {
+  ...darkColors,
+  blush: '#C0716C',
+  mocha: '#B4605B',
+  latte: '#EFE6D5',
+  crema: '#F3EADB',
+
+  bg: '#F6F2E9',
+  surface: '#FFFFFF',
+  surfaceRaised: '#FBF8F2',
+  surfaceMuted: '#EFE9DD',
+  surfaceInverse: '#17221B',
+  surfaceOat: '#EFE8DA',
+  glass: 'rgba(255,255,255,0.72)',
+  glassBorder: 'rgba(23,34,27,0.08)',
+
+  text: '#27372D', // 11.6:1
+  textStrong: '#17221B', // 14.9:1
+  textSecondary: '#5E6B5F', // 5.4:1
+  textTertiary: '#8A968A',
+  textOnInverse: '#F7F3EA',
+  textOnInverseSecondary: '#B5C2B1',
+  textOnPrimary: '#FFFFFF', // derin yeşilde 5.7:1
+  textEspresso: '#3B2B20',
+
+  primary: '#3A7428', // 5.1:1
+  primarySoft: 'rgba(58,116,40,0.10)',
+  accent: '#FFCB51',
+  accentSoft: 'rgba(255,203,81,0.22)',
+  accentText: '#8A5A00', // 5.4:1
+  accentOnInverse: '#FFCB51',
+
+  hairline: 'rgba(23,34,27,0.08)',
+  hairlineStrong: 'rgba(23,34,27,0.14)',
+  hairlineInverse: 'rgba(247,243,234,0.12)',
+  gilt: 'rgba(176,128,24,0.45)',
+  giltSoft: 'rgba(176,128,24,0.18)',
+  veil: 'rgba(246,242,233,0.94)',
+
+  danger: '#B4412F', // 5.6:1
+  dangerSoft: 'rgba(180,65,47,0.10)',
+  success: '#3A7428',
+  overlay: 'rgba(15,23,18,0.45)',
+
+  tintGreenBg: 'rgba(58,116,40,0.10)',
+  tintGoldBg: 'rgba(255,203,81,0.24)',
+  tintCoffeeBg: 'rgba(192,113,108,0.13)',
+  tintSageBg: 'rgba(23,34,27,0.05)',
+  tintSage: '#4C6A43',
+
+  textOnAccent: '#17221B',
+  bar: 'rgba(255,255,255,0.82)',
+  blurTint: 'light',
+  statusBar: 'dark',
+  keyboard: 'light',
+
+  goldSoft: 'rgba(255,203,81,0.22)',
+  sageSoft: 'rgba(23,34,27,0.05)',
+  greenSoft: 'rgba(58,116,40,0.10)',
+  muted: '#5E6B5F',
+  mutedLight: '#8A968A',
 };
+
+export const colors = isDark ? darkColors : lightColors;
+
+/** Zemin rengine göre durum çubuğu simgeleri: koyu zemin → 'light', açık zemin → 'dark'. */
+export function statusBarFor(bg) {
+  const m = /^#([0-9a-f]{6})$/i.exec(String(bg || ''));
+  if (!m) return colors.statusBar;
+  const n = parseInt(m[1], 16);
+  const lum = (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+  return lum > 0.6 ? 'dark' : 'light';
+}
+
+// Gradyanlar (expo-linear-gradient): yalnız kimlik yüzeylerinde (profil kartı, Huzur Kartı, davet bandı).
+const darkGradients = {
+  forest: ['#2E4535', '#1F2F25', '#141D17'], // tonlu yeşil kimlik yüzeyi
+  espresso: ['#3A2C24', '#251C17', '#17120F'],
+  gold: ['#FFE19A', '#FFCB51', '#E5A93A'],
+  latte: ['#24352A', '#1D2B22'], // açık tonlu kart
+  mystic: ['#2B3F33', '#18241C', '#2A1F22'], // fal: orman gecesi → pudra gölgesi
+  glow: ['rgba(147,203,112,0.22)', 'rgba(147,203,112,0)'], // ortam ışıltısı
+  blush: ['#F3C3BF', '#E9ACA9', '#C98A87'],
+};
+const lightGradients = {
+  ...darkGradients,
+  latte: ['#FFFFFF', '#F4EEE2'], // açık tonlu kart
+  glow: ['rgba(58,116,40,0.14)', 'rgba(58,116,40,0)'],
+};
+export const gradients = isDark ? darkGradients : lightGradients;
 
 export const fonts = {
   serif: 'PlayfairDisplay_700Bold',
@@ -126,7 +223,7 @@ export const fonts = {
 export const type = {
   display: { fontFamily: fonts.serif, fontVariant: ['lining-nums'], fontSize: 40, lineHeight: 46, letterSpacing: -0.4, color: colors.textStrong },
   largeTitle: { fontFamily: fonts.serif, fontVariant: ['lining-nums'], fontSize: 30, lineHeight: 36, letterSpacing: -0.2, color: colors.textStrong },
-  title: { fontFamily: fonts.serif, fontVariant: ['lining-nums'], fontSize: 22, lineHeight: 28, color: colors.textStrong },
+  title: { fontFamily: fonts.bold, fontSize: 20, lineHeight: 26, letterSpacing: -0.2, color: colors.textStrong },
   headline: { fontFamily: fonts.bold, fontSize: 17, lineHeight: 24, color: colors.text },
   body: { fontFamily: fonts.medium, fontSize: 16, lineHeight: 24, color: colors.text },
   callout: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 22, color: colors.text },
@@ -135,7 +232,7 @@ export const type = {
   caption: { fontFamily: fonts.semibold, fontSize: 12, lineHeight: 16, color: colors.textSecondary },
   overline: { fontFamily: fonts.bold, fontSize: 11, lineHeight: 14, letterSpacing: 1.2, textTransform: 'uppercase', color: colors.textSecondary },
   // editoryal giriş: bölüm başlığının üstündeki italik serif satır (altın tonlu metin, 5.6:1)
-  kicker: { fontFamily: fonts.serifItalic, fontSize: 15, lineHeight: 20, color: colors.accentText },
+  kicker: { fontFamily: fonts.semibold, fontSize: 13, lineHeight: 18, letterSpacing: 0.2, color: colors.accentText },
   // editoryal: blog gövdesi ve alıntı
   article: { fontFamily: fonts.regular, fontSize: 17, lineHeight: 28, color: colors.textEspresso },
   quote: { fontFamily: fonts.serifItalic, fontSize: 21, lineHeight: 30, color: colors.textStrong },
@@ -150,7 +247,7 @@ export const layout = { gutter: 20, section: 32, maxWidth: 640, tabBarHeight: 64
 
 // Radius ölçeği: küçük öğeler küçük, büyük yüzeyler büyük — başka değer kullanılmaz
 // Soft Geometry: büyük yüzeyler belirgin yuvarlak, küçük öğeler orantılı.
-export const radius = { xs: 6, sm: 10, md: 16, lg: 22, xl: 28, pill: 999 };
+export const radius = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, pill: 999 };
 
 // Derinlik: liste ve metin yüzeylerinde gölge yok. İki seviye:
 //  soft  → fotoğraflı kartlar, Huzur Kartı, foto üstünde yüzen düğmeler (sıcak, düşük opaklık)
@@ -158,12 +255,14 @@ export const radius = { xs: 6, sm: 10, md: 16, lg: 22, xl: 28, pill: 999 };
 // boxShadow RN 0.76+ (yeni mimari) ve web'de aynı sonucu verir.
 export const elevation = {
   none: {},
-  soft: { boxShadow: '0px 12px 28px -12px rgba(59,43,32,0.26)' },
-  // liste kartı: neredeyse görünmez, kâğıt üstü kâğıt hissi
-  card: { boxShadow: '0px 1px 0px rgba(59,43,32,0.04), 0px 10px 24px -18px rgba(59,43,32,0.28)' },
+  soft: { boxShadow: isDark ? '0px 18px 36px -14px rgba(0,0,0,0.55)' : '0px 18px 36px -16px rgba(23,34,27,0.28)' },
+  // liste kartı: ton farkı + çok hafif gölge
+  card: { boxShadow: isDark ? '0px 12px 28px -20px rgba(0,0,0,0.6)' : '0px 10px 24px -18px rgba(23,34,27,0.30)' },
+  // ortam ışıltısı: yeşil eylem öğeleri için
+  glow: { boxShadow: isDark ? '0px 10px 30px -8px rgba(147,203,112,0.45)' : '0px 10px 26px -10px rgba(58,116,40,0.45)' },
   float: {
-    shadowColor: '#193B24',
-    shadowOpacity: 0.08,
+    shadowColor: '#000000',
+    shadowOpacity: isDark ? 0.35 : 0.14,
     shadowRadius: 20,
     shadowOffset: { width: 0, height: 6 },
     elevation: 4,

@@ -6,32 +6,38 @@ import { syncUser, useSession } from '../lib/session';
 import { capTr, fillItem, getLoyaltyItem, useLoyaltyItem } from '../lib/loyaltyItem';
 import { useApp } from '../state/AppState';
 import { EmptyState, Icon, Screen, ScreenHeader, SegmentedControl, Skeleton, T } from '../components/ui';
+import { isEN, LOCALE, t, tp } from '../i18n';
 
-const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
-const ABBR = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+const MONTHS = isEN
+  ? ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+  : ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+const ABBR = isEN
+  ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  : ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
 
 const clean = (s = '') => s.replace(/[\p{Extended_Pictographic}️‍]/gu, '').trim();
 
 // Satır tipine göre ikon / renk / varsayılan etiket (sunucu: loyalty_events.kind → AppState history type)
 const VALUE = {
-  earn: { label: 'Yaprak', icon: 'leaf', color: colors.accentText },
-  invite: { label: 'Davet', icon: 'user-plus', color: colors.accentText },
-  welcome: { label: 'Hoş geldin', icon: 'sprout', color: colors.accentText },
-  redeem: { label: 'Ücretsiz', icon: 'coffee', color: colors.primary },
-  full: { label: '+1 {urun}', icon: 'gift', color: colors.primary },
-  gift: { label: 'Hediye', icon: 'hand-heart', color: colors.primary },
-  giftIn: { label: 'Hediye', icon: 'gift', color: colors.primary },
-  game: { label: 'Ödül', icon: 'trophy', color: colors.primary },
-  wheel: { label: 'Kupon', icon: 'ticket-percent', color: colors.accentText },
-  coupon: { label: 'İndirim', icon: 'ticket-percent', color: colors.primary },
-  admin: { label: 'Düzeltme', icon: 'pen-line', color: colors.textSecondary },
+  earn: { label: t('Yaprak'), icon: 'leaf', color: colors.accentText },
+  invite: { label: t('Davet'), icon: 'user-plus', color: colors.accentText },
+  welcome: { label: t('Hoş geldin'), icon: 'sprout', color: colors.accentText },
+  redeem: { label: t('Ücretsiz'), icon: 'coffee', color: colors.primary },
+  full: { label: t('+1 {urun}'), icon: 'gift', color: colors.primary },
+  gift: { label: t('Hediye'), icon: 'hand-heart', color: colors.primary },
+  giftIn: { label: t('Hediye'), icon: 'gift', color: colors.primary },
+  game: { label: t('Ödül'), icon: 'trophy', color: colors.primary },
+  wheel: { label: t('Kupon'), icon: 'ticket-percent', color: colors.accentText },
+  coupon: { label: t('İndirim'), icon: 'ticket-percent', color: colors.primary },
+  admin: { label: t('Düzeltme'), icon: 'pen-line', color: colors.textSecondary },
 };
 const EARNED = ['earn', 'invite', 'welcome', 'full', 'giftIn', 'game', 'wheel'];
 const USED = ['redeem', 'gift', 'coupon'];
 
 function valueLabel(item, v, product = getLoyaltyItem()) {
-  if (item.stamps) return `${item.stamps > 0 ? '+' : ''}${item.stamps} yaprak`;
-  if (item.rewards) return item.rewards > 0 ? `+${item.rewards} ${product.name}` : item.type === 'redeem' ? 'Ücretsiz' : `${item.rewards} ${product.name}`;
+  if (item.stamps) return `${item.stamps > 0 ? '+' : ''}${item.stamps} ${tp(Math.abs(item.stamps), 'yaprak', 'leaf', 'leaves')}`;
+  const noun = isEN && Math.abs(item.rewards) !== 1 ? product.plural : product.name;
+  if (item.rewards) return item.rewards > 0 ? `+${item.rewards} ${noun}` : item.type === 'redeem' ? t('Ücretsiz') : `${item.rewards} ${noun}`;
   return fillItem(v.label, product);
 }
 
@@ -40,7 +46,7 @@ function Row({ item, last }) {
   const product = useLoyaltyItem();
   const day = item.date.getDate();
   const mon = ABBR[item.date.getMonth()];
-  const time = item.date.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+  const time = item.date.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
   const sub = [fillItem(item.sub, product), time].filter(Boolean).join(' · ');
   const title = clean(fillItem(item.title, product));
   const label = valueLabel(item, v, product);
@@ -120,7 +126,7 @@ export default function History() {
   });
 
   return (
-    <Screen title={`${capTr(product.name)} geçmişi`} kicker="Ziyaretlerin" header={<ScreenHeader title={`${capTr(product.name)} geçmişi`} />} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}>
+    <Screen title={t('{item} geçmişi', { item: capTr(product.name) })} kicker={t('Ziyaretlerin')} header={<ScreenHeader title={t('{item} geçmişi', { item: capTr(product.name) })} />} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}>
       {loading ? (
         <>
           <Skeleton width="80%" height={16} style={{ marginTop: space.xs }} />
@@ -129,16 +135,16 @@ export default function History() {
       ) : items.length === 0 ? (
         <EmptyState
           icon="coffee"
-          title={`Henüz ${product.name} geçmişin yok`}
-          body={`İlk siparişinde kasadaki QR'ı okut; her ${product.name} burada bir satır olarak görünecek.`}
-          action="Menüye göz at"
-          onAction={() => router.push('/(tabs)/menu')}
+          title={t('Henüz {item} geçmişin yok', { item: product.name })}
+          body={t("İlk siparişinde kasadaki QR'ı okut; her {item} burada bir satır olarak görünecek.", { item: product.name })}
+          action={t('Menüye göz at')}
+          onAction={() => router.push('/menu')}
           style={{ marginTop: space.huge }}
         />
       ) : (
         <>
           <T v="callout" style={styles.summary} accessibilityRole="summary">
-            Toplam <T v="callout" style={styles.strong}>{totalCoffees} {product.name}</T> · bu ay <T v="callout" style={styles.strong}>{monthLeaves} yaprak</T> · <T v="callout" style={styles.strong}>{used} ücretsiz</T> kullanıldı
+            {t('Toplam')} <T v="callout" style={styles.strong}>{totalCoffees} {isEN && totalCoffees !== 1 ? product.plural : product.name}</T> · {t('bu ay')} <T v="callout" style={styles.strong}>{tp(monthLeaves, '{n} yaprak', '{n} leaf', '{n} leaves')}</T> · <T v="callout" style={styles.strong}>{t('{n} ücretsiz', { n: used })}</T> {t('kullanıldı')}
           </T>
 
           <SegmentedControl
@@ -146,14 +152,14 @@ export default function History() {
             onChange={setFilter}
             style={styles.seg}
             options={[
-              { value: 'all', label: 'Tümü' },
-              { value: 'earned', label: 'Kazanılan' },
-              { value: 'used', label: 'Kullanılan' },
+              { value: 'all', label: t('Tümü') },
+              { value: 'earned', label: t('Kazanılan') },
+              { value: 'used', label: t('Kullanılan') },
             ]}
           />
 
           {sections.length === 0 ? (
-            <EmptyState icon="inbox" title="Bu filtrede kayıt yok" body="Diğer sekmelere göz atabilirsin." style={{ marginTop: space.xl }} />
+            <EmptyState icon="inbox" title={t('Bu filtrede kayıt yok')} body={t('Diğer sekmelere göz atabilirsin.')} style={{ marginTop: space.xl }} />
           ) : (
             sections.map((s) => (
               <View key={s.key} style={styles.section}>

@@ -1,21 +1,22 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, Platform, StyleSheet, View } from 'react-native';
+import { Linking, Platform, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 
 import Markdown from '../../components/Markdown';
 import ScreenStatusBar from '../../components/ScreenStatusBar';
-import { Button, EmptyState, Screen, ScreenHeader, T } from '../../components/ui';
+import { Button, EmptyState, Screen, ScreenHeader, Skeleton, SkeletonGroup, SkeletonText, T } from '../../components/ui';
 import { isSupabaseConfigured, supabase } from '../../lib/supabase';
-import { colors, space } from '../../theme';
+import { space } from '../../theme';
+import { LOCALE, t } from '../../i18n';
 
 const LEGAL_TITLES = {
-  'kullanim-kosullari': 'Kullanım Koşulları',
-  'gizlilik-politikasi': 'Gizlilik Politikası',
-  'kvkk-aydinlatma-metni': 'KVKK Aydınlatma Metni',
-  'acik-riza-metni': 'Açık Rıza Metni',
-  'cerez-politikasi': 'Çerez Politikası',
-  'topluluk-kurallari': 'Topluluk Kuralları',
-  'hesap-silme': 'Hesap Silme',
+  'kullanim-kosullari': t('Kullanım Koşulları'),
+  'gizlilik-politikasi': t('Gizlilik Politikası'),
+  'kvkk-aydinlatma-metni': t('KVKK Aydınlatma Metni'),
+  'acik-riza-metni': t('Açık Rıza Metni'),
+  'cerez-politikasi': t('Çerez Politikası'),
+  'topluluk-kurallari': t('Topluluk Kuralları'),
+  'hesap-silme': t('Hesap Silme'),
 };
 
 const SITE = (process.env.EXPO_PUBLIC_SITE_URL || 'https://serenitycafetr.com').replace(/\/$/, '');
@@ -46,20 +47,25 @@ export default function LegalDoc() {
   }, [key]);
 
   const webUrl = `${SITE}/${key}/`;
-  const title = state.doc?.title || LEGAL_TITLES[key] || 'Yasal metin';
+  const title = state.doc?.title || LEGAL_TITLES[key] || t('Yasal metin');
 
   return (
     <Screen header={<ScreenHeader title={title} close sheet />}>
       {/* iOS sayfa kartı: kartın üstündeki koyu arka planda saat okunsun */}
       {Platform.OS === 'ios' ? <ScreenStatusBar style="light" /> : null}
       {state.loading ? (
-        <View style={styles.center}>
-          <ActivityIndicator color={colors.primary} />
-        </View>
+        <SkeletonGroup style={styles.body}>
+          <Skeleton width={140} height={12} />
+          <Skeleton width="70%" height={22} style={{ marginTop: space.lg }} />
+          <SkeletonText lines={5} style={{ marginTop: space.md }} />
+          <Skeleton width="55%" height={20} style={{ marginTop: space.xl }} />
+          <SkeletonText lines={4} style={{ marginTop: space.md }} />
+          <SkeletonText lines={3} lastWidth="40%" style={{ marginTop: space.lg }} />
+        </SkeletonGroup>
       ) : state.doc ? (
         <View style={styles.body}>
           <T v="caption" style={styles.meta}>
-            Sürüm {state.doc.version} · {new Date(state.doc.published_at).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })}
+            {t('Sürüm {v}', { v: state.doc.version })} · {new Date(state.doc.published_at).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' })}
           </T>
           <Markdown
             source={state.doc.body_md}
@@ -74,13 +80,13 @@ export default function LegalDoc() {
       ) : (
         <EmptyState
           icon="file-text"
-          title="Metin şu an yüklenemedi"
-          body="İnternet bağlantını kontrol et ya da metnin güncel hâlini web sitemizde oku."
-          action="Web sitesinde aç"
+          title={t('Metin şu an yüklenemedi')}
+          body={t('İnternet bağlantını kontrol et ya da metnin güncel hâlini web sitemizde oku.')}
+          action={t('Web sitesinde aç')}
           onAction={() => Linking.openURL(webUrl).catch(() => {})}
         />
       )}
-      {state.doc ? <Button title="Web sitesinde aç" variant="tertiary" icon="external-link" onPress={() => Linking.openURL(webUrl).catch(() => {})} style={{ marginTop: space.lg }} /> : null}
+      {state.doc ? <Button title={t('Web sitesinde aç')} variant="tertiary" icon="external-link" onPress={() => Linking.openURL(webUrl).catch(() => {})} style={{ marginTop: space.lg }} /> : null}
     </Screen>
   );
 }

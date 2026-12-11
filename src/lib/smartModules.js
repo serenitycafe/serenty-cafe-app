@@ -18,6 +18,7 @@ import { useFocusEffect } from 'expo-router';
 import { isSupabaseConfigured, supabase } from './supabase';
 import { useSession } from './session';
 import { fillItem, getLoyaltyItem } from './loyaltyItem';
+import { LANG, t, tp } from '../i18n';
 
 const FEED_TTL = 2 * 60 * 1000;
 
@@ -31,13 +32,10 @@ const signedInUser = () => {
 };
 
 /** Cihaz dili: 'en' ya da 'tr' (uygulama arayüzü Türkçe; yalnız bildirim dili için). */
+// Uygulamanın etkin dili (Ayarlar › Dil; "Sistem" → cihaz dili). Sunucu tarafı bildirim ve
+// akıllı modül metinleri de bu dilde hazırlanır.
 export function deviceLanguage() {
-  try {
-    const loc = Intl.DateTimeFormat().resolvedOptions().locale || '';
-    return /^en\b/i.test(loc) ? 'en' : 'tr';
-  } catch {
-    return 'tr';
-  }
+  return LANG;
 }
 
 let langSyncedFor = null;
@@ -61,7 +59,7 @@ export async function fetchSmartFeed(force = false) {
   if (!force && feedCache && feedUser === uid && Date.now() - feedAt < FEED_TTL) return feedCache;
   try {
     // Uygulama arayüzü Türkçe olduğundan kart metinleri Türkçe istenir.
-    const { data, error } = await supabase.rpc('home_smart_feed', { p_lang: 'tr' });
+    const { data, error } = await supabase.rpc('home_smart_feed', { p_lang: LANG });
     if (error) return feedUser === uid ? feedCache : null;
     feedCache = data || null;
     feedAt = Date.now();
@@ -97,9 +95,12 @@ export async function fetchMicroPromo(token) {
 export function microPromoLine(p) {
   if (!p) return '';
   const parts = [];
-  if (p.bonus_stamps > 0) parts.push(`+${p.bonus_stamps} yaprak`);
-  if (p.free_coffees > 0) parts.push(`${p.free_coffees} ücretsiz ${getLoyaltyItem().name}`);
-  if (p.discount_percent > 0) parts.push(`%${p.discount_percent} indirim${p.discount_label ? ` (${p.discount_label})` : ''}`);
+  if (p.bonus_stamps > 0) parts.push(tp(p.bonus_stamps, '+{n} yaprak', '+{n} leaf', '+{n} leaves'));
+  if (p.free_coffees > 0) {
+    const it = getLoyaltyItem();
+    parts.push(t('{n} ücretsiz {name}', { n: p.free_coffees, name: it.name, plural: p.free_coffees === 1 ? it.name : it.plural }));
+  }
+  if (p.discount_percent > 0) parts.push(`${t('%{n} indirim', { n: p.discount_percent })}${p.discount_label ? ` (${p.discount_label})` : ''}`);
   return `☔ ${fillItem(p.title)}${parts.length ? `: ${parts.join(', ')}` : ''}`;
 }
 

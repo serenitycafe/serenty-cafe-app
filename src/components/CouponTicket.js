@@ -6,13 +6,14 @@ import { colors, fonts, radius, space } from '../theme';
 import { prizeById } from '../state/catalog';
 import { TONES } from './Wheel';
 import { Icon, PressableScale, T } from './ui';
+import { t, tp } from '../i18n';
 
 export function daysLeftText(expiresAt, now = Date.now()) {
   const ms = expiresAt - now;
   const d = Math.ceil(ms / 86400000 - 0.01);
-  if (ms >= 86400000) return `${d} gün geçerli`;
+  if (ms >= 86400000) return tp(d, '{n} gün geçerli', 'Valid for {n} day', 'Valid for {n} days');
   const h = Math.max(1, Math.floor(ms / 3600000));
-  return `${h} saat kaldı`;
+  return tp(h, '{n} saat kaldı', '{n} hour left', '{n} hours left');
 }
 
 // Kısa kupon kodu (kasada referans için): kupon kimliğinin ilk 8 hanesi
@@ -28,19 +29,19 @@ export const couponPrize = (c) => {
 export default function CouponTicket({ coupon, now, style, dark }) {
   const p = couponPrize(coupon);
   if (!p) return null;
-  const t = TONES[p.tone] || TONES.cream;
+  const tone = TONES[p.tone] || TONES.cream;
   const use = () => router.push({ pathname: '/scan', params: { mode: 'coupon', coupon: coupon.id } });
   const notchBg = dark ? colors.forestDeep : colors.bg;
   return (
     <PressableScale
       onPress={use}
       scaleTo={0.98}
-      accessibilityLabel={`${p.title}. ${p.detail}. ${daysLeftText(coupon.expiresAt, now)}. Kullanmak için dokun, kasadaki QR'ı okut`}
+      accessibilityLabel={`${p.title}. ${p.detail}. ${daysLeftText(coupon.expiresAt, now)}. ${t("Kullanmak için dokun, kasadaki QR'ı okut")}`}
       style={[styles.ticket, style]}
     >
-      <View style={[styles.stub, { backgroundColor: t.bg }, p.tone === 'cream' && styles.stubCream]}>
-        <Icon name={p.icon} size={22} color={t.fg} strokeWidth={2} />
-        <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={[styles.value, { color: t.fg }, String(p.value).length > 3 && { fontSize: 16 }]}>{p.value}</Text>
+      <View style={[styles.stub, { backgroundColor: tone.bg }, p.tone === 'cream' && styles.stubCream]}>
+        <Icon name={p.icon} size={22} color={tone.fg} strokeWidth={2} />
+        <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={[styles.value, { color: tone.fg }, String(p.value).length > 3 && { fontSize: 16 }]}>{p.value}</Text>
       </View>
       <View style={styles.cut}>
         <View style={[styles.notch, { top: -7, backgroundColor: notchBg }]} />
@@ -54,8 +55,8 @@ export default function CouponTicket({ coupon, now, style, dark }) {
           <Icon name="clock" size={12} color={colors.accentText} strokeWidth={2} />
           <Text maxFontSizeMultiplier={1.3} style={styles.metaText}>{daysLeftText(coupon.expiresAt, now)}</Text>
           <View style={styles.use}>
-            <Text maxFontSizeMultiplier={1.3} style={styles.useText}>Kullan</Text>
-            <Icon name="scan-qr-code" size={14} color={colors.cream} strokeWidth={2} />
+            <Text maxFontSizeMultiplier={1.3} style={styles.useText}>{t('Kullan')}</Text>
+            <Icon name="scan-qr-code" size={14} color={colors.textOnPrimary} strokeWidth={2} />
           </View>
         </View>
       </View>
@@ -76,5 +77,5 @@ const styles = StyleSheet.create({
   meta: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: space.xs },
   metaText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.accentText, flex: 1 },
   use: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: colors.primary, borderRadius: radius.pill, paddingHorizontal: 12, height: 30 },
-  useText: { fontFamily: fonts.bold, fontSize: 12, color: colors.cream },
+  useText: { fontFamily: fonts.bold, fontSize: 12, color: colors.textOnPrimary },
 });

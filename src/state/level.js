@@ -14,6 +14,7 @@ import { create } from 'zustand';
 import { ApiError, rpc } from '../lib/api';
 import { functionUrl, SUPABASE_ANON_KEY, supabase } from '../lib/supabase';
 import { useAppStore } from './AppState';
+import { t } from '../i18n';
 
 const EMPTY = {
   loaded: false,
@@ -89,14 +90,14 @@ export const useLevel = () => useLevelStore();
 export const MAX_DOC_BYTES = 8 * 1024 * 1024;
 
 const UPLOAD_ERR = {
-  too_large: 'Dosya en fazla 8 MB olabilir.',
-  bad_type: 'Yalnızca fotoğraf ya da PDF yüklenebilir.',
-  already_student: 'Hesabın zaten öğrenci olarak doğrulandı.',
-  pending_exists: 'İncelenmeyi bekleyen bir belgen zaten var.',
-  rejected_before: 'Bu belge daha önce incelendi ve onaylanmadı. Lütfen güncel bir belge yükle.',
-  used_elsewhere: 'Bu belge başka bir hesapta kullanılıyor.',
-  rate_limited: 'Çok sık deneme yaptın, biraz sonra tekrar dene.',
-  not_configured: 'Öğrenci doğrulama şu an kullanılamıyor. Daha sonra tekrar dene.',
+  too_large: t('Dosya en fazla 8 MB olabilir.'),
+  bad_type: t('Yalnızca fotoğraf ya da PDF yüklenebilir.'),
+  already_student: t('Hesabın zaten öğrenci olarak doğrulandı.'),
+  pending_exists: t('İncelenmeyi bekleyen bir belgen zaten var.'),
+  rejected_before: t('Bu belge daha önce incelendi ve onaylanmadı. Lütfen güncel bir belge yükle.'),
+  used_elsewhere: t('Bu belge başka bir hesapta kullanılıyor.'),
+  rate_limited: t('Çok sık deneme yaptın, biraz sonra tekrar dene.'),
+  not_configured: t('Öğrenci doğrulama şu an kullanılamıyor. Daha sonra tekrar dene.'),
 };
 
 async function callFunction(body, contentType) {
@@ -139,7 +140,7 @@ export async function uploadStudentDocument(file) {
   try {
     blob = await (await fetch(file.uri)).blob();
   } catch {
-    throw new ApiError('bad_type', 'Dosya okunamadı. Başka bir dosya dene.');
+    throw new ApiError('bad_type', t('Dosya okunamadı. Başka bir dosya dene.'));
   }
   if (blob.size > MAX_DOC_BYTES) throw new ApiError('too_large', UPLOAD_ERR.too_large);
   const mime = /pdf/i.test(file.mimeType || '') ? 'application/pdf' : file.mimeType?.startsWith('image/') ? file.mimeType : 'image/jpeg';

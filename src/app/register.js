@@ -13,13 +13,14 @@ import { EMAIL_RE, isPasswordValid, passwordProblems, signUpWithPassword } from 
 import { toast } from '../lib/toast';
 import { colors, fonts, layout, radius, space } from '../theme';
 import { useLoyaltyItem } from '../lib/loyaltyItem';
+import { isEN, t } from '../i18n';
 
 const FORM_WIDTH = 440;
 
 const RULES = [
-  ['length', '8+ karakter'],
-  ['letter', 'Harf'],
-  ['digit', 'Rakam'],
+  ['length', t('8+ karakter')],
+  ['letter', t('Harf')],
+  ['digit', t('Rakam')],
 ];
 
 const goLogin = () => (router.canGoBack() ? router.back() : router.replace('/login'));
@@ -45,24 +46,24 @@ export default function Register() {
   const passwordRef = useRef(null);
 
   const birthIso = trToIso(birth);
-  const birthError = birth.length === 10 && !birthIso ? 'Geçerli bir tarih gir (en az 13 yaş).' : touched && birth.length > 0 && !birthIso ? 'GG.AA.YYYY biçiminde gir.' : '';
-  const emailError = touched && !EMAIL_RE.test(email.trim()) ? 'Geçerli bir e-posta adresi gir.' : '';
-  const nameError = touched && first.trim().length < 2 ? 'Adını yaz.' : '';
+  const birthError = birth.length === 10 && !birthIso ? t('Geçerli bir tarih gir (en az 13 yaş).') : touched && birth.length > 0 && !birthIso ? t('GG.AA.YYYY biçiminde gir.') : '';
+  const emailError = touched && !EMAIL_RE.test(email.trim()) ? t('Geçerli bir e-posta adresi gir.') : '';
+  const nameError = touched && first.trim().length < 2 ? t('Adını yaz.') : '';
   const problems = passwordProblems(password);
-  const passwordError = touched && !isPasswordValid(password) ? 'Şifre kurallarını tamamla.' : '';
+  const passwordError = touched && !isPasswordValid(password) ? t('Şifre kurallarını tamamla.') : '';
   const inviteNorm = invite.trim().toUpperCase();
-  const inviteError = inviteNorm && !/^SRN-[A-Z0-9]{6}$/.test(inviteNorm) ? 'Davet kodu SRN-XXXXXX biçiminde olmalı.' : '';
+  const inviteError = inviteNorm && !/^SRN-[A-Z0-9]{6}$/.test(inviteNorm) ? t('Davet kodu SRN-XXXXXX biçiminde olmalı.') : '';
 
   const submit = async () => {
     setTouched(true);
     if (first.trim().length < 2 || !EMAIL_RE.test(email.trim()) || !isPasswordValid(password) || (birth && !birthIso) || inviteError) {
       haptic('error');
-      setError('Lütfen işaretli alanları kontrol et.');
+      setError(t('Lütfen işaretli alanları kontrol et.'));
       return;
     }
     if (!accepted) {
       haptic('error');
-      setError('Devam etmek için Kullanım Koşulları’nı onaylaman gerekiyor.');
+      setError(t('Devam etmek için Kullanım Koşulları’nı onaylaman gerekiyor.'));
       return;
     }
     setError('');
@@ -78,11 +79,11 @@ export default function Register() {
         inviteCode: inviteNorm || undefined,
       });
       haptic('success');
-      toast.success(`Hoş geldin, ${first.trim()}!`, 'Huzur Kartın hazır. Kasada QR okutarak yaprak toplamaya başla.');
+      toast.success(t('Hoş geldin, {name}!', { name: first.trim() }), t('Huzur Kartın hazır. Kasada QR okutarak yaprak toplamaya başla.'));
       // Oturum açıldı: kök layout uygulamaya geçirir.
     } catch (e) {
       haptic('error');
-      setError(e?.message || 'Üyelik oluşturulamadı.');
+      setError(e?.message || t('Üyelik oluşturulamadı.'));
     } finally {
       setBusy(false);
     }
@@ -90,7 +91,7 @@ export default function Register() {
 
   return (
     <View style={styles.root}>
-      <StatusBar style="dark" />
+      <StatusBar style={colors.statusBar} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <ScrollView
           keyboardShouldPersistTaps="handled"
@@ -98,14 +99,14 @@ export default function Register() {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={[styles.scroll, { paddingTop: insets.top + space.xxs, paddingBottom: insets.bottom + space.xl }]}
         >
-          <IconButton name="chevron-left" label="Geri" onPress={goLogin} iconSize={26} color={colors.textStrong} style={styles.back} />
+          <IconButton name="chevron-left" label={t('Geri')} onPress={goLogin} iconSize={26} color={colors.textStrong} style={styles.back} />
 
-          <T v="largeTitle" accessibilityRole="header" style={styles.title}>Hesabını oluştur</T>
-          <T v="body" style={styles.lead}>Bir dakikada Huzur Kartın hazır.</T>
+          <T v="largeTitle" accessibilityRole="header" style={styles.title}>{t('Hesabını oluştur')}</T>
+          <T v="body" style={styles.lead}>{t('Bir dakikada Huzur Kartın hazır.')}</T>
 
           <View style={styles.row}>
             <TextField
-              label="Ad"
+              label={t('Ad')}
               value={first}
               onChangeText={setFirst}
               autoComplete="given-name"
@@ -119,7 +120,7 @@ export default function Register() {
             />
             <TextField
               ref={lastRef}
-              label="Soyad"
+              label={t('Soyad')}
               value={last}
               onChangeText={setLast}
               autoComplete="family-name"
@@ -133,10 +134,10 @@ export default function Register() {
           </View>
           <TextField
             ref={emailRef}
-            label="E-posta"
+            label={t('E-posta')}
             value={email}
             onChangeText={setEmail}
-            placeholder="ornek@eposta.com"
+            placeholder={t('ornek@eposta.com')}
             keyboardType="email-address"
             autoCapitalize="none"
             autoCorrect={false}
@@ -150,7 +151,7 @@ export default function Register() {
           />
           <TextField
             ref={passwordRef}
-            label="Şifre"
+            label={t('Şifre')}
             value={password}
             onChangeText={setPassword}
             secureTextEntry={!show}
@@ -161,9 +162,9 @@ export default function Register() {
             maxLength={72}
             error={passwordError}
             style={styles.field}
-            right={<IconButton name={show ? 'eye-off' : 'eye'} label={show ? 'Şifreyi gizle' : 'Şifreyi göster'} size={40} iconSize={20} color={colors.textSecondary} onPress={() => setShow((v) => !v)} />}
+            right={<IconButton name={show ? 'eye-off' : 'eye'} label={show ? t('Şifreyi gizle') : t('Şifreyi göster')} size={40} iconSize={20} color={colors.textSecondary} onPress={() => setShow((v) => !v)} />}
           />
-          <View style={styles.rules} accessible accessibilityLabel={`Şifre kuralları: ${RULES.map(([k, l]) => `${l} ${problems[k] ? 'tamam' : 'eksik'}`).join(', ')}`}>
+          <View style={styles.rules} accessible accessibilityLabel={t('Şifre kuralları: {list}', { list: RULES.map(([k, l]) => `${l} ${problems[k] ? t('tamam') : t('eksik')}`).join(', ') })}>
             {RULES.map(([k, label]) => (
               <View key={k} style={[styles.rule, problems[k] && styles.ruleOn]}>
                 <View style={[styles.ruleDot, problems[k] && styles.ruleDotOn]} />
@@ -173,59 +174,60 @@ export default function Register() {
           </View>
 
           <TextField
-            label="Doğum tarihi (isteğe bağlı)"
+            label={t('Doğum tarihi (isteğe bağlı)')}
             value={birth}
-            onChangeText={(t) => setBirth(maskDate(t))}
-            placeholder="GG.AA.YYYY"
+            onChangeText={(v) => setBirth(maskDate(v))}
+            placeholder={t('GG.AA.YYYY')}
             keyboardType="number-pad"
             maxLength={10}
             error={birthError}
-            helper="Doğum gününde küçük bir sürprizimiz var."
+            helper={t('Doğum gününde küçük bir sürprizimiz var.')}
             style={styles.fieldLg}
           />
 
           {inviteOpen ? (
             <TextField
-              label="Davet kodu"
+              label={t('Davet kodu')}
               value={invite}
-              onChangeText={(t) => setInvite(t.toUpperCase())}
+              onChangeText={(v) => setInvite(v.toUpperCase())}
               placeholder="SRN-XXXXXX"
               autoCapitalize="characters"
               autoCorrect={false}
               autoFocus
               maxLength={10}
               error={inviteError}
-              helper={`İlk ${item.loc} ikinize de yaprak.`}
+              helper={t('İlk {loc} ikinize de yaprak.', { loc: item.loc })}
               style={styles.field}
             />
           ) : (
             <T v="subhead" style={styles.inviteLink} accessibilityRole="button" onPress={() => setInviteOpen(true)}>
-              Davet kodun var mı?
+              {t('Davet kodun var mı?')}
             </T>
           )}
 
           <View style={styles.checks}>
-            <Checkbox value={accepted} onChange={setAccepted} accessibilityLabel="Kullanım Koşulları'nı kabul ediyorum, KVKK Aydınlatma Metni'ni ve Gizlilik Politikası'nı okudum. Zorunlu.">
+            <Checkbox value={accepted} onChange={setAccepted} accessibilityLabel={t("Kullanım Koşulları'nı kabul ediyorum, KVKK Aydınlatma Metni'ni ve Gizlilik Politikası'nı okudum. Zorunlu.")}>
               <T v="footnote" style={styles.checkText}>
-                <LegalLink slug="kullanim-kosullari">Kullanım Koşulları</LegalLink>’nı kabul ediyorum;{' '}
-                <LegalLink slug="kvkk-aydinlatma-metni">KVKK Aydınlatma Metni</LegalLink> ve{' '}
-                <LegalLink slug="gizlilik-politikasi">Gizlilik Politikası</LegalLink>’nı okudum. 13 yaşından büyüğüm.
+                {isEN ? 'I accept the ' : null}
+                <LegalLink slug="kullanim-kosullari">{t('Kullanım Koşulları')}</LegalLink>{t('’nı kabul ediyorum;')}{' '}
+                <LegalLink slug="kvkk-aydinlatma-metni">{t('KVKK Aydınlatma Metni')}</LegalLink> {t('ve')}{' '}
+                <LegalLink slug="gizlilik-politikasi">{t('Gizlilik Politikası')}</LegalLink>{t('’nı okudum. 13 yaşından büyüğüm.')}
               </T>
             </Checkbox>
-            <Checkbox value={marketing} onChange={setMarketing} accessibilityLabel="Kampanya ve fırsat bildirimleri almak istiyorum. İsteğe bağlı.">
+            <Checkbox value={marketing} onChange={setMarketing} accessibilityLabel={t('Kampanya ve fırsat bildirimleri almak istiyorum. İsteğe bağlı.')}>
               <T v="footnote" style={styles.checkText}>
-                Kampanya ve fırsatlardan haberdar olmak istiyorum (<LegalLink slug="acik-riza-metni">Açık Rıza Metni</LegalLink>, isteğe bağlı).
+                {t('Kampanya ve fırsatlardan haberdar olmak istiyorum (')}<LegalLink slug="acik-riza-metni">{t('Açık Rıza Metni')}</LegalLink>{t(', isteğe bağlı).')}
               </T>
             </Checkbox>
           </View>
 
           <ErrorNote>{error}</ErrorNote>
-          <Button title="Hesap oluştur" onPress={submit} loading={busy} style={styles.primary} />
+          <Button title={t('Hesap oluştur')} onPress={submit} loading={busy} style={styles.primary} />
 
           <View style={styles.switchRow}>
-            <T v="callout" style={{ color: colors.textSecondary }}>Zaten üye misin?</T>
+            <T v="callout" style={{ color: colors.textSecondary }}>{t('Zaten üye misin?')}</T>
             <T v="callout" style={styles.switchLink} accessibilityRole="link" onPress={busy ? undefined : goLogin}>
-              Giriş yap
+              {t('Giriş yap')}
             </T>
           </View>
         </ScrollView>

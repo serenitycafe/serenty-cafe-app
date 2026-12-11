@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Platform, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import { Animated, Platform, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { colors, fonts, layout, radius, space } from '../theme';
 import { errorMessage, rpc } from '../lib/api';
@@ -7,12 +7,13 @@ import { onRealtime, syncUser } from '../lib/session';
 import { useChatPresence } from '../lib/chatPresence';
 import { toast } from '../lib/toast';
 import { relTime, useApp, useAppStore } from '../state/AppState';
-import { Button, Chip, EmptyState, Icon, ListGroup, ListRow, Screen, ScreenHeader, SegmentedControl, Switch, T, Tag, TextField, haptic } from '../components/ui';
+import { Button, Chip, EmptyState, Icon, ListGroup, ListRow, Screen, ScreenHeader, SegmentedControl, Skeleton, SkeletonGroup, Switch, T, Tag, TextField, haptic } from '../components/ui';
+import { t, tp } from '../i18n';
 
 const TOPICS = ['Kahve lezzeti', 'Tatlı & yemek', 'Hizmet', 'Ortam & müzik', 'Temizlik', 'Fiyat', 'Uygulama'];
-const MOOD = ['Hiç memnun değilim', 'Beklentimin altında', 'Fena değil', 'Çok memnunum', 'Bayıldım'];
+const MOOD = [t('Hiç memnun değilim'), t('Beklentimin altında'), t('Fena değil'), t('Çok memnunum'), t('Bayıldım')];
 const MAX = 1000;
-const STATUS = { open: { label: 'İletildi', tone: 'neutral' }, answered: { label: 'Yanıtlandı', tone: 'accent' }, closed: { label: 'Kapandı', tone: 'neutral' } };
+const STATUS = { open: { label: t('İletildi'), tone: 'neutral' }, answered: { label: t('Yanıtlandı'), tone: 'accent' }, closed: { label: t('Kapandı'), tone: 'neutral' } };
 const ND = Platform.OS !== 'web';
 
 /* ------------------------------------------------- yaprakla puanlama
@@ -38,8 +39,8 @@ function LeafRating({ value, onChange, error }) {
       style={[styles.rating, !!error && styles.ratingError]}
       accessible
       accessibilityRole="adjustable"
-      accessibilityLabel="Puan"
-      accessibilityValue={{ min: 0, max: 5, now: value, text: value ? `${value} / 5, ${MOOD[value - 1]}` : 'Puan seçilmedi' }}
+      accessibilityLabel={t('Puan')}
+      accessibilityValue={{ min: 0, max: 5, now: value, text: value ? `${value} / 5, ${MOOD[value - 1]}` : t('Puan seçilmedi') }}
       accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
       onAccessibilityAction={(e) => set(value + (e.nativeEvent.actionName === 'increment' ? 1 : -1))}
     >
@@ -47,7 +48,7 @@ function LeafRating({ value, onChange, error }) {
         {[1, 2, 3, 4, 5].map((n) => {
           const on = n <= value;
           return (
-            <Pressable key={n} onPress={() => set(n)} style={styles.leafBtn} accessibilityLabel={`${n} yaprak`} accessibilityRole="radio" accessibilityState={{ checked: n === value }}>
+            <Pressable key={n} onPress={() => set(n)} style={styles.leafBtn} accessibilityLabel={tp(n, '{n} yaprak', '{n} leaf', '{n} leaves')} accessibilityRole="radio" accessibilityState={{ checked: n === value }}>
               <Animated.View style={{ transform: [{ scale: scales[n - 1] }] }}>
                 <Icon name="leaf" size={32} color={on ? colors.accentText : colors.textTertiary} fill={on ? colors.accent : 'none'} strokeWidth={1.5} />
               </Animated.View>
@@ -55,7 +56,7 @@ function LeafRating({ value, onChange, error }) {
           );
         })}
       </View>
-      <T v="subhead" style={[styles.mood, !value && styles.moodEmpty]}>{value ? MOOD[value - 1] : 'Yaprağa dokunarak puanla'}</T>
+      <T v="subhead" style={[styles.mood, !value && styles.moodEmpty]}>{value ? MOOD[value - 1] : t('Yaprağa dokunarak puanla')}</T>
     </View>
   );
 }
@@ -64,13 +65,13 @@ function LeafRating({ value, onChange, error }) {
    kind 'admin': Serenity ekibinin panelden başlattığı konuşma (puan yok).
    Açık sohbette anlık durum (lib/chatPresence): panelde ekip bu sohbeti açtıysa
    "Serenity ekibi çevrimiçi", yazıyorsa "Serenity ekibi yazıyor…". */
-function Thread({ t, open, onToggle, onReplied }) {
+function Thread({ th, open, onToggle, onReplied }) {
   const [reply, setReply] = useState('');
   const [busy, setBusy] = useState(false);
-  const isAdmin = t.kind === 'admin';
-  const st = isAdmin ? { label: t.status === 'closed' ? 'Kapandı' : 'Mesaj', tone: t.status === 'closed' ? 'neutral' : 'accent' } : STATUS[t.status] || STATUS.open;
-  const first = t.messages.find((m) => m.sender === 'user');
-  const live = useChatPresence(open ? t.id : null, 'user');
+  const isAdmin = th.kind === 'admin';
+  const st = isAdmin ? { label: th.status === 'closed' ? t('Kapandı') : t('Mesaj'), tone: th.status === 'closed' ? 'neutral' : 'accent' } : STATUS[th.status] || STATUS.open;
+  const first = th.messages.find((m) => m.sender === 'user');
+  const live = useChatPresence(open ? th.id : null, 'user');
 
   const send = async () => {
     const body = reply.trim();
@@ -78,17 +79,17 @@ function Thread({ t, open, onToggle, onReplied }) {
     live.stopTyping();
     setBusy(true);
     try {
-      const r = await rpc('feedback_user_reply', { p_thread: t.id, p_body: body });
+      const r = await rpc('feedback_user_reply', { p_thread: th.id, p_body: body });
       if (r?.ok) {
         haptic('success');
         setReply('');
         onReplied();
       } else {
         haptic('error');
-        toast.error('Gönderilemedi', r?.code === 'rate_limited' ? 'Kısa sürede çok fazla mesaj gönderdin. Biraz sonra tekrar dene.' : 'Bu görüşme kapatılmış olabilir.');
+        toast.error(t('Gönderilemedi'), r?.code === 'rate_limited' ? t('Kısa sürede çok fazla mesaj gönderdin. Biraz sonra tekrar dene.') : t('Bu görüşme kapatılmış olabilir.'));
       }
     } catch (e) {
-      toast.error('Gönderilemedi', errorMessage(e));
+      toast.error(t('Gönderilemedi'), errorMessage(e));
     } finally {
       setBusy(false);
     }
@@ -100,7 +101,7 @@ function Thread({ t, open, onToggle, onReplied }) {
         onPress={onToggle}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
-        accessibilityLabel={`${isAdmin ? 'Serenity ekibinden mesaj' : `${t.rating} yapraklık görüş`}, ${st.label}${t.unread ? ', yeni yanıt var' : ''}. ${relTime(t.last_message_at)}`}
+        accessibilityLabel={`${isAdmin ? t('Serenity ekibinden mesaj') : tp(th.rating, '{n} yapraklık görüş', '{n}-leaf feedback', '{n}-leaf feedback')}, ${st.label}${th.unread ? t(', yeni yanıt var') : ''}. ${relTime(th.last_message_at)}`}
         style={styles.threadHead}
       >
         <View style={styles.threadLeaves}>
@@ -109,17 +110,17 @@ function Thread({ t, open, onToggle, onReplied }) {
           ) : (
             <>
               <Icon name="leaf" size={16} color={colors.accentText} fill={colors.accent} />
-              <T v="subhead" style={{ color: colors.textStrong }}>{t.rating}/5</T>
+              <T v="subhead" style={{ color: colors.textStrong }}>{th.rating}/5</T>
             </>
           )}
         </View>
         <View style={{ flex: 1 }}>
           <T v="callout" numberOfLines={open ? undefined : 1} style={styles.threadTitle}>
-            {isAdmin ? 'Serenity ekibinden mesaj' : first?.body || (t.topics?.length ? t.topics.join(', ') : 'Puan')}
+            {isAdmin ? t('Serenity ekibinden mesaj') : first?.body || (th.topics?.length ? th.topics.map((x) => t(x)).join(', ') : t('Puan'))}
           </T>
-          <T v="caption">{relTime(t.last_message_at)}</T>
+          <T v="caption">{relTime(th.last_message_at)}</T>
         </View>
-        {t.unread ? <View style={styles.unreadDot} /> : null}
+        {th.unread ? <View style={styles.unreadDot} /> : null}
         <Tag label={st.label} tone={st.tone} />
         <Icon name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textSecondary} />
       </Pressable>
@@ -128,31 +129,31 @@ function Thread({ t, open, onToggle, onReplied }) {
           {live.peerHere ? (
             <View style={styles.live} accessibilityLiveRegion="polite">
               <View style={styles.liveDot} />
-              <T v="caption" style={styles.liveText}>Serenity ekibi çevrimiçi</T>
+              <T v="caption" style={styles.liveText}>{t('Serenity ekibi çevrimiçi')}</T>
             </View>
           ) : null}
-          {!isAdmin && t.topics?.length ? <T v="caption" style={{ marginBottom: space.xs }}>Konu: {t.topics.join(', ')}</T> : null}
-          {t.messages.map((m, i) => (
+          {!isAdmin && th.topics?.length ? <T v="caption" style={{ marginBottom: space.xs }}>{t('Konu: {topics}', { topics: th.topics.map((x) => t(x)).join(', ') })}</T> : null}
+          {th.messages.map((m, i) => (
             <View key={m.id ?? i} style={[styles.msg, m.sender === 'staff' ? styles.msgStaff : styles.msgUser]}>
-              <T v="caption" style={m.sender === 'staff' ? styles.msgWhoStaff : null}>{m.sender === 'staff' ? 'Serenity ekibi' : 'Sen'} · {relTime(m.at)}</T>
+              <T v="caption" style={m.sender === 'staff' ? styles.msgWhoStaff : null}>{m.sender === 'staff' ? t('Serenity ekibi') : t('Sen')} · {relTime(m.at)}</T>
               <T v="callout" style={m.sender === 'staff' ? { color: colors.textOnInverse } : null}>{m.body}</T>
             </View>
           ))}
           {live.peerTyping ? (
-            <T v="caption" style={styles.typing} accessibilityLiveRegion="polite">Serenity ekibi yazıyor…</T>
+            <T v="caption" style={styles.typing} accessibilityLiveRegion="polite">{t('Serenity ekibi yazıyor…')}</T>
           ) : null}
-          {t.status !== 'closed' ? (
+          {th.status !== 'closed' ? (
             <View style={{ marginTop: space.sm }}>
               <TextField
                 value={reply}
                 onChangeText={(x) => {
                   setReply(x.slice(0, MAX));
                   live.onDraftChange(x);
-                }} placeholder="Yanıt yaz…" multiline maxLength={MAX} inputStyle={styles.replyInput} accessibilityLabel="Yanıtın" />
-              <Button title="Yanıtla" icon="send" small variant="secondary" onPress={send} loading={busy} disabled={!reply.trim()} style={{ marginTop: space.xs, alignSelf: 'flex-end' }} />
+                }} placeholder={t('Yanıt yaz…')} multiline maxLength={MAX} inputStyle={styles.replyInput} accessibilityLabel={t('Yanıtın')} />
+              <Button title={t('Yanıtla')} icon="send" small variant="secondary" onPress={send} loading={busy} disabled={!reply.trim()} style={{ marginTop: space.xs, alignSelf: 'flex-end' }} />
             </View>
           ) : (
-            <T v="footnote" style={{ marginTop: space.sm }}>Bu görüşme kapatıldı. Yeni bir konu için yeni görüş gönderebilirsin.</T>
+            <T v="footnote" style={{ marginTop: space.sm }}>{t('Bu görüşme kapatıldı. Yeni bir konu için yeni görüş gönderebilirsin.')}</T>
           )}
         </View>
       ) : null}
@@ -162,11 +163,11 @@ function Thread({ t, open, onToggle, onReplied }) {
 
 function MyFeedback({ threads, loading, error, reload, onNew }) {
   const [openId, setOpenId] = useState(null);
-  const toggle = (t) => {
-    const next = openId === t.id ? null : t.id;
+  const toggle = (th) => {
+    const next = openId === th.id ? null : th.id;
     setOpenId(next);
-    if (next && t.unread) {
-      rpc('feedback_mark_read', { p_thread: t.id })
+    if (next && th.unread) {
+      rpc('feedback_mark_read', { p_thread: th.id })
         .then(() => {
           reload();
           syncUser({ force: true, quiet: true });
@@ -176,28 +177,38 @@ function MyFeedback({ threads, loading, error, reload, onNew }) {
   };
   if (loading && !threads) {
     return (
-      <View style={{ paddingVertical: space.huge, alignItems: 'center' }}>
-        <ActivityIndicator color={colors.primary} />
-      </View>
+      <SkeletonGroup style={{ marginTop: space.lg, gap: space.sm }}>
+        {[0, 1, 2].map((i) => (
+          <View key={i} style={{ padding: space.md, borderRadius: radius.lg, backgroundColor: colors.surface, gap: 10 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Skeleton width={96} height={14} />
+              <Skeleton width={64} height={22} radius={11} />
+            </View>
+            <Skeleton width="92%" height={13} />
+            <Skeleton width="58%" height={13} />
+          </View>
+        ))}
+      </SkeletonGroup>
     );
   }
   if (error && !threads?.length) {
-    return <EmptyState icon="wifi-off" title="Mesajlar yüklenemedi" body="İnternet bağlantını kontrol edip tekrar dene." action="Tekrar dene" onAction={reload} style={styles.success} />;
+    return <EmptyState icon="wifi-off" title={t('Mesajlar yüklenemedi')} body={t('İnternet bağlantını kontrol edip tekrar dene.')} action={t('Tekrar dene')} onAction={reload} style={styles.success} />;
   }
   if (!threads?.length) {
-    return <EmptyState icon="message-square-text" title="Henüz görüş göndermedin" body="Önerini, isteğini ya da teşekkürünü bize yaz; her mesajı okuyoruz." action="Görüş yaz" onAction={onNew} style={styles.success} />;
+    return <EmptyState icon="message-square-text" title={t('Henüz görüş göndermedin')} body={t('Önerini, isteğini ya da teşekkürünü bize yaz; her mesajı okuyoruz.')} action={t('Görüş yaz')} onAction={onNew} style={styles.success} />;
   }
   return (
     <View style={{ marginTop: space.lg, gap: space.sm }}>
-      {threads.map((t) => (
-        <Thread key={t.id} t={t} open={openId === t.id} onToggle={() => toggle(t)} onReplied={reload} />
+      {threads.map((th) => (
+        <Thread key={th.id} th={th} open={openId === th.id} onToggle={() => toggle(th)} onReplied={reload} />
       ))}
-      <T v="footnote" style={styles.retention}>Mesajlar 30 gün saklanır, sonra otomatik silinir.</T>
+      <T v="footnote" style={styles.retention}>{t('Mesajlar 30 gün saklanır, sonra otomatik silinir.')}</T>
     </View>
   );
 }
 
-export default function Feedback() {
+// inTab: alt menüdeki "Değerlendir" sekmesi olarak (geri düğmesi yok, büyük başlık, gönder düğmesi içerikte)
+export default function Feedback({ inTab = false } = {}) {
   const { user } = useApp();
   const unreadFeedback = useAppStore((x) => x.unreadFeedback);
   const [tab, setTab] = useState('new');
@@ -214,7 +225,7 @@ export default function Feedback() {
   const [listLoading, setListLoading] = useState(true);
   const [listError, setListError] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const toggle = (t) => setTopics((p) => (p.includes(t) ? p.filter((x) => x !== t) : [...p, t]));
+  const toggle = (tp_) => setTopics((p) => (p.includes(tp_) ? p.filter((x) => x !== tp_) : [...p, tp_]));
   const hasPhone = !!user.phone;
 
   const load = useCallback(async () => {
@@ -248,7 +259,7 @@ export default function Feedback() {
   const submit = async () => {
     if (!rating) {
       haptic('error');
-      setRatingError('Göndermeden önce bir puan seç.');
+      setRatingError(t('Göndermeden önce bir puan seç.'));
       return;
     }
     setLoading(true);
@@ -256,7 +267,7 @@ export default function Feedback() {
       const r = await rpc('feedback_create', { p_rating: rating, p_topics: topics, p_body: text.trim() || null, p_callback: callMe && hasPhone });
       if (!r?.ok) {
         haptic('error');
-        toast.error('Gönderilemedi', r?.code === 'rate_limited' ? 'Kısa sürede çok fazla görüş gönderdin. Biraz sonra tekrar dene.' : 'Lütfen bilgileri kontrol et.');
+        toast.error(t('Gönderilemedi'), r?.code === 'rate_limited' ? t('Kısa sürede çok fazla görüş gönderdin. Biraz sonra tekrar dene.') : t('Lütfen bilgileri kontrol et.'));
         return;
       }
       haptic('success');
@@ -265,7 +276,7 @@ export default function Feedback() {
       syncUser({ force: true, quiet: true });
     } catch (e) {
       haptic('error');
-      toast.error('Gönderilemedi', errorMessage(e));
+      toast.error(t('Gönderilemedi'), errorMessage(e));
     } finally {
       setLoading(false);
     }
@@ -279,14 +290,19 @@ export default function Feedback() {
     setCallMe(false);
   };
 
+  const shell = inTab
+    ? { tabBar: true, title: t('Değerlendir'), kicker: t('Serenity Cafe'), lead: t('Deneyimini puanla, bize yaz; her mesajı okuyoruz.') }
+    : { header: <ScreenHeader title={t('Görüş & öneri')} /> };
+  const sendBtn = <Button title={t('Gönder')} icon="send" onPress={submit} loading={loading} accessibilityHint={rating ? undefined : t('Önce puan seçmelisin')} />;
+
   const seg = (
     <SegmentedControl
       value={tab}
       onChange={setTab}
       style={{ marginTop: space.xs }}
       options={[
-        { value: 'new', label: 'Yeni görüş' },
-        { value: 'mine', label: unreadFeedback > 0 ? `Mesajlarım (${unreadFeedback})` : 'Mesajlarım' },
+        { value: 'new', label: t('Yeni görüş') },
+        { value: 'mine', label: unreadFeedback > 0 ? `${t('Mesajlarım')} (${unreadFeedback})` : t('Mesajlarım') },
       ]}
     />
   );
@@ -294,7 +310,7 @@ export default function Feedback() {
   if (tab === 'mine') {
     return (
       <Screen
-        header={<ScreenHeader title="Görüş & öneri" />}
+        {...shell}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -315,13 +331,13 @@ export default function Feedback() {
 
   if (sent) {
     return (
-      <Screen header={<ScreenHeader title="Görüş & öneri" />}>
+      <Screen {...shell}>
         {seg}
         <EmptyState
           icon="circle-check"
-          title={user.firstName ? `Teşekkürler, ${user.firstName}` : 'Teşekkürler'}
-          body={callMe && hasPhone ? 'Görüşün Serenity ekibine ulaştı. En kısa sürede seni arayacağız.' : 'Görüşün Serenity ekibine ulaştı. Yanıtımızı Mesajlarım bölümünde görebilirsin.'}
-          action="Mesajlarımı gör"
+          title={user.firstName ? t('Teşekkürler, {name}', { name: user.firstName }) : t('Teşekkürler')}
+          body={callMe && hasPhone ? t('Görüşün Serenity ekibine ulaştı. En kısa sürede seni arayacağız.') : t('Görüşün Serenity ekibine ulaştı. Yanıtımızı Mesajlarım bölümünde görebilirsin.')}
+          action={t('Mesajlarımı gör')}
           onAction={() => {
             reset();
             setTab('mine');
@@ -337,12 +353,12 @@ export default function Feedback() {
   return (
     <Screen
       keyboard
-      header={<ScreenHeader title="Görüş & öneri" />}
-      footer={<Button title="Gönder" icon="send" onPress={submit} loading={loading} accessibilityHint={rating ? undefined : 'Önce puan seçmelisin'} />}
+      {...shell}
+      footer={inTab ? undefined : sendBtn}
     >
       {seg}
-      <T v="title" accessibilityRole="header" style={styles.title}>Son ziyaretin nasıldı?</T>
-      <T v="callout" style={styles.lead}>Fikirlerin Serenity'yi daha huzurlu bir yer yapıyor.</T>
+      <T v="title" accessibilityRole="header" style={styles.title}>{t('Son ziyaretin nasıldı?')}</T>
+      <T v="callout" style={styles.lead}>{t("Fikirlerin Serenity'yi daha huzurlu bir yer yapıyor.")}</T>
 
       <LeafRating
         value={rating}
@@ -360,38 +376,39 @@ export default function Feedback() {
       ) : null}
 
       <View style={styles.block}>
-        <T v="subhead" style={styles.label}>Konu</T>
-        <T v="footnote" style={styles.labelHint}>Birden fazla seçebilirsin</T>
+        <T v="subhead" style={styles.label}>{t('Konu')}</T>
+        <T v="footnote" style={styles.labelHint}>{t('Birden fazla seçebilirsin')}</T>
         <View style={styles.chips}>
-          {[...TOPICS, ...topics.filter((t) => !TOPICS.includes(t))].map((t) => (
-            <Chip key={t} label={t} active={topics.includes(t)} onPress={() => toggle(t)} />
+          {[...TOPICS, ...topics.filter((x) => !TOPICS.includes(x))].map((x) => (
+            <Chip key={x} label={t(x)} active={topics.includes(x)} onPress={() => toggle(x)} />
           ))}
         </View>
       </View>
 
       <View style={styles.block}>
         <TextField
-          label="Mesajın"
+          label={t('Mesajın')}
           value={text}
-          onChangeText={(t) => setText(t.slice(0, MAX))}
+          onChangeText={(x) => setText(x.slice(0, MAX))}
           multiline
           maxLength={MAX}
-          placeholder="Bir tatlı önerisi, müzik isteği ya da teşekkür…"
+          placeholder={t('Bir tatlı önerisi, müzik isteği ya da teşekkür…')}
           inputStyle={styles.textarea}
-          accessibilityHint={`En fazla ${MAX} karakter`}
+          accessibilityHint={t('En fazla {n} karakter', { n: MAX })}
         />
-        <T v="caption" style={[styles.counter, near && { color: colors.danger }]} accessibilityLabel={`${text.length} / ${MAX} karakter`}>
+        <T v="caption" style={[styles.counter, near && { color: colors.danger }]} accessibilityLabel={t('{n} / {max} karakter', { n: text.length, max: MAX })}>
           {text.length}/{MAX}
         </T>
       </View>
 
-      <ListGroup style={styles.block} footer={hasPhone ? 'Numaran yalnızca bu görüş için kullanılır.' : 'Aranmak istersen önce profiline telefon numaranı ekle.'}>
+      <ListGroup style={styles.block} footer={hasPhone ? t('Numaran yalnızca bu görüş için kullanılır.') : t('Aranmak istersen önce profiline telefon numaranı ekle.')}>
         {hasPhone ? (
-          <ListRow icon="phone" title="Beni arayın" subtitle={`${user.phone} numarasından dönüş yapalım`} right={<Switch value={callMe} onValueChange={setCallMe} label="Beni arayın" />} />
+          <ListRow icon="phone" title={t('Beni arayın')} subtitle={t('{phone} numarasından dönüş yapalım', { phone: user.phone })} right={<Switch value={callMe} onValueChange={setCallMe} label={t('Beni arayın')} />} />
         ) : (
-          <ListRow icon="phone" title="Telefon numarası ekle" subtitle="Dönüş yapabilmemiz için" onPress={() => router.push('/edit-profile')} />
+          <ListRow icon="phone" title={t('Telefon numarası ekle')} subtitle={t('Dönüş yapabilmemiz için')} onPress={() => router.push('/edit-profile')} />
         )}
       </ListGroup>
+      {inTab ? <View style={styles.block}>{sendBtn}</View> : null}
     </Screen>
   );
 }

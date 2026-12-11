@@ -1,14 +1,17 @@
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import { colors, elevation, gradients, radius, space } from '../theme';
-import { formatLeft, useApp, useWheel } from '../state/AppState';
+import { colors, gradients, radius, space } from '../theme';
+import { formatLeft, useApp, useUserReady, useWheel } from '../state/AppState';
 import { useCatalogStore } from '../state/catalog';
 import { capTr, useLoyaltyItem } from '../lib/loyaltyItem';
 import CouponTicket from '../components/CouponTicket';
-import { Button, Icon, LaurelSprig, ListGroup, ListRow, Screen, ScreenHeader, SectionHeader, T } from '../components/ui';
+import { Button, Icon, LaurelSprig, ListGroup, ListRow, Screen, ScreenHeader, SectionHeader, Skeleton, SkeletonGroup, T } from '../components/ui';
+import { isEN, t, tp } from '../i18n';
 
-const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+const MONTHS = isEN
+  ? ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+  : ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 const birthdayText = (iso) => {
   const m = /^\d{4}-(\d{2})-(\d{2})/.exec(String(iso || ''));
   return m ? `${Number(m[2])} ${MONTHS[Number(m[1]) - 1]}` : null;
@@ -33,44 +36,58 @@ export default function Rewards() {
   const giftEnabled = useCatalogStore((c) => c.giftEnabled);
   const wheelCfg = useCatalogStore((c) => c.wheel);
   const wheel = useWheel();
+  const ready = useUserReady();
   const left = Math.max(0, goal - stamps);
   const canGift = freeCoffees > 0;
   const bday = birthdayText(user.birthDate);
   const item = useLoyaltyItem();
+  // İngilizcede sayıya göre tekil/çoğul ürün adı (Türkçede hep yalın)
+  const itemN = (n) => (isEN && Number(n) !== 1 ? item.plural : item.name);
 
   return (
     <View style={styles.root}>
-      <Screen keyboard title="Ödüllerim" kicker="Huzur Kartın" header={<ScreenHeader title="Ödüllerim" />}>
+      <Screen keyboard title={t('Ödüllerim')} kicker={t('Huzur Kartın')} header={<ScreenHeader title={t('Ödüllerim')} />}>
         {/* Hero: ekrandaki tek koyu yüzey */}
-        <LinearGradient colors={gradients.forest} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, elevation.soft]} accessible accessibilityLabel={`${freeCoffees} ücretsiz ${item.name} hakkın var. Kartında ${stamps} / ${goal} yaprak; ${left} ${item.name} sonra yeni hak.`}>
+        <View style={styles.hero} accessible accessibilityLabel={t('{n} ücretsiz {item} hakkın var. Kartında {stamps} / {goal} yaprak; {left} {leftItem} sonra yeni hak.', { n: freeCoffees, item: itemN(freeCoffees), stamps, goal, left, leftItem: itemN(left) })}>
+          <LinearGradient pointerEvents="none" colors={gradients.forest} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
           <LaurelSprig size={140} color={colors.accent} opacity={0.14} style={styles.sprig} />
-          <T v="overline" style={styles.heroOverline}>{`Ücretsiz ${item.name} hakkın`}</T>
+          <T v="overline" style={styles.heroOverline}>{t('Ücretsiz {item} hakkın', { item: itemN(2) })}</T>
           <View style={styles.heroNumberRow}>
-            <T v="display" style={styles.heroNumber}>{freeCoffees}</T>
-            <T v="callout" style={styles.heroUnit}>{item.name}</T>
-            {canGift ? <Button title="Kullan" icon="qr-code" variant="inverse" small onPress={() => router.push({ pathname: '/scan', params: { mode: 'redeem' } })} style={styles.use} accessibilityHint={`Kamerayı açar; kasadaki QR'ı okutunca ücretsiz ${item.poss2} kullanılır`} /> : null}
+            {ready ? (
+              <>
+                <T v="display" style={styles.heroNumber}>{freeCoffees}</T>
+                <T v="callout" style={styles.heroUnit}>{itemN(freeCoffees)}</T>
+              </>
+            ) : (
+              <Skeleton tone="inverse" width={120} height={44} style={{ marginVertical: 6 }} />
+            )}
+            {canGift ? <Button title={t('Kullan')} icon="qr-code" variant="inverse" small onPress={() => router.push({ pathname: '/scan', params: { mode: 'redeem' } })} style={styles.use} accessibilityHint={t("Kamerayı açar; kasadaki QR'ı okutunca ücretsiz {poss2} kullanılır", { poss2: item.poss2 })} /> : null}
           </View>
           <T v="footnote" style={styles.heroText}>
-            {canGift ? `Kasadaki QR'ı "Ücretsiz kullan" ile okut; dilediğin ${item.name} bizden.` : 'Şu an kullanılabilir hakkın yok. Kartın dolunca burada görünecek.'}
+            {canGift ? t('Kasadaki QR\'ı "Ücretsiz kullan" ile okut; dilediğin {item} bizden.', { item: item.name }) : t('Şu an kullanılabilir hakkın yok. Kartın dolunca burada görünecek.')}
           </T>
           <View style={styles.heroDivider} />
           <View style={styles.heroFoot}>
             <LeafRow stamps={stamps} n={goal} />
-            <T v="caption" style={styles.heroCaption}>{left} {item.name} sonra +1</T>
+            <T v="caption" style={styles.heroCaption}>{t('{n} {item} sonra +1', { n: left, item: itemN(left) })}</T>
           </View>
-        </LinearGradient>
+        </View>
 
         {/* Günün Çarkı kuponları */}
-        <SectionHeader title="Çark kuponların" action={wheelCfg.enabled ? (wheel.ready ? 'Çarkı çevir' : 'Çarka git') : undefined} onAction={() => router.push('/wheel')} style={styles.section} />
-        {wheel.active.length ? (
+        <SectionHeader title={t('Çark kuponların')} action={wheelCfg.enabled ? (wheel.ready ? t('Çarkı çevir') : t('Çarka git')) : undefined} onAction={() => router.push('/wheel')} style={styles.section} />
+        {!ready ? (
+          <SkeletonGroup style={{ gap: space.sm, marginTop: space.sm }}>
+            <Skeleton height={96} radius={radius.lg} />
+          </SkeletonGroup>
+        ) : wheel.active.length ? (
           wheel.active.map((c) => <CouponTicket key={c.id} coupon={c} now={wheel.now} style={{ marginTop: space.sm }} />)
         ) : (
           <View style={styles.note}>
             <Icon name="ticket-percent" size={18} color={colors.accentText} />
             <T v="footnote" style={styles.noteText}>
               {wheel.ready
-                ? 'Çark hakkın hazır. Çevir, bir indirim kuponu kazan.'
-                : `Aktif kuponun yok. Yeni çark hakkın ${formatLeft(wheel.left)} sonra açılır.`}
+                ? t('Çark hakkın hazır. Çevir, bir indirim kuponu kazan.')
+                : t('Aktif kuponun yok. Yeni çark hakkın {left} sonra açılır.', { left: formatLeft(wheel.left) })}
             </T>
           </View>
         )}
@@ -78,38 +95,38 @@ export default function Rewards() {
         {/* Hediye et */}
         {giftEnabled ? (
           <>
-            <SectionHeader title={`Arkadaşına ${item.name} ısmarla`} style={styles.section} />
-            <T v="footnote" style={styles.sectionLead}>Ücretsiz {item.poss2_acc} bir arkadaşının üye numarasına gönder. Bir sonraki ziyaretinde kullanabilir.</T>
+            <SectionHeader title={t('Arkadaşına {item} ısmarla', { item: item.name })} style={styles.section} />
+            <T v="footnote" style={styles.sectionLead}>{t('Ücretsiz {poss2_acc} bir arkadaşının üye numarasına gönder. Bir sonraki ziyaretinde kullanabilir.', { poss2_acc: item.poss2_acc })}</T>
             {canGift ? (
-              <Button title={`${capTr(item.name)} hediye et`} icon="hand-heart" variant="secondary" onPress={() => router.push('/gift')} style={{ marginTop: space.md }} />
+              <Button title={t('{item} hediye et', { item: capTr(item.name) })} icon="hand-heart" variant="secondary" onPress={() => router.push('/gift')} style={{ marginTop: space.md }} />
             ) : (
               <View style={styles.note} accessibilityLiveRegion="polite">
                 <Icon name="info" size={18} color={colors.textSecondary} />
-                <T v="footnote" style={styles.noteText}>Hediye gönderebilmek için en az 1 ücretsiz {item.name} hakkın olmalı. {left} {item.name} sonra yeni hakkın tanımlanır.</T>
+                <T v="footnote" style={styles.noteText}>{t('Hediye gönderebilmek için en az 1 ücretsiz {item} hakkın olmalı. {left} {leftItem} sonra yeni hakkın tanımlanır.', { item: item.name, left, leftItem: itemN(left) })}</T>
               </View>
             )}
           </>
         ) : null}
 
         {/* Sıradakiler */}
-        <ListGroup tint="gold" title="Sıradaki ayrıcalıkların" style={styles.section}>
-          <ListRow icon="leaf" iconColor={colors.accentText} title={`${left} ${item.name} sonra 1 ${item.name}`} subtitle={`Kartında ${stamps}/${goal} yaprak var`} />
+        <ListGroup tint="gold" title={t('Sıradaki ayrıcalıkların')} style={styles.section}>
+          <ListRow icon="leaf" iconColor={colors.accentText} title={t('{left} {leftItem} sonra 1 {item}', { left, leftItem: itemN(left), item: item.name })} subtitle={t('Kartında {stamps}/{goal} yaprak var', { stamps, goal })} />
           {bday ? (
-            <ListRow icon="cake-slice" iconColor={colors.accentText} title="Doğum günü sürprizi" subtitle={`${bday} · o gün sana bir bildirim gelecek`} />
+            <ListRow icon="cake-slice" iconColor={colors.accentText} title={t('Doğum günü sürprizi')} subtitle={`${bday} · ${t('o gün sana bir bildirim gelecek')}`} />
           ) : (
-            <ListRow icon="cake-slice" iconColor={colors.accentText} title="Doğum günü sürprizi" subtitle="Doğum tarihini profiline ekle" onPress={() => router.push('/edit-profile')} />
+            <ListRow icon="cake-slice" iconColor={colors.accentText} title={t('Doğum günü sürprizi')} subtitle={t('Doğum tarihini profiline ekle')} onPress={() => router.push('/edit-profile')} />
           )}
-          <ListRow icon={tier.icon} iconColor={colors.accentText} title={`${tier.name} üye ayrıcalığı`} subtitle={tier.perk} onPress={() => router.push('/achievements')} />
+          <ListRow icon={tier.icon} iconColor={colors.accentText} title={t('{tier} üye ayrıcalığı', { tier: tier.name })} subtitle={tier.perk} onPress={() => router.push('/achievements')} />
           {nextTier ? (
-            <ListRow icon={nextTier.icon} iconColor={colors.accentText} title={`${nextTier.name} seviyesine ${Math.max(0, nextTier.min - totalCoffees)} ${item.name}`} subtitle={nextTier.perk} />
+            <ListRow icon={nextTier.icon} iconColor={colors.accentText} title={t('{tier} seviyesine {n} {item}', { tier: nextTier.name, n: Math.max(0, nextTier.min - totalCoffees), item: itemN(Math.max(0, nextTier.min - totalCoffees)) })} subtitle={nextTier.perk} />
           ) : null}
-          <ListRow icon="trophy" iconColor={colors.accentText} title="Oyun birinciliği" subtitle={prize?.title} onPress={() => router.push('/(tabs)/games')} />
+          <ListRow icon="trophy" iconColor={colors.accentText} title={t('Oyun birinciliği')} subtitle={prize?.title} onPress={() => router.push('/(tabs)/games')} />
           {wheelCfg.enabled ? (
             <ListRow
               icon="ticket-percent"
               iconColor={colors.accentText}
-              title="Günün Çarkı"
-              subtitle={wheel.ready ? `Hakkın hazır · her ${wheelCfg.cooldownHours} saatte bir` : `Yeni hak ${formatLeft(wheel.left)} sonra`}
+              title={t('Günün Çarkı')}
+              subtitle={wheel.ready ? `${t('Hakkın hazır')} · ${tp(wheelCfg.cooldownHours, 'her {n} saatte bir', 'every {n} hour', 'every {n} hours')}` : t('Yeni hak {left} sonra', { left: formatLeft(wheel.left) })}
               onPress={() => router.push('/wheel')}
             />
           ) : null}

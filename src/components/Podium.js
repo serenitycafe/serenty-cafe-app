@@ -3,20 +3,21 @@
 import { StyleSheet, View } from 'react-native';
 import { colors, fonts, radius, space } from '../theme';
 import { Avatar, Icon, T } from './ui';
+import { LOCALE, t } from '../i18n';
 
-const fmt = (n) => n.toLocaleString('tr-TR');
-const label = (r) => (r.me ? 'Sen' : r.name);
+const fmt = (n) => n.toLocaleString(LOCALE);
+const label = (r) => (r.me ? t('Sen') : r.name);
 
 // 2 – 1 – 3 kürsü
 export default function Podium({ rows }) {
   const order = [rows[1], rows[0], rows[2]].filter(Boolean);
   const STEP = { 1: space.huge, 2: space.xxxl, 3: space.xxl };
   return (
-    <View style={styles.wrap} accessibilityRole="list" accessibilityLabel="İlk üç">
+    <View style={styles.wrap} accessibilityRole="list" accessibilityLabel={t('İlk üç')}>
       {order.map((r) => {
         const first = r.rank === 1;
         return (
-          <View key={r.rank} style={styles.col} accessible accessibilityLabel={`${r.rank}. sıra, ${r.me ? 'sen' : r.name}, ${fmt(r.score)} puan`}>
+          <View key={r.rank} style={styles.col} accessible accessibilityLabel={t('{rank}. sıra, {name}, {score} puan', { rank: r.rank, name: r.me ? t('sen') : r.name, score: fmt(r.score) })}>
             <View style={styles.crownSlot}>{first ? <Icon name="crown" size={20} color={colors.accent} strokeWidth={2} /> : null}</View>
             <View style={[styles.ring, first && styles.ringFirst, r.me && styles.ringMe]}>
               <Avatar name={r.name} size={first ? 60 : 48} tone={r.me ? 'dark' : 'soft'} />
@@ -46,7 +47,7 @@ export function RankRow({ r }) {
     <View
       style={[styles.row, r.me && styles.rowMe]}
       accessible
-      accessibilityLabel={`${r.rank}. sıra, ${r.me ? 'sen' : r.name}, ${fmt(r.score)} puan`}
+      accessibilityLabel={t('{rank}. sıra, {name}, {score} puan', { rank: r.rank, name: r.me ? t('sen') : r.name, score: fmt(r.score) })}
     >
       <View style={[styles.rank, first && styles.rankFirst]}>
         <T v="subhead" style={[styles.rankText, first && { color: colors.forest }, r.me && { color: colors.primary }]}>

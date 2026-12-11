@@ -10,14 +10,15 @@ import { capTr, fillItem, useLoyaltyItem } from '../lib/loyaltyItem';
 import { formatMemberCode } from '../components/LoyaltyCard';
 import { Avatar, Button, Icon, IconBadge, PressableScale, Screen, ScreenHeader, T, TextField, haptic } from '../components/ui';
 import Celebrate from '../components/Celebrate';
+import { isEN, t } from '../i18n';
 
 const ERR = {
-  invalid: 'Üye numarası 6 haneli olmalı.',
-  not_found: 'Bu numarayla kayıtlı bir üye bulunamadı. Numarayı kontrol et.',
-  own: 'Kendi üye numarana hediye gönderemezsin.',
-  no_reward: 'Gönderebileceğin ücretsiz {urun.poss2} kalmadı.',
-  rate_limited: 'Çok fazla deneme yaptın. Biraz sonra tekrar dene.',
-  disabled: '{Urun} hediye etme şu an kapalı.',
+  invalid: t('Üye numarası 6 haneli olmalı.'),
+  not_found: t('Bu numarayla kayıtlı bir üye bulunamadı. Numarayı kontrol et.'),
+  own: t('Kendi üye numarana hediye gönderemezsin.'),
+  no_reward: t('Gönderebileceğin ücretsiz {urun.poss2} kalmadı.'),
+  rate_limited: t('Çok fazla deneme yaptın. Biraz sonra tekrar dene.'),
+  disabled: t('{Urun} hediye etme şu an kapalı.'),
 };
 
 // Ücretsiz ödül ürününü (kahve) bir arkadaşa, 6 haneli üye numarasıyla hediye etme.
@@ -27,6 +28,8 @@ export default function Gift() {
   const giftEnabled = useCatalogStore((c) => c.giftEnabled);
   const goal = useCatalogStore((c) => c.stampGoal);
   const item = useLoyaltyItem();
+  // İngilizcede sayıya göre tekil/çoğul ürün adı (Türkçede hep yalın)
+  const itemN = (n) => (isEN && Number(n) !== 1 ? item.plural : item.name);
   const [code, setCode] = useState('');
   const [error, setError] = useState(null);
   const [recipient, setRecipient] = useState(null); // { name, member_code }
@@ -51,7 +54,7 @@ export default function Gift() {
     setBusy(true);
     try {
       const r = await lookupMember(c);
-      if (!r?.ok) return fail(fillItem(ERR[r?.code], item) || 'Üye bulunamadı.');
+      if (!r?.ok) return fail(fillItem(ERR[r?.code], item) || t('Üye bulunamadı.'));
       setRecipient({ name: r.name, member_code: r.member_code });
       haptic('select');
     } catch (e) {
@@ -67,7 +70,7 @@ export default function Gift() {
     try {
       const r = await giftFreeCoffee(recipient.member_code, note.trim());
       if (!r?.ok) {
-        fail(fillItem(ERR[r?.code], item) || 'Hediye gönderilemedi.');
+        fail(fillItem(ERR[r?.code], item) || t('Hediye gönderilemedi.'));
         if (r?.code === 'not_found' || r?.code === 'own') setRecipient(null);
         return;
       }
@@ -94,25 +97,25 @@ export default function Gift() {
     <View style={{ flex: 1 }}>
       <Screen
         keyboard
-        header={<ScreenHeader title={`Arkadaşına ${item.name} gönder`} close />}
+        header={<ScreenHeader title={t('Arkadaşına {item} gönder', { item: item.name })} close />}
         footer={
           disabledAll ? null : recipient ? (
-            <Button title={`${capTr(item.acc)} gönder · ${first}`} icon="send" onPress={send} loading={busy} accessibilityHint={`Ücretsiz ${item.poss2} hediye olarak gönderilir`} />
+            <Button title={`${t('{item} gönder', { item: capTr(item.acc) })} · ${first}`} icon="send" onPress={send} loading={busy} accessibilityHint={t('Ücretsiz {poss2} hediye olarak gönderilir', { poss2: item.poss2 })} />
           ) : (
-            <Button title="Üyeyi bul" icon="search" onPress={() => lookup()} loading={busy} disabled={code.replace(/\D/g, '').length !== 6} />
+            <Button title={t('Üyeyi bul')} icon="search" onPress={() => lookup()} loading={busy} disabled={code.replace(/\D/g, '').length !== 6} />
           )
         }
       >
         <View style={styles.intro}>
           <IconBadge name="hand-heart" size={56} bg={colors.accentSoft} color={colors.accentText} radiusV={radius.lg} />
-          <T v="title" accessibilityRole="header" style={styles.title}>{`Bir ${item.name} de senden olsun`}</T>
+          <T v="title" accessibilityRole="header" style={styles.title}>{t('Bir {item} de senden olsun', { item: item.name })}</T>
           <T v="callout" style={styles.lead}>
-            Ücretsiz {item.poss2_acc} bir arkadaşına hediye et. {capTr(item.name)} arkadaşının Huzur Kartına tanımlanır; Serenity&apos;ye geldiğinde kasadaki QR&apos;ı okutarak kullanır.
+            {t("Ücretsiz {poss2_acc} bir arkadaşına hediye et. {Item} arkadaşının Huzur Kartına tanımlanır; Serenity'ye geldiğinde kasadaki QR'ı okutarak kullanır.", { poss2_acc: item.poss2_acc, Item: capTr(item.name), item: item.name })}
           </T>
           {disabledAll ? null : (
-            <View style={styles.balance} accessible accessibilityLabel={`${freeCoffees} ücretsiz ${item.poss2} var`}>
+            <View style={styles.balance} accessible accessibilityLabel={t('{n} ücretsiz {poss2} var', { n: freeCoffees, poss2: item.poss2, items: itemN(freeCoffees) })}>
               <Icon name="gift" size={15} color={colors.accentText} strokeWidth={2} />
-              <T v="subhead" style={{ color: colors.accentText }}>{freeCoffees} ücretsiz {item.poss2} var</T>
+              <T v="subhead" style={{ color: colors.accentText }}>{t('{n} ücretsiz {poss2} var', { n: freeCoffees, poss2: item.poss2, items: itemN(freeCoffees) })}</T>
             </View>
           )}
         </View>
@@ -120,13 +123,13 @@ export default function Gift() {
         {closed ? (
           <View style={styles.notice} accessible accessibilityLiveRegion="polite">
             <Icon name="info" size={20} color={colors.textSecondary} />
-            <T v="footnote" style={{ flex: 1, color: colors.text }}>{capTr(item.name)} hediye etme şu an kapalı. Ücretsiz {item.poss2_acc} kasada kendin kullanabilirsin.</T>
+            <T v="footnote" style={{ flex: 1, color: colors.text }}>{t('{Item} hediye etme şu an kapalı. Ücretsiz {poss2_acc} kasada kendin kullanabilirsin.', { Item: capTr(item.name), poss2_acc: item.poss2_acc })}</T>
           </View>
         ) : none ? (
           <View style={styles.notice} accessible accessibilityLiveRegion="polite">
             <Icon name="info" size={20} color={colors.textSecondary} />
             <T v="footnote" style={{ flex: 1, color: colors.text }}>
-              Şu an gönderebileceğin ücretsiz {item.poss2} yok. {goal} yaprak topladığında kartına bir {item.name} tanımlanır; onu buradan hediye edebilirsin.
+              {t('Şu an gönderebileceğin ücretsiz {poss2} yok. {goal} yaprak topladığında kartına bir {item} tanımlanır; onu buradan hediye edebilirsin.', { poss2: item.poss2, goal, item: item.name })}
             </T>
           </View>
         ) : null}
@@ -137,37 +140,37 @@ export default function Gift() {
               <Avatar name={recipient.name} size={48} />
               <View style={{ flex: 1 }}>
                 <T v="headline">{recipient.name}</T>
-                <T v="footnote">Üye no · {formatMemberCode(recipient.member_code)}</T>
+                <T v="footnote">{t('Üye no')} · {formatMemberCode(recipient.member_code)}</T>
               </View>
               <Icon name="badge-check" size={22} color={colors.primary} />
             </View>
             <View style={styles.lines}>
               <View style={styles.line}>
-                <T v="callout">Gönderilecek</T>
-                <T v="callout" style={styles.strong}>1 ücretsiz {item.name}</T>
+                <T v="callout">{t('Gönderilecek')}</T>
+                <T v="callout" style={styles.strong}>{t('1 ücretsiz {item}', { item: item.name })}</T>
               </View>
               <View style={styles.line}>
-                <T v="callout">Kalan hakkın</T>
-                <T v="callout" style={styles.strong}>{Math.max(0, freeCoffees - 1)} {item.name}</T>
+                <T v="callout">{t('Kalan hakkın')}</T>
+                <T v="callout" style={styles.strong}>{Math.max(0, freeCoffees - 1)} {itemN(Math.max(0, freeCoffees - 1))}</T>
               </View>
             </View>
             <TextField
-              label="Kısa bir not (isteğe bağlı)"
-              placeholder={`Bugünkü ${item.name} benden!`}
+              label={t('Kısa bir not (isteğe bağlı)')}
+              placeholder={t('Bugünkü {item} benden!', { item: item.name })}
               value={note}
               onChangeText={setNote}
               maxLength={GIFT_NOTE_MAX}
-              helper={`${note.length}/${GIFT_NOTE_MAX} · Not arkadaşının bildiriminde görünür`}
+              helper={`${note.length}/${GIFT_NOTE_MAX} · ${t('Not arkadaşının bildiriminde görünür')}`}
             />
             {error ? <T v="footnote" style={styles.err}>{error}</T> : null}
-            <Button title="Başka birine gönder" variant="tertiary" onPress={() => setRecipient(null)} disabled={busy} style={{ marginTop: space.xs }} />
+            <Button title={t('Başka birine gönder')} variant="tertiary" onPress={() => setRecipient(null)} disabled={busy} style={{ marginTop: space.xs }} />
           </View>
         ) : !disabledAll ? (
           <>
             <TextField
-              label="Arkadaşının üye numarası"
+              label={t('Arkadaşının üye numarası')}
               icon="id-card"
-              placeholder="6 haneli numara"
+              placeholder={t('6 haneli numara')}
               value={code}
               onChangeText={(v) => {
                 setCode(v.replace(/\D/g, '').slice(0, 6));
@@ -179,22 +182,22 @@ export default function Gift() {
               autoCorrect={false}
               editable={!busy}
               error={error}
-              helper="Arkadaşın üye numarasını uygulamada Kartım → Üye no bölümünde görebilir."
+              helper={t('Arkadaşın üye numarasını uygulamada Kartım → Üye no bölümünde görebilir.')}
               inputStyle={styles.codeInput}
               style={styles.field}
             />
             {giftRecipients.length ? (
               <>
-                <T v="overline" accessibilityRole="header" style={styles.groupTitle}>Son gönderdiklerin</T>
+                <T v="overline" accessibilityRole="header" style={styles.groupTitle}>{t('Son gönderdiklerin')}</T>
                 <View style={styles.group}>
                   {giftRecipients.slice(0, 5).map((m, i) => (
                     <View key={m.member_code}>
                       {i > 0 ? <View style={styles.sep} /> : null}
-                      <PressableScale onPress={() => pickRecent(m)} scaleTo={1} hapticKind="select" accessibilityLabel={`${m.name}, üye numarası ${m.member_code}`} style={styles.choice}>
+                      <PressableScale onPress={() => pickRecent(m)} scaleTo={1} hapticKind="select" accessibilityLabel={`${m.name}${t(', üye numarası {code}', { code: m.member_code })}`} style={styles.choice}>
                         <Avatar name={m.name} size={40} />
                         <View style={{ flex: 1 }}>
                           <T v="callout" style={styles.name}>{m.name}</T>
-                          <T v="caption">Üye no · {formatMemberCode(m.member_code)}</T>
+                          <T v="caption">{t('Üye no')} · {formatMemberCode(m.member_code)}</T>
                         </View>
                         <Icon name="chevron-right" size={18} color={colors.textTertiary} />
                       </PressableScale>
@@ -210,7 +213,7 @@ export default function Gift() {
       <Celebrate
         visible={!!sent}
         kind="gift"
-        text={sent ? `${sent.name} ücretsiz ${item.name} hediyesini bir sonraki ziyaretinde kullanabilir.` : undefined}
+        text={sent ? t('{name} ücretsiz {item} hediyesini bir sonraki ziyaretinde kullanabilir.', { name: sent.name, item: item.name }) : undefined}
         onClose={() => (router.canGoBack() ? router.back() : router.replace('/'))}
       />
     </View>

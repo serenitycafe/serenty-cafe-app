@@ -44,19 +44,20 @@ import { track } from '../lib/analytics';
 import { normalizeOnboarding, parseEmphasis, usePublicSetting } from '../lib/appConfig';
 import { fillItem, useLoyaltyItem } from '../lib/loyaltyItem';
 import { useAppStore } from '../state/AppState';
-import { colors, fonts } from '../theme';
+import { colors, fonts, isDark } from '../theme';
+import { t } from '../i18n';
 
 // Panel önizlemesi (.ob-phone*) ile aynı değerler.
 const OB = {
-  background: '#FFFFFF',
-  text: colors.forest, // #193B24
-  textMuted: colors.textSecondary, // #566557 — beyazda 6.2:1
+  background: colors.bg, // Luxury Dark zemin #17221B
+  text: colors.textStrong,
+  textMuted: colors.textSecondary, // koyu zeminde 7.6:1
   accent: colors.primary, // **vurgu**
   button: colors.primary,
-  buttonText: '#FFFFFF',
+  buttonText: colors.textOnPrimary,
   dotActive: colors.primary,
-  dotInactive: '#C9DCC0',
-  placeholder: '#F6F9F4',
+  dotInactive: 'rgba(247,243,234,0.22)',
+  placeholder: colors.surface,
   title: { fontSize: 26, lineHeight: 32 },
   body: { fontSize: 13, lineHeight: 18 },
   imageRatio: 0.7,
@@ -72,24 +73,24 @@ const ND = Platform.OS !== 'web';
 // Panel varsayılanlarıyla aynı (serentycafe-landing/panel SplashSettings DEFAULT_ONBOARDING).
 const DEFAULT_SLIDES = [
   {
-    title: 'Acele etmeyenler\niçin bir **köşe**',
-    text: 'Şelalelerin ve defne ağaçlarının gölgesinde; taze kahve, ev yapımı lezzetler ve seni bekleyen sakin bir masa.',
-    alt: "Harbiye'de defne ağaçları arasında Serenity Cafe",
+    title: t('Acele etmeyenler\niçin bir **köşe**'),
+    text: t('Şelalelerin ve defne ağaçlarının gölgesinde; taze kahve, ev yapımı lezzetler ve seni bekleyen sakin bir masa.'),
+    alt: t("Harbiye'de defne ağaçları arasında Serenity Cafe"),
   },
   {
-    title: 'Her fincan\n**özenle**',
-    text: 'Çekirdeklerimizi taze öğütüyor, her fincanı elde hazırlıyoruz. Serenity Latte’den defne-ıhlamura bütün menü cebinde.',
-    alt: 'Barista tezgâhında elde hazırlanan kahve',
+    title: t('Her fincan\n**özenle**'),
+    text: t('Çekirdeklerimizi taze öğütüyor, her fincanı elde hazırlıyoruz. Serenity Latte’den defne-ıhlamura bütün menü cebinde.'),
+    alt: t('Barista tezgâhında elde hazırlanan kahve'),
   },
   {
-    title: 'Her {urun}\nbir **yaprak**',
-    text: 'Kasada kartını okut, yaprakları topla. Kart dolunca bir {urun} bizden; çark ve oyunlarla çok daha fazlası.',
-    alt: 'Huzur Kartı ve kahve fincanı',
+    title: t('Her {urun}\nbir **yaprak**'),
+    text: t('Kasada kartını okut, yaprakları topla. Kart dolunca bir {urun} bizden; çark ve oyunlarla çok daha fazlası.'),
+    alt: t('Huzur Kartı ve kahve fincanı'),
   },
 ];
 // Görsel yüklenmemiş sayfada gömülü fotoğraf (panel BUNDLED_PHOTOS ile aynı sıra); yoksa logo.
 const BUNDLED = [HOME_PHOTOS.s3, HOME_PHOTOS.s1, HOME_PHOTOS.s4];
-const DEFAULT_LABELS = { swipe: 'Kaydır ve Başla', continue: 'Devam', finish: 'Başlayalım', skip: 'Atla' };
+const DEFAULT_LABELS = { swipe: t('Kaydır ve Başla'), continue: t('Devam'), finish: t('Başlayalım'), skip: t('Atla') };
 
 const plain = (s) => String(s || '').replace(/\*\*/g, '').replace(/\s*\n\s*/g, ' ');
 
@@ -201,7 +202,7 @@ export default function Onboarding() {
 
   return (
     <View style={{ flex: 1, backgroundColor: OB.background }}>
-      <StatusBar style="dark" />
+      <StatusBar style={colors.statusBar} />
       <FlatList
         ref={listRef}
         data={slides}
@@ -220,10 +221,10 @@ export default function Onboarding() {
         }}
       />
 
-      {/* Fotoğraf durum çubuğunun altına uzanır: koyu saat/pil simgeleri her fotoğrafta okunsun diye üstte ince beyaz geçiş */}
+      {/* Fotoğraf durum çubuğunun altına uzanır: saat/pil simgeleri her fotoğrafta okunsun diye üstte temaya uygun ince geçiş */}
       <LinearGradient
         pointerEvents="none"
-        colors={['rgba(255,255,255,0.85)', 'rgba(255,255,255,0)']}
+        colors={isDark ? ['rgba(15,23,18,0.7)', 'rgba(15,23,18,0)'] : ['rgba(246,242,233,0.85)', 'rgba(246,242,233,0)']}
         style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top + 28 }}
       />
 
@@ -252,7 +253,7 @@ export default function Onboarding() {
             onPress={next}
             width={contentWidth}
             reduce={reduce}
-            accessibilityHint={last ? 'Giriş ekranına geçer' : 'Sonraki sayfaya geçer'}
+            accessibilityHint={last ? t('Giriş ekranına geçer') : t('Sonraki sayfaya geçer')}
           />
         )}
       </View>
@@ -281,7 +282,7 @@ function SlideImage({ item, width, height, active, near, reduce }) {
       {item.videoUrl && near && !reduce && Platform.OS !== 'web' ? <SlideVideo url={item.videoUrl} active={active} width={width} height={height} /> : null}
       <LinearGradient
         pointerEvents="none"
-        colors={['rgba(255,255,255,0)', 'rgba(255,255,255,0.45)', 'rgba(255,255,255,0.88)', '#FFFFFF']}
+        colors={isDark ? ['rgba(23,34,27,0)', 'rgba(23,34,27,0.5)', 'rgba(23,34,27,0.9)', colors.bg] : ['rgba(246,242,233,0)', 'rgba(246,242,233,0.45)', 'rgba(246,242,233,0.88)', colors.bg]}
         locations={[0, 0.4, 0.78, 1]}
         style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: height * OB.fadeRatio }}
       />
@@ -386,7 +387,7 @@ function Dot({ active, reduce }) {
 
 function Dots({ count, index, reduce }) {
   return (
-    <View accessible accessibilityLabel={`Sayfa ${index + 1} / ${count}`} style={styles.dots}>
+    <View accessible accessibilityLabel={t('Sayfa {n} / {count}', { n: index + 1, count })} style={styles.dots}>
       {Array.from({ length: count }, (_, i) => (
         <Dot key={i} active={i === index} reduce={reduce} />
       ))}
@@ -497,7 +498,7 @@ function SwipeToStart({ label, onComplete, width, reduce }) {
       accessible
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityHint="Tanıtıma başlar"
+      accessibilityHint={t('Tanıtıma başlar')}
       accessibilityActions={[{ name: 'activate' }]}
       onAccessibilityAction={(e) => e.nativeEvent.actionName === 'activate' && doneCb.current?.()}
       style={[styles.swipe, { width }]}
@@ -527,7 +528,7 @@ const styles = StyleSheet.create({
   titleBold: { fontFamily: fonts.bold, color: OB.accent },
   body: { ...OB.body, fontFamily: fonts.regular, color: OB.textMuted, textAlign: 'center', marginTop: 12 },
 
-  skip: { position: 'absolute', paddingHorizontal: 12, paddingVertical: 4, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.85)' },
+  skip: { position: 'absolute', paddingHorizontal: 12, paddingVertical: 4, borderRadius: 999, backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.glassBorder },
   skipText: { fontSize: 13, lineHeight: 19, fontFamily: fonts.bold, color: OB.text },
 
   bottom: { position: 'absolute', alignItems: 'center' },

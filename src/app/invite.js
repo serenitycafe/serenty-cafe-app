@@ -2,21 +2,22 @@ import { useEffect, useRef, useState } from 'react';
 import { Pressable, Share, StyleSheet, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { colors, fonts, layout, radius, space } from '../theme';
-import { applyInviteCode, useApp } from '../state/AppState';
+import { applyInviteCode, useApp, useUserReady } from '../state/AppState';
 import { useCatalogStore } from '../state/catalog';
 import { errorMessage } from '../lib/api';
 import { toast } from '../lib/toast';
 import { fillItem, useLoyaltyItem } from '../lib/loyaltyItem';
-import { Avatar, Button, Icon, Screen, ScreenHeader, SectionHeader, T, TextField, haptic } from '../components/ui';
+import { Avatar, Button, Icon, Screen, ScreenHeader, SectionHeader, Skeleton, T, TextField, haptic } from '../components/ui';
+import { t, tp } from '../i18n';
 
 const SITE = (process.env.EXPO_PUBLIC_SITE_URL || 'https://serenitycafetr.com').replace(/\/$/, '');
 
 const APPLY_ERR = {
-  invalid: 'Bu davet kodu bulunamadı. Kodu kontrol et.',
-  own: 'Kendi davet kodunu giremezsin.',
-  already: 'Hesabında zaten bir davet kodu var.',
-  too_late: 'Davet kodu yalnızca üyeliğin ilk günlerinde ve ilk {urun.abl} önce girilebilir.',
-  rate_limited: 'Çok fazla deneme yaptın. Biraz sonra tekrar dene.',
+  invalid: t('Bu davet kodu bulunamadı. Kodu kontrol et.'),
+  own: t('Kendi davet kodunu giremezsin.'),
+  already: t('Hesabında zaten bir davet kodu var.'),
+  too_late: t('Davet kodu yalnızca üyeliğin ilk günlerinde ve ilk {urun.abl} önce girilebilir.'),
+  rate_limited: t('Çok fazla deneme yaptın. Biraz sonra tekrar dene.'),
 };
 
 export default function Invite() {
@@ -30,14 +31,16 @@ export default function Invite() {
   const [applying, setApplying] = useState(false);
   const timer = useRef(null);
   const code = user.inviteCode;
-  const message = `Serenity Cafe uygulamasına katıl; üye olurken davet kodumu gir, ilk ${item.loc} ikimizin kartına da ${reward} yaprak eklensin. Davet kodum: ${code}\n${SITE}/uygulama/`;
+  const ready = useUserReady();
+  const leaves = (n) => tp(n, '{n} yaprak', '{n} leaf', '{n} leaves');
+  const message = `${t('Serenity Cafe uygulamasına katıl; üye olurken davet kodumu gir, ilk {loc} ikimizin kartına da {leaves} eklensin. Davet kodum: {code}', { loc: item.loc, leaves: leaves(reward), code })}\n${SITE}/uygulama/`;
   const rewarded = invitees.filter((i) => i.rewarded).length;
   const pending = invitees.length - rewarded;
 
   const STEPS = [
-    { title: 'Kodunu paylaş', body: 'WhatsApp, Instagram ya da SMS ile arkadaşına gönder.' },
-    { title: 'Arkadaşın üye olsun', body: `Kayıt olurken (ya da üyeliğinin ilk ${referral?.windowDays ?? 14} gününde) davet kodunu girmesi yeterli.` },
-    { title: 'İkiniz de kazanın', body: `İlk ${item.loc} ikinizin kartına da ${reward} yaprak eklenir.` },
+    { title: t('Kodunu paylaş'), body: t('WhatsApp, Instagram ya da SMS ile arkadaşına gönder.') },
+    { title: t('Arkadaşın üye olsun'), body: t('Kayıt olurken (ya da üyeliğinin ilk {n} gününde) davet kodunu girmesi yeterli.', { n: referral?.windowDays ?? 14 }) },
+    { title: t('İkiniz de kazanın'), body: t('İlk {loc} ikinizin kartına da {leaves} eklenir.', { loc: item.loc, leaves: leaves(reward) }) },
   ];
 
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -51,7 +54,7 @@ export default function Invite() {
       clearTimeout(timer.current);
       timer.current = setTimeout(() => setCopied(false), 2000);
     } catch {
-      toast.error('Kopyalanamadı', 'Kodu elle seçip kopyalayabilirsin.');
+      toast.error(t('Kopyalanamadı'), t('Kodu elle seçip kopyalayabilirsin.'));
     }
   };
 
@@ -67,7 +70,7 @@ export default function Invite() {
     const c = friendCode.trim().toUpperCase();
     if (!/^SRN-[A-Z0-9]{6}$/.test(c)) {
       haptic('error');
-      setApplyErr('Davet kodu SRN-XXXXXX biçiminde olmalı.');
+      setApplyErr(t('Davet kodu SRN-XXXXXX biçiminde olmalı.'));
       return;
     }
     setApplying(true);
@@ -76,12 +79,12 @@ export default function Invite() {
       const r = await applyInviteCode(c);
       if (!r?.ok) {
         haptic('error');
-        setApplyErr(fillItem(APPLY_ERR[r?.code], item) || 'Kod uygulanamadı.');
+        setApplyErr(fillItem(APPLY_ERR[r?.code], item) || t('Kod uygulanamadı.'));
         return;
       }
       haptic('success');
       setFriendCode('');
-      toast.success('Davet kodu eklendi', `İlk ${item.loc} ikinizin kartına da ${reward} yaprak eklenecek.`);
+      toast.success(t('Davet kodu eklendi'), t('İlk {loc} ikinizin kartına da {leaves} eklenecek.', { loc: item.loc, leaves: leaves(reward) }));
     } catch (e) {
       setApplyErr(errorMessage(e));
     } finally {
@@ -90,34 +93,38 @@ export default function Invite() {
   };
 
   return (
-    <Screen header={<ScreenHeader title="Arkadaşını davet et" />}>
-      <T v="title" accessibilityRole="header" style={styles.title}>Huzuru paylaş</T>
-      <T v="callout" style={styles.lead}>Davet ettiğin her arkadaşın ilk {item.loc} ikinizin kartına da {reward} yaprak eklenir.</T>
+    <Screen header={<ScreenHeader title={t('Arkadaşını davet et')} />}>
+      <T v="title" accessibilityRole="header" style={styles.title}>{t('Huzuru paylaş')}</T>
+      <T v="callout" style={styles.lead}>{t('Davet ettiğin her arkadaşın ilk {loc} ikinizin kartına da {leaves} eklenir.', { loc: item.loc, leaves: leaves(reward) })}</T>
 
       {/* Davet kodu */}
       <View style={styles.codeBox}>
         <View style={{ flex: 1 }}>
-          <T v="overline">Davet kodun</T>
-          <T v="title" selectable style={styles.code} accessibilityLabel={`Davet kodun: ${(code || '').split('').join(' ')}`}>{code || '—'}</T>
+          <T v="overline">{t('Davet kodun')}</T>
+          {!code && !ready ? (
+            <Skeleton width={140} height={26} style={{ marginTop: 6 }} />
+          ) : (
+            <T v="title" selectable style={styles.code} accessibilityLabel={`${t('Davet kodun')}: ${(code || '').split('').join(' ')}`}>{code || '—'}</T>
+          )}
         </View>
         <Pressable
           onPress={copy}
           accessibilityRole="button"
-          accessibilityLabel={copied ? 'Kopyalandı' : 'Davet kodunu kopyala'}
+          accessibilityLabel={copied ? t('Kopyalandı') : t('Davet kodunu kopyala')}
           accessibilityLiveRegion="polite"
           hitSlop={space.xxs}
           style={[styles.copyBtn, copied && styles.copyBtnDone]}
         >
           <Icon name={copied ? 'check' : 'copy'} size={16} color={copied ? colors.textOnPrimary : colors.primary} strokeWidth={2} />
-          <T v="subhead" style={{ color: copied ? colors.textOnPrimary : colors.primary }}>{copied ? 'Kopyalandı' : 'Kopyala'}</T>
+          <T v="subhead" style={{ color: copied ? colors.textOnPrimary : colors.primary }}>{copied ? t('Kopyalandı') : t('Kopyala')}</T>
         </Pressable>
       </View>
 
-      <Button title="Davet kodunu paylaş" icon="share-2" onPress={share} style={styles.share} accessibilityHint="Paylaşım menüsünü açar" />
+      <Button title={t('Davet kodunu paylaş')} icon="share-2" onPress={share} style={styles.share} accessibilityHint={t('Paylaşım menüsünü açar')} />
 
       {/* Katılan arkadaşlar */}
       {invitees.length ? (
-        <View style={styles.friends} accessible accessibilityLabel={`${invitees.length} arkadaşın katıldı. ${rewarded} davetten toplam ${rewarded * reward} yaprak kazandın.`}>
+        <View style={styles.friends} accessible accessibilityLabel={`${tp(invitees.length, '{n} arkadaşın katıldı.', '{n} friend joined.', '{n} friends joined.')} ${t('{n} davetten toplam {leaves} kazandın.', { n: rewarded, leaves: leaves(rewarded * reward) })}`}>
           <View style={styles.avatars}>
             {invitees.slice(0, 4).map((f, i) => (
               <View key={f.member_code || i} style={[styles.avatarRing, i > 0 && styles.avatarOverlap]}>
@@ -126,8 +133,8 @@ export default function Invite() {
             ))}
           </View>
           <View style={{ flex: 1 }}>
-            <T v="callout" style={styles.strong}>{invitees.length} arkadaşın katıldı</T>
-            <T v="footnote">{pending > 0 ? `${pending} kişinin ilk ${item.poss3} bekleniyor` : `Toplam ${rewarded * reward} yaprak kazandın`}</T>
+            <T v="callout" style={styles.strong}>{tp(invitees.length, '{n} arkadaşın katıldı', '{n} friend joined', '{n} friends joined')}</T>
+            <T v="footnote">{pending > 0 ? t('{n} kişinin ilk {poss3} bekleniyor', { n: pending, poss3: item.poss3 }) : t('Toplam {leaves} kazandın', { leaves: leaves(rewarded * reward) })}</T>
           </View>
           <View style={styles.leafPill}>
             <Icon name="leaf" size={14} color={colors.accentText} strokeWidth={2} />
@@ -137,7 +144,7 @@ export default function Invite() {
       ) : (
         <View style={styles.friends}>
           <Icon name="users" size={20} color={colors.textSecondary} />
-          <T v="footnote" style={{ flex: 1 }}>Henüz davetinle katılan olmadı. Kodunu paylaş, ilk {item.loc} yaprakları kapın.</T>
+          <T v="footnote" style={{ flex: 1 }}>{t('Henüz davetinle katılan olmadı. Kodunu paylaş, ilk {loc} yaprakları kapın.', { loc: item.loc })}</T>
         </View>
       )}
 
@@ -147,7 +154,7 @@ export default function Invite() {
             <View key={f.member_code || i} style={styles.row}>
               <Avatar name={f.name} size={32} />
               <T v="callout" style={[styles.strong, { flex: 1 }]}>{f.name}</T>
-              <T v="caption" style={{ color: f.rewarded ? colors.accentText : colors.textSecondary }}>{f.rewarded ? `+${reward} yaprak` : `İlk ${item.name} bekleniyor`}</T>
+              <T v="caption" style={{ color: f.rewarded ? colors.accentText : colors.textSecondary }}>{f.rewarded ? `+${leaves(reward)}` : t('İlk {item} bekleniyor', { item: item.name })}</T>
             </View>
           ))}
         </View>
@@ -155,13 +162,13 @@ export default function Invite() {
 
       {user.canApplyInvite ? (
         <>
-          <SectionHeader title="Seni davet eden var mı?" style={styles.section} />
+          <SectionHeader title={t('Seni davet eden var mı?')} style={styles.section} />
           <TextField
-            label="Arkadaşının davet kodu"
+            label={t('Arkadaşının davet kodu')}
             icon="user-plus"
             value={friendCode}
-            onChangeText={(t) => {
-              setFriendCode(t.toUpperCase());
+            onChangeText={(x) => {
+              setFriendCode(x.toUpperCase());
               setApplyErr(null);
             }}
             placeholder="SRN-XXXXXX"
@@ -169,18 +176,18 @@ export default function Invite() {
             autoCorrect={false}
             maxLength={10}
             error={applyErr}
-            helper={`İlk ${item.abl} önce girersen ikinize de yaprak.`}
+            helper={t('İlk {abl} önce girersen ikinize de yaprak.', { abl: item.abl })}
             onSubmitEditing={apply}
           />
-          <Button title="Kodu ekle" variant="secondary" onPress={apply} loading={applying} disabled={!friendCode.trim()} style={{ marginTop: space.sm }} />
+          <Button title={t('Kodu ekle')} variant="secondary" onPress={apply} loading={applying} disabled={!friendCode.trim()} style={{ marginTop: space.sm }} />
         </>
       ) : null}
 
       {/* Nasıl çalışır: numaralı liste */}
-      <SectionHeader title="Nasıl çalışır?" style={styles.section} />
+      <SectionHeader title={t('Nasıl çalışır?')} style={styles.section} />
       <View accessibilityRole="list">
         {STEPS.map((s, i) => (
-          <View key={s.title} style={styles.step} accessible accessibilityLabel={`Adım ${i + 1}: ${s.title}. ${s.body}`}>
+          <View key={s.title} style={styles.step} accessible accessibilityLabel={`${t('Adım {n}', { n: i + 1 })}: ${s.title}. ${s.body}`}>
             <View style={styles.rail}>
               <View style={styles.num}>
                 <T v="subhead" style={{ color: colors.primary }}>{i + 1}</T>

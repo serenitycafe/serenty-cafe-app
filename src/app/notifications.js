@@ -7,6 +7,7 @@ import { toast } from '../lib/toast';
 import { fillItem } from '../lib/loyaltyItem';
 import { relTime, serverNow, useAppStore } from '../state/AppState';
 import { Button, EmptyState, Icon, IconButton, PressableScale, Screen, ScreenHeader, Skeleton, Sticky, T } from '../components/ui';
+import { t } from '../i18n';
 
 const ND = Platform.OS !== 'web';
 
@@ -63,8 +64,8 @@ function NotificationRow({ n, onOpen, onRemove, last, expanded }) {
           hapticKind="select"
           containerStyle={styles.rowMain}
           style={styles.rowInner}
-          accessibilityLabel={`${n.unread ? 'Okunmamış. ' : ''}${title}. ${n.text} ${n.time}`}
-          accessibilityHint={n.href || TARGET[n.kind] ? 'Okundu sayar ve ilgili ekranı açar' : 'Okundu sayar ve ayrıntıyı gösterir'}
+          accessibilityLabel={`${n.unread ? `${t('Okunmamış.')} ` : ''}${title}. ${n.text} ${n.time}`}
+          accessibilityHint={n.href || TARGET[n.kind] ? t('Okundu sayar ve ilgili ekranı açar') : t('Okundu sayar ve ayrıntıyı gösterir')}
           accessibilityState={{ expanded: !!expanded }}
         >
           <View style={[styles.icon, !n.unread && styles.iconRead]}>
@@ -79,11 +80,11 @@ function NotificationRow({ n, onOpen, onRemove, last, expanded }) {
             <T v="caption" style={styles.time}>{n.time}</T>
           </View>
         </PressableScale>
-        <IconButton name="x" label={`${title} bildirimini kaldır`} iconSize={18} color={colors.textTertiary} onPress={remove} style={styles.remove} />
+        <IconButton name="x" label={t('{title} bildirimini kaldır', { title })} iconSize={18} color={colors.textTertiary} onPress={remove} style={styles.remove} />
       </View>
       {expanded && n.link ? (
         <View style={styles.linkRow}>
-          <Button title="Bağlantıyı aç" icon="external-link" small variant="secondary" onPress={() => Linking.openURL(n.link).catch(() => {})} accessibilityHint="Tarayıcıda açılır" />
+          <Button title={t('Bağlantıyı aç')} icon="external-link" small variant="secondary" onPress={() => Linking.openURL(n.link).catch(() => {})} accessibilityHint={t('Tarayıcıda açılır')} />
         </View>
       ) : null}
       {!last ? <View style={styles.sep} /> : null}
@@ -180,7 +181,7 @@ export default function Notifications() {
       await rpc('mark_all_notifications_read');
     } catch {
       if (prev) update(() => prev);
-      toast.error('Kaydedilemedi', 'İnternet bağlantını kontrol et.');
+      toast.error(t('Kaydedilemedi'), t('İnternet bağlantını kontrol et.'));
     }
   };
 
@@ -189,7 +190,7 @@ export default function Notifications() {
     try {
       await rpc('hide_notification', { p_id: id });
     } catch {
-      toast.error('Silinemedi', 'İnternet bağlantını kontrol et.');
+      toast.error(t('Silinemedi'), t('İnternet bağlantını kontrol et.'));
       load();
     }
   };
@@ -207,38 +208,38 @@ export default function Notifications() {
 
   return (
     <Screen
-      title="Bildirimler"
-      kicker={unread > 0 ? `${unread} okunmamış` : 'Haberler ve hatırlatmalar'}
+      title={t('Bildirimler')}
+      kicker={unread > 0 ? t('{n} okunmamış', { n: unread }) : t('Haberler ve hatırlatmalar')}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
       header={
         <ScreenHeader
-          title="Bildirimler"
-          subtitle={unread > 0 ? `${unread} okunmamış` : undefined}
-          right={unread > 0 && items ? <IconButton name="check-check" label="Tümünü okundu say" onPress={markAllRead} color={colors.primary} variant="chip" size={40} iconSize={20} /> : null}
+          title={t('Bildirimler')}
+          subtitle={unread > 0 ? t('{n} okunmamış', { n: unread }) : undefined}
+          right={unread > 0 && items ? <IconButton name="check-check" label={t('Tümünü okundu say')} onPress={markAllRead} color={colors.primary} variant="chip" size={40} iconSize={20} /> : null}
         />
       }
     >
       {items === null ? (
         <LoadingList />
       ) : error && list.length === 0 ? (
-        <EmptyState icon="wifi-off" title="Bildirimler yüklenemedi" body="İnternet bağlantını kontrol edip tekrar dene." action="Tekrar dene" onAction={load} style={styles.empty} />
+        <EmptyState icon="wifi-off" title={t('Bildirimler yüklenemedi')} body={t('İnternet bağlantını kontrol edip tekrar dene.')} action={t('Tekrar dene')} onAction={load} style={styles.empty} />
       ) : list.length === 0 ? (
         <EmptyState
           icon="bell-off"
-          title="Bildirimin yok"
-          body="Yeni yaprak, kampanya ve ödül haberleri burada görünecek."
-          action="Ana sayfaya dön"
+          title={t('Bildirimin yok')}
+          body={t('Yeni yaprak, kampanya ve ödül haberleri burada görünecek.')}
+          action={t('Ana sayfaya dön')}
           onAction={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))}
           style={styles.empty}
         />
       ) : (
         [
-          ...groupNodes({ key: 'today', title: 'Bugün', items: today, onOpen: open, onRemove: remove, expandedId }),
-          ...groupNodes({ key: 'earlier', title: 'Daha önce', items: earlier, onOpen: open, onRemove: remove, expandedId }),
+          ...groupNodes({ key: 'today', title: t('Bugün'), items: today, onOpen: open, onRemove: remove, expandedId }),
+          ...groupNodes({ key: 'earlier', title: t('Daha önce'), items: earlier, onOpen: open, onRemove: remove, expandedId }),
           unread === 0 ? (
             <View key="all-read" style={styles.allRead} accessibilityLiveRegion="polite">
               <Icon name="circle-check" size={16} color={colors.primary} />
-              <T v="footnote">Hepsini okudun</T>
+              <T v="footnote">{t('Hepsini okudun')}</T>
             </View>
           ) : null,
         ]

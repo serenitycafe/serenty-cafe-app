@@ -15,16 +15,45 @@ import { useCallback, useMemo } from 'react';
 
 import { getPublicSetting, usePublicSetting } from './appConfig';
 import { DEFAULT_ITEM, deriveItem, fillItemWith, ITEM_SETTING_KEY } from './loyaltyItemForms';
+import { isEN } from '../i18n';
 
 export { capTr, DEFAULT_ITEM, deriveItem, ITEM_FORMS, ITEM_SETTING_KEY, lowerTr } from './loyaltyItemForms';
 
+// İngilizce arayüzde ödül ürünü: Türkçe ek biçimleri yerine tek İngilizce ad (bilinen ürünler
+// çevrilir; bilinmeyen ad olduğu gibi kalır). Tüm formlar aynı ada eşlenir, çoğul ayrıca.
+const EN_ITEMS = {
+  kahve: ['coffee', 'coffees'],
+  çay: ['tea', 'teas'],
+  bira: ['beer', 'beers'],
+  tatlı: ['dessert', 'desserts'],
+  dondurma: ['ice cream', 'ice creams'],
+  pizza: ['pizza', 'pizzas'],
+  burger: ['burger', 'burgers'],
+  hamburger: ['burger', 'burgers'],
+  kurabiye: ['cookie', 'cookies'],
+  kokteyl: ['cocktail', 'cocktails'],
+  limonata: ['lemonade', 'lemonades'],
+  smoothie: ['smoothie', 'smoothies'],
+  waffle: ['waffle', 'waffles'],
+  kruvasan: ['croissant', 'croissants'],
+};
+function toEnglish(item) {
+  const [one, many] = EN_ITEMS[item.name] || [item.name, item.name];
+  const out = { emoji: item.emoji };
+  for (const f of ITEM_FORMS_ALL) out[f] = one;
+  out.plural = many;
+  return out;
+}
+const ITEM_FORMS_ALL = ['name', 'acc', 'dat', 'loc', 'abl', 'gen', 'ins', 'plural', 'poss2', 'poss2_acc', 'poss3'];
+
 // Aynı ham değer için tek hesap (getLoyaltyItem sık çağrılır).
 let memoRaw;
-let memoItem = { ...DEFAULT_ITEM };
+let memoItem = isEN ? toEnglish(DEFAULT_ITEM) : { ...DEFAULT_ITEM };
 const fromRaw = (raw) => {
   if (raw !== memoRaw) {
     memoRaw = raw;
-    memoItem = deriveItem(raw);
+    const tr = deriveItem(raw);
+    memoItem = isEN ? toEnglish(tr) : tr;
   }
   return memoItem;
 };

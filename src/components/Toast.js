@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { toast, useToast } from '../lib/toast';
 import { colors, fonts, radius, space } from '../theme';
 import { Icon, T } from './ui';
+import { t } from '../i18n';
 
 const ND = Platform.OS !== 'web';
 
@@ -61,7 +62,7 @@ export default function Toast() {
           accessibilityRole="alert"
           accessibilityLiveRegion="polite"
           accessibilityLabel={[shown.title, shown.body].filter(Boolean).join('. ')}
-          accessibilityHint="Kapatmak için dokun"
+          accessibilityHint={t('Kapatmak için dokun')}
           style={styles.card}
         >
           <View style={[styles.disc, { backgroundColor: k.disc }]}>

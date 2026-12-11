@@ -12,6 +12,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import BlockingScreen from './BlockingScreen';
 import { reportError } from '../lib/health/telemetry';
+import { t } from '../i18n';
 
 export default function ErrorBoundary({ error, retry }) {
   useEffect(() => {
@@ -24,9 +25,9 @@ export default function ErrorBoundary({ error, retry }) {
     <SafeAreaProvider>
       <BlockingScreen
         icon="triangle-alert"
-        title="Bir şeyler ters gitti"
-        message="Beklenmeyen bir hata oluştu. Endişelenme, kartın ve yaprakların güvende. Lütfen tekrar dene."
-        actionTitle="Tekrar dene"
+        title={t('Bir şeyler ters gitti')}
+        message={t('Beklenmeyen bir hata oluştu. Endişelenme, kartın ve yaprakların güvende. Lütfen tekrar dene.')}
+        actionTitle={t('Tekrar dene')}
         onAction={() => retry?.()}
       />
     </SafeAreaProvider>

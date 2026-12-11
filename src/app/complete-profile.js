@@ -10,6 +10,7 @@ import { useAppStore } from '../state/AppState';
 import { useCatalogStore } from '../state/catalog';
 import { colors, space } from '../theme';
 import { confirm } from '../lib/confirm';
+import { isEN, t } from '../i18n';
 
 /**
  * Apple/Google ile ilk girişte ya da sözleşme sürümü değiştiğinde açılır: ad, isteğe bağlı doğum tarihi
@@ -32,16 +33,16 @@ export default function CompleteProfile() {
   const [error, setError] = useState('');
 
   const birthIso = trToIso(birth);
-  const birthError = birth.length > 0 && !birthIso ? 'GG.AA.YYYY biçiminde geçerli bir tarih gir (en az 13 yaş).' : '';
+  const birthError = birth.length > 0 && !birthIso ? t('GG.AA.YYYY biçiminde geçerli bir tarih gir (en az 13 yaş).') : '';
   const inviteNorm = invite.trim().toUpperCase();
-  const inviteError = inviteNorm && !/^SRN-[A-Z0-9]{6}$/.test(inviteNorm) ? 'Davet kodu SRN-XXXXXX biçiminde olmalı.' : '';
+  const inviteError = inviteNorm && !/^SRN-[A-Z0-9]{6}$/.test(inviteNorm) ? t('Davet kodu SRN-XXXXXX biçiminde olmalı.') : '';
   const valid = first.trim().length >= 2 && !birthError && !inviteError && accepted;
 
   const submit = async () => {
     if (busy) return;
     if (!valid) {
       haptic('error');
-      setError(!accepted ? 'Devam etmek için Kullanım Koşulları’nı onaylaman gerekiyor.' : 'Lütfen alanları kontrol et.');
+      setError(!accepted ? t('Devam etmek için Kullanım Koşulları’nı onaylaman gerekiyor.') : t('Lütfen alanları kontrol et.'));
       return;
     }
     setBusy(true);
@@ -49,7 +50,7 @@ export default function CompleteProfile() {
     try {
       const p = await completeProfile({ firstName: first.trim(), lastName: last.trim(), birthDate: birthIso, termsVersion, marketing, inviteCode: inviteNorm || undefined });
       haptic('success');
-      toast.success(`Hoş geldin, ${first.trim()}!`, 'Huzur Kartın hazır. Kasada QR okutarak yaprak toplamaya başla.');
+      toast.success(t('Hoş geldin, {name}!', { name: first.trim() }), t('Huzur Kartın hazır. Kasada QR okutarak yaprak toplamaya başla.'));
       // Profil güncellenince kök layout uygulamaya geçirir.
       useAppStore.getState().patch((s) => ({ profile: { ...s.profile, ...(p || {}) } }));
       require('../lib/session').syncUser({ force: true, quiet: true });
@@ -60,7 +61,7 @@ export default function CompleteProfile() {
         setAccepted(false);
         useCatalogStore.getState().refresh({ force: true });
       }
-      setError(e?.message || 'Kaydedilemedi.');
+      setError(e?.message || t('Kaydedilemedi.'));
     } finally {
       setBusy(false);
     }
@@ -68,10 +69,10 @@ export default function CompleteProfile() {
 
   const cancel = async () => {
     const ok = await confirm({
-      title: 'Vazgeçilsin mi?',
-      message: 'Sözleşmeyi onaylamadan devam edemezsin. Oturumun kapatılacak.',
-      confirmText: 'Çıkış yap',
-      cancelText: 'Kal',
+      title: t('Vazgeçilsin mi?'),
+      message: t('Sözleşmeyi onaylamadan devam edemezsin. Oturumun kapatılacak.'),
+      confirmText: t('Çıkış yap'),
+      cancelText: t('Kal'),
       icon: 'log-out',
     });
     if (ok) signOut();
@@ -83,36 +84,36 @@ export default function CompleteProfile() {
         <View style={styles.brandRow}>
           <Wordmark size="sm" />
         </View>
-        <T v="overline">{returning ? 'Güncelleme' : 'Son bir adım'}</T>
+        <T v="overline">{returning ? t('Güncelleme') : t('Son bir adım')}</T>
         <T v="largeTitle" accessibilityRole="header">
-          {returning ? 'Koşullarımız güncellendi' : first.trim() ? `Hoş geldin, ${first.trim().split(' ')[0]}` : 'Hoş geldin'}
+          {returning ? t('Koşullarımız güncellendi') : first.trim() ? t('Hoş geldin, {name}', { name: first.trim().split(' ')[0] }) : t('Hoş geldin')}
         </T>
         <T v="callout" style={styles.lead}>
-          {returning ? 'Devam etmeden önce güncel metinleri gözden geçirip onaylaman gerekiyor.' : 'Huzur Kartını oluşturmak için birkaç bilgi yeterli.'}
+          {returning ? t('Devam etmeden önce güncel metinleri gözden geçirip onaylaman gerekiyor.') : t('Huzur Kartını oluşturmak için birkaç bilgi yeterli.')}
         </T>
 
         {!returning ? (
           <>
             <View style={styles.row}>
-              <TextField label="Ad" value={first} onChangeText={setFirst} autoComplete="given-name" maxLength={40} style={{ flex: 1 }} />
-              <TextField label="Soyad" value={last} onChangeText={setLast} autoComplete="family-name" maxLength={40} style={{ flex: 1 }} />
+              <TextField label={t('Ad')} value={first} onChangeText={setFirst} autoComplete="given-name" maxLength={40} style={{ flex: 1 }} />
+              <TextField label={t('Soyad')} value={last} onChangeText={setLast} autoComplete="family-name" maxLength={40} style={{ flex: 1 }} />
             </View>
             <TextField
-              label="Doğum tarihi (isteğe bağlı)"
+              label={t('Doğum tarihi (isteğe bağlı)')}
               icon="cake"
               value={birth}
-              onChangeText={(t) => setBirth(maskDate(t))}
-              placeholder="GG.AA.YYYY"
+              onChangeText={(v) => setBirth(maskDate(v))}
+              placeholder={t('GG.AA.YYYY')}
               keyboardType="number-pad"
               maxLength={10}
               error={birthError}
               style={styles.field}
             />
             <TextField
-              label="Davet kodu (isteğe bağlı)"
+              label={t('Davet kodu (isteğe bağlı)')}
               icon="user-plus"
               value={invite}
-              onChangeText={(t) => setInvite(t.toUpperCase())}
+              onChangeText={(v) => setInvite(v.toUpperCase())}
               placeholder="SRN-XXXXXX"
               autoCapitalize="characters"
               autoCorrect={false}
@@ -124,23 +125,25 @@ export default function CompleteProfile() {
         ) : null}
 
         <View style={styles.checks}>
-          <Checkbox value={accepted} onChange={setAccepted} accessibilityLabel="Kullanım Koşulları'nı kabul ediyorum, KVKK Aydınlatma Metni'ni okudum. Zorunlu.">
+          <Checkbox value={accepted} onChange={setAccepted} accessibilityLabel={t("Kullanım Koşulları'nı kabul ediyorum, KVKK Aydınlatma Metni'ni okudum. Zorunlu.")}>
             <T v="footnote" style={{ color: colors.text }}>
-              <LegalLink slug="kullanim-kosullari">Kullanım Koşulları</LegalLink>’nı okudum, kabul ediyorum.{' '}
-              <LegalLink slug="kvkk-aydinlatma-metni">KVKK Aydınlatma Metni</LegalLink>’ni ve{' '}
-              <LegalLink slug="gizlilik-politikasi">Gizlilik Politikası</LegalLink>’nı okudum. (Zorunlu, en az 13 yaşındayım.)
+              {isEN ? 'I have read and accept the ' : null}
+              <LegalLink slug="kullanim-kosullari">{t('Kullanım Koşulları')}</LegalLink>{t('’nı okudum, kabul ediyorum.')}{' '}
+              <LegalLink slug="kvkk-aydinlatma-metni">{t('KVKK Aydınlatma Metni')}</LegalLink>{t('’ni ve')}{' '}
+              <LegalLink slug="gizlilik-politikasi">{t('Gizlilik Politikası')}</LegalLink>{t('’nı okudum. (Zorunlu, en az 13 yaşındayım.)')}
             </T>
           </Checkbox>
-          <Checkbox value={marketing} onChange={setMarketing} accessibilityLabel="Kampanya bildirimleri almak istiyorum. İsteğe bağlı.">
+          <Checkbox value={marketing} onChange={setMarketing} accessibilityLabel={t('Kampanya bildirimleri almak istiyorum. İsteğe bağlı.')}>
             <T v="footnote" style={{ color: colors.text }}>
-              <LegalLink slug="acik-riza-metni">Açık Rıza Metni</LegalLink> kapsamında kampanya ve fırsat bildirimleri almak istiyorum. (İsteğe bağlı)
+              {isEN ? 'I’d like to receive campaign and offer notifications under the ' : null}
+              <LegalLink slug="acik-riza-metni">{t('Açık Rıza Metni')}</LegalLink>{t(' kapsamında kampanya ve fırsat bildirimleri almak istiyorum. (İsteğe bağlı)')}
             </T>
           </Checkbox>
         </View>
 
         <ErrorNote>{error}</ErrorNote>
-        <Button title="Devam et" onPress={submit} loading={busy} style={styles.primary} />
-        <Button title="Vazgeç ve çıkış yap" variant="tertiary" onPress={cancel} disabled={busy} style={{ marginTop: space.sm }} />
+        <Button title={t('Devam et')} onPress={submit} loading={busy} style={styles.primary} />
+        <Button title={t('Vazgeç ve çıkış yap')} variant="tertiary" onPress={cancel} disabled={busy} style={{ marginTop: space.sm }} />
       </View>
     </Screen>
   );

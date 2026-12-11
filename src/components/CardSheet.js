@@ -14,6 +14,7 @@ import { useApp } from '../state/AppState';
 import { useCatalogStore } from '../state/catalog';
 import { formatMemberCode } from './LoyaltyCard';
 import { Icon, IconButton, PressableScale, ProgressBar, T, haptic, useResponsive } from './ui';
+import { t } from '../i18n';
 
 const ND = Platform.OS !== 'web';
 const SHEET_MAX = 520; // tablette sayfa genişliği
@@ -37,7 +38,7 @@ export function useReduceMotion() {
 
 const TONES = {
   // ana eylem: dolu yeşil satır
-  primary: { bg: colors.primary, border: colors.primary, tile: 'rgba(247,243,234,0.16)', icon: colors.cream, title: colors.cream, body: colors.primarySoft, chevron: colors.cream },
+  primary: { bg: colors.primary, border: colors.primary, tile: 'rgba(23,34,27,0.14)', icon: colors.textOnPrimary, title: colors.textOnPrimary, body: 'rgba(23,34,27,0.78)', chevron: colors.textOnPrimary },
   default: { bg: colors.surface, border: colors.hairline, tile: colors.primarySoft, icon: colors.primary, title: colors.textStrong, body: colors.textSecondary, chevron: colors.textTertiary },
   // ödül: altın vurgu (gold yalnızca dolgu, metin accentText)
   gold: { bg: colors.accentSoft, border: colors.accent, tile: colors.accent, icon: colors.forest, title: colors.textStrong, body: colors.accentText, chevron: colors.accentText },
@@ -45,7 +46,7 @@ const TONES = {
 };
 
 function Option({ icon, title, body, onPress, tone = 'default', disabled, badge, hint }) {
-  const t = TONES[disabled ? 'disabled' : tone];
+  const c = TONES[disabled ? 'disabled' : tone];
   return (
     <PressableScale
       onPress={onPress}
@@ -54,10 +55,10 @@ function Option({ icon, title, body, onPress, tone = 'default', disabled, badge,
       hapticKind="light"
       accessibilityLabel={`${title}. ${body}`}
       accessibilityHint={disabled ? undefined : hint}
-      style={[styles.option, { backgroundColor: t.bg, borderColor: t.border }]}
+      style={[styles.option, { backgroundColor: c.bg, borderColor: c.border }]}
     >
-      <View style={[styles.tile, { backgroundColor: t.tile }]}>
-        <Icon name={icon} size={24} color={t.icon} strokeWidth={1.9} />
+      <View style={[styles.tile, { backgroundColor: c.tile }]}>
+        <Icon name={icon} size={24} color={c.icon} strokeWidth={1.9} />
         {badge ? (
           <View style={styles.badge} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             <T v="caption" maxFontSizeMultiplier={1} style={styles.badgeText}>{badge}</T>
@@ -65,10 +66,10 @@ function Option({ icon, title, body, onPress, tone = 'default', disabled, badge,
         ) : null}
       </View>
       <View style={styles.optionText}>
-        <T v="headline" style={[styles.optionTitle, { color: t.title }]}>{title}</T>
-        <T v="footnote" style={{ color: t.body, marginTop: 2 }}>{body}</T>
+        <T v="headline" style={[styles.optionTitle, { color: c.title }]}>{title}</T>
+        <T v="footnote" style={{ color: c.body, marginTop: 2 }}>{body}</T>
       </View>
-      {disabled ? <Icon name="lock" size={18} color={colors.textTertiary} /> : <Icon name="chevron-right" size={20} color={t.chevron} />}
+      {disabled ? <Icon name="lock" size={18} color={colors.textTertiary} /> : <Icon name="chevron-right" size={20} color={c.chevron} />}
     </PressableScale>
   );
 }
@@ -118,7 +119,7 @@ export default function CardSheet({ visible, onClose }) {
       haptic('select');
       Animated.timing(p, { toValue: 1, duration: reduce ? motion.fast : 320, easing: Easing.out(Easing.cubic), useNativeDriver: ND }).start();
       AccessibilityInfo.announceForAccessibility?.(
-        `Kartım seçenekleri açıldı. ${stamps} / ${max} yaprak.${freeCoffees > 0 ? ` ${freeCoffees} ücretsiz ${item.poss2} var.` : ''}`,
+        `${t('Kartım seçenekleri açıldı. {stamps} / {max} yaprak.', { stamps, max })}${freeCoffees > 0 ? ` ${t('{n} ücretsiz {poss2} var.', { n: freeCoffees, poss2: item.poss2, items: freeCoffees === 1 ? item.name : item.plural })}` : ''}`,
       );
     } else if (mounted && !closing.current) {
       dismiss();
@@ -173,17 +174,17 @@ export default function CardSheet({ visible, onClose }) {
 
             <View style={styles.head}>
               <View style={{ flex: 1 }}>
-                <T v="overline">Huzur Kartım</T>
-                <T v="title" accessibilityRole="header" style={{ marginTop: 2 }}>Ne yapmak istersin?</T>
+                <T v="overline">{t('Huzur Kartım')}</T>
+                <T v="title" accessibilityRole="header" style={{ marginTop: 2 }}>{t('Ne yapmak istersin?')}</T>
               </View>
-              <IconButton name="x" label="Kapat" variant="soft" iconSize={20} onPress={() => dismiss()} />
+              <IconButton name="x" label={t('Kapat')} variant="soft" iconSize={20} onPress={() => dismiss()} />
             </View>
 
-            <View style={styles.progress} accessible accessibilityLabel={`${stamps} / ${max} yaprak. ${left} ${item.name} sonra bir ${item.name} bizden.`}>
+            <View style={styles.progress} accessible accessibilityLabel={t('{stamps} / {max} yaprak. {left} {name} sonra bir {name} bizden.', { stamps, max, left, name: item.name, items: left === 1 ? item.name : item.plural })}>
               <View style={styles.progressRow}>
                 <Icon name="leaf" size={16} color={colors.accentText} fill={colors.accent} />
-                <T v="subhead" style={{ color: colors.textStrong }}>{stamps} / {max} yaprak</T>
-                <T v="footnote" style={{ flex: 1 }} numberOfLines={2}>· {left} {item.name} sonra bir {item.name} bizden</T>
+                <T v="subhead" style={{ color: colors.textStrong }}>{t('{stamps} / {max} yaprak', { stamps, max })}</T>
+                <T v="footnote" style={{ flex: 1 }} numberOfLines={2}>· {t('{left} {name} sonra bir {name} bizden', { left, name: item.name, items: left === 1 ? item.name : item.plural })}</T>
               </View>
               <ProgressBar value={stamps / max} color={colors.accent} track={colors.surfaceOat} style={{ marginTop: space.xs }} />
             </View>
@@ -192,28 +193,28 @@ export default function CardSheet({ visible, onClose }) {
               <Option
                 tone="primary"
                 icon="scan-qr-code"
-                title="QR okut"
-                body="Kasadaki kodu okut, yaprağını kazan"
-                hint="Kamerayı açar; QR okununca kartına 1 yaprak eklenir"
+                title={t('QR okut')}
+                body={t('Kasadaki kodu okut, yaprağını kazan')}
+                hint={t('Kamerayı açar; QR okununca kartına 1 yaprak eklenir')}
                 onPress={go(() => router.push('/scan'))}
               />
               {freeCoffees > 0 ? (
                 <Option
                   tone="gold"
                   icon="gift"
-                  title={`Ücretsiz ${item.name} kullan`}
+                  title={t('Ücretsiz {name} kullan', { name: item.name })}
                   badge={freeCoffees}
-                  body={`${freeCoffees} ${item.poss2} hazır, kasadaki QR'ı okut`}
-                  hint={`Kamerayı açar; QR okununca ücretsiz ${item.poss2} kullanılır`}
+                  body={t("{n} {poss2} hazır, kasadaki QR'ı okut", { n: freeCoffees, poss2: item.poss2, items: freeCoffees === 1 ? item.name : item.plural })}
+                  hint={t('Kamerayı açar; QR okununca ücretsiz {poss2} kullanılır', { poss2: item.poss2 })}
                   onPress={go(() => router.push({ pathname: '/scan', params: { mode: 'redeem' } }))}
                 />
               ) : null}
               {giftEnabled ? (
                 <Option
                   icon="hand-heart"
-                  title="Arkadaşına gönder"
-                  body={freeCoffees > 0 ? `Ücretsiz ${item.poss2_acc} bir arkadaşına hediye et` : `Ücretsiz ${item.poss2} olduğunda gönderebilirsin`}
-                  hint="Hediye ekranını açar"
+                  title={t('Arkadaşına gönder')}
+                  body={freeCoffees > 0 ? t('Ücretsiz {poss2_acc} bir arkadaşına hediye et', { poss2_acc: item.poss2_acc }) : t('Ücretsiz {poss2} olduğunda gönderebilirsin', { poss2: item.poss2 })}
+                  hint={t('Hediye ekranını açar')}
                   disabled={freeCoffees <= 0}
                   onPress={go(() => router.push('/gift'))}
                 />
@@ -228,19 +229,21 @@ export default function CardSheet({ visible, onClose }) {
                 }}
                 accessibilityRole="button"
                 accessibilityState={{ expanded: showCode }}
-                accessibilityLabel={`Üye numaram ${user.memberCode.split('').join(' ')}. ${showCode ? 'Kodu gizle' : 'Kasada göstermek için kodu aç'}`}
+                accessibilityLabel={`${t('Üye numaram {code}.', { code: user.memberCode.split('').join(' ') })} ${showCode ? t('Kodu gizle') : t('Kasada göstermek için kodu aç')}`}
                 style={styles.member}
               >
                 <View style={styles.memberRow}>
                   <Icon name="id-card" size={18} color={colors.primary} />
-                  <T v="subhead" style={{ flex: 1, color: colors.textStrong }}>Üye no · {formatMemberCode(user.memberCode)}</T>
-                  <T v="footnote" style={{ color: colors.primary }}>{showCode ? 'Gizle' : 'Kodu göster'}</T>
+                  <T v="subhead" style={{ flex: 1, color: colors.textStrong }}>{t('Üye no · {code}', { code: formatMemberCode(user.memberCode) })}</T>
+                  <T v="footnote" style={{ color: colors.primary }}>{showCode ? t('Gizle') : t('Kodu göster')}</T>
                 </View>
                 {showCode ? (
                   <View style={styles.memberQr}>
-                    <QRCode value={user.memberCode} size={150} color={colors.forest} backgroundColor={colors.surface} />
+                    <View style={styles.qrPaper}>
+                      <QRCode value={user.memberCode} size={150} color="#17221B" backgroundColor="#FFFFFF" />
+                    </View>
                     <T v="caption" style={{ textAlign: 'center', marginTop: space.xs }}>
-                      Telefonun QR okutamıyorsa kasiyere bu kodu göster; üye numaranla yaprağını işlesin.
+                      {t('Telefonun QR okutamıyorsa kasiyere bu kodu göster; üye numaranla yaprağını işlesin.')}
                     </T>
                   </View>
                 ) : null}
@@ -273,6 +276,7 @@ const styles = StyleSheet.create({
   options: { gap: space.xs, marginTop: space.md },
   member: { marginTop: space.sm, padding: space.md, borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hairline },
   memberRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  qrPaper: { padding: 12, borderRadius: radius.md, backgroundColor: '#FFFFFF', alignSelf: 'center' },
   memberQr: { alignItems: 'center', marginTop: space.md },
   option: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 76, paddingVertical: space.sm, paddingHorizontal: space.md, borderRadius: radius.lg, borderWidth: 1 },
   tile: { width: 48, height: 48, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },

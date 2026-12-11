@@ -5,6 +5,7 @@ import { track } from '../lib/analytics';
 import { MESSAGES } from '../lib/api';
 import { signOut } from '../lib/session';
 import { functionUrl, SUPABASE_ANON_KEY, supabase } from '../lib/supabase';
+import { t } from '../i18n';
 
 export class AccountError extends Error {
   constructor(code, message) {
@@ -28,8 +29,8 @@ export async function deleteAccount() {
   } catch {
     throw new AccountError('network', MESSAGES.network);
   }
-  if (json?.code === 'admin_account') throw new AccountError('admin_account', 'Yönetici hesapları uygulamadan silinemez. Lütfen panel yöneticisiyle iletişime geçin.');
-  if (!res.ok || !json?.ok) throw new AccountError(json?.code ?? 'server', 'Hesabın şu an silinemedi. Birazdan tekrar dener misin?');
+  if (json?.code === 'admin_account') throw new AccountError('admin_account', t('Yönetici hesapları uygulamadan silinemez. Lütfen panel yöneticisiyle iletişime geçin.'));
+  if (!res.ok || !json?.ok) throw new AccountError(json?.code ?? 'server', t('Hesabın şu an silinemedi. Birazdan tekrar dener misin?'));
   // Sunucuda kullanıcı silindi; yalnızca yerel oturum ve veriler temizlenir.
   await signOut({ remote: false });
   return true;

@@ -5,6 +5,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import { colors, fonts, radius, space } from '../theme';
 import { Icon, PressableScale, T, haptic } from './ui';
+import { t } from '../i18n';
 
 // Marka yönergeleri: Apple düğmesi siyah, Google düğmesi beyaz + çok renkli "G". Bu iki renk
 // tasarım sistemi dışıdır ve yalnızca bu düğmelerde kullanılır.
@@ -25,7 +26,7 @@ export function GoogleLogo({ size = 20 }) {
 /** Apple / Google ile devam et — eşit boy, logo solda, metin ortada (Apple HIG). */
 export function SocialButton({ provider, onPress, loading, disabled }) {
   const apple = provider === 'apple';
-  const label = apple ? 'Apple ile devam et' : 'Google ile devam et';
+  const label = apple ? t('Apple ile devam et') : t('Google ile devam et');
   const fg = apple ? colors.white : colors.text;
   return (
     <PressableScale
@@ -47,7 +48,7 @@ export function SocialButton({ provider, onPress, loading, disabled }) {
 }
 
 /** "veya" ayıracı */
-export function OrDivider({ label = 'veya', style }) {
+export function OrDivider({ label = t('veya'), style }) {
   return (
     <View style={[styles.or, style]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <View style={styles.orLine} />

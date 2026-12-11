@@ -16,6 +16,7 @@ import { track } from '../../lib/analytics';
 import { DEFAULT_QUESTION, EVT, parseInline, relatedPosts, useJournalReadSession } from '../../lib/journal';
 import Comments from '../../components/journal/Comments';
 import { Avatar, EmptyState, Icon, IconButton, LaurelSprig, Photo, PressableScale, Screen, ScreenHeader, Scrim, T, Wordmark, useResponsive } from '../../components/ui';
+import { t, tp } from '../../i18n';
 
 const READ_WIDTH = 600;
 const SEP = StyleSheet.hairlineWidth * 2;
@@ -43,7 +44,7 @@ function Block({ b, width }) {
   if (b.h) return <T v="headline" accessibilityRole="header" style={styles.h}>{b.h}</T>;
   if (b.quote)
     return (
-      <View style={styles.quote} accessible accessibilityLabel={`Alıntı: ${b.quote}`}>
+      <View style={styles.quote} accessible accessibilityLabel={t('Alıntı: {quote}', { quote: b.quote })}>
         <T v="quote">“{b.quote}”</T>
       </View>
     );
@@ -74,15 +75,15 @@ function Related({ p }) {
       onPress={() => router.replace({ pathname: '/blog/[id]', params: { id: p.id, from: 'related' } })}
       scaleTo={0.99}
       hapticKind="select"
-      accessibilityLabel={`${p.category}. ${p.title}. ${p.minutes} dakikalık okuma.`}
-      accessibilityHint="Yazıyı açar"
+      accessibilityLabel={`${p.category}. ${p.title}. ${tp(p.minutes, '{n} dakikalık okuma.', '{n}-minute read.', '{n}-minute read.')}`}
+      accessibilityHint={t('Yazıyı açar')}
       style={styles.related}
     >
       <Photo source={imageSource(p)} rounded="sm" style={styles.relatedThumb} />
       <View style={{ flex: 1 }}>
         <T v="overline" style={{ color: colors.accentText }}>{p.category}</T>
         <T v="callout" numberOfLines={2} style={{ fontFamily: fonts.semibold, color: colors.textStrong, marginTop: 2 }}>{p.title}</T>
-        <T v="caption" style={{ marginTop: 2 }}>{p.minutes} dk okuma</T>
+        <T v="caption" style={{ marginTop: 2 }}>{t('{n} dk okuma', { n: p.minutes })}</T>
       </View>
     </PressableScale>
   );
@@ -117,7 +118,7 @@ export default function BlogPost() {
   if (!p) {
     return (
       <Screen header={<ScreenHeader title="Serenity Journal" />}>
-        <EmptyState icon="file-text" title="Yazı bulunamadı" body="Bu yazı yayından kaldırılmış olabilir." action="Ana sayfaya dön" onAction={() => router.replace('/')} />
+        <EmptyState icon="file-text" title={t('Yazı bulunamadı')} body={t('Bu yazı yayından kaldırılmış olabilir.')} action={t('Ana sayfaya dön')} onAction={() => router.replace('/')} />
       </Screen>
     );
   }
@@ -139,7 +140,7 @@ export default function BlogPost() {
       >
         <Photo
           source={imageSource(p)}
-          accessibilityLabel={`Kapak fotoğrafı: ${p.title}`}
+          accessibilityLabel={t('Kapak fotoğrafı: {title}', { title: p.title })}
           style={[isTablet ? styles.heroTablet : styles.hero, { height: heroH }]}
         >
           {!isTablet ? <Scrim position="top" /> : null}
@@ -150,12 +151,12 @@ export default function BlogPost() {
             <T v="overline" style={{ color: colors.accentText }}>{p.category}</T>
             <View style={styles.metaDot} />
             <Icon name="clock" size={13} color={colors.textSecondary} />
-            <T v="caption">{p.minutes} dk okuma</T>
+            <T v="caption">{t('{n} dk okuma', { n: p.minutes })}</T>
           </View>
           <T v="largeTitle" accessibilityRole="header" style={styles.title}>{p.title}</T>
           <T v="body" style={styles.lede}>{p.excerpt}</T>
 
-          <View style={styles.byline} accessible accessibilityLabel={`Yazan: ${p.author}${p.role ? `, ${p.role}` : ''}. ${p.date || ''}`}>
+          <View style={styles.byline} accessible accessibilityLabel={`${t('Yazan: {author}', { author: p.author })}${p.role ? `, ${p.role}` : ''}. ${p.date || ''}`}>
             <Avatar name={p.author} size={40} />
             <View style={{ flex: 1 }}>
               <T v="subhead" style={{ color: colors.textStrong }}>{p.author}</T>
@@ -186,7 +187,7 @@ export default function BlogPost() {
             <Comments postId={p.id} question={p.question?.trim() || DEFAULT_QUESTION} />
           </View>
 
-          {related.length ? <T v="overline" accessibilityRole="header" style={styles.moreTitle}>Journal'dan</T> : null}
+          {related.length ? <T v="overline" accessibilityRole="header" style={styles.moreTitle}>{t("Journal'dan")}</T> : null}
           {related.map((r) => (
             <Related key={r.id} p={r} />
           ))}
@@ -194,7 +195,7 @@ export default function BlogPost() {
       </Screen>
 
       <View style={[styles.float, { top: insets.top + space.xs }]} pointerEvents="box-none">
-        <IconButton name="chevron-left" label="Geri" variant="glass" iconSize={24} onPress={back} />
+        <IconButton name="chevron-left" label={t('Geri')} variant="glass" iconSize={24} onPress={back} />
       </View>
     </View>
   );

@@ -14,22 +14,23 @@ import { Confetti } from '../components/Celebrate';
 import { useReduceMotion } from '../components/CardSheet';
 import Wheel, { TONES, useWheelPrizes } from '../components/Wheel';
 import CouponTicket, { couponCode, couponPrize } from '../components/CouponTicket';
+import { t, tp } from '../i18n';
 
 const ND = Platform.OS !== 'web';
 
 function validText(c) {
   const d = Math.round((c.expiresAt - c.wonAt) / 86400000);
-  return d >= 1 ? `${d} gün geçerli` : 'Bugün geçerli';
+  return d >= 1 ? tp(d, '{n} gün geçerli', 'Valid for {n} day', 'Valid for {n} days') : t('Bugün geçerli');
 }
 
 function Result({ coupon, onClose }) {
   const { width } = useWindowDimensions();
   const s = useRef(new Animated.Value(0)).current;
-  const p = couponPrize(coupon) || { title: 'İndirim kuponu', value: '%', icon: 'ticket-percent', tone: 'cream', detail: '' };
-  const t = TONES[p.tone] || TONES.cream;
+  const p = couponPrize(coupon) || { title: t('İndirim kuponu'), value: '%', icon: 'ticket-percent', tone: 'cream', detail: '' };
+  const tone = TONES[p.tone] || TONES.cream;
   useEffect(() => {
     Animated.spring(s, { toValue: 1, useNativeDriver: ND, speed: 14, bounciness: 8 }).start();
-    AccessibilityInfo.announceForAccessibility?.(`Tebrikler. ${p.title} kazandın. ${validText(coupon)}.`);
+    AccessibilityInfo.announceForAccessibility?.(t('Tebrikler. {title} kazandın. {valid}.', { title: p.title, valid: validText(coupon) }));
   }, [s, p.title, coupon]);
   return (
     <View style={styles.back} accessibilityViewIsModal>
@@ -44,11 +45,11 @@ function Result({ coupon, onClose }) {
           },
         ]}
       >
-        <View style={[styles.cardTop, { backgroundColor: p.tone === 'cream' ? colors.accentSoft : t.bg }]}>
-          <Text maxFontSizeMultiplier={1.2} style={[styles.cardOver, { color: p.tone === 'cream' ? colors.accentText : t.sub }]}>TEBRİKLER, KAZANDIN</Text>
+        <View style={[styles.cardTop, { backgroundColor: p.tone === 'cream' ? colors.accentSoft : tone.bg }]}>
+          <Text maxFontSizeMultiplier={1.2} style={[styles.cardOver, { color: p.tone === 'cream' ? colors.accentText : tone.sub }]}>{t('TEBRİKLER, KAZANDIN')}</Text>
           <View style={styles.cardValueRow}>
-            <Icon name={p.icon} size={34} color={p.tone === 'cream' ? colors.forest : t.fg} strokeWidth={1.9} />
-            <Text maxFontSizeMultiplier={1.2} style={[styles.cardValue, { color: p.tone === 'cream' ? colors.forest : t.fg }]}>{p.value}</Text>
+            <Icon name={p.icon} size={34} color={p.tone === 'cream' ? colors.forest : tone.fg} strokeWidth={1.9} />
+            <Text maxFontSizeMultiplier={1.2} style={[styles.cardValue, { color: p.tone === 'cream' ? colors.forest : tone.fg }]}>{p.value}</Text>
           </View>
         </View>
         <View style={styles.cardCut}>
@@ -63,9 +64,9 @@ function Result({ coupon, onClose }) {
             <Text maxFontSizeMultiplier={1.3} style={styles.code}>{couponCode(coupon)}</Text>
             <Text maxFontSizeMultiplier={1.3} style={styles.codeNote}>{validText(coupon)}</Text>
           </View>
-          <T v="caption" style={{ textAlign: 'center', marginTop: space.sm }}>Kuponun Ödüllerim'e eklendi. Kasadaki QR'ı okutarak kullan.</T>
+          <T v="caption" style={{ textAlign: 'center', marginTop: space.sm }}>{t("Kuponun Ödüllerim'e eklendi. Kasadaki QR'ı okutarak kullan.")}</T>
           <Button
-            title="Hemen kullan"
+            title={t('Hemen kullan')}
             icon="scan-qr-code"
             onPress={() => {
               onClose();
@@ -73,7 +74,7 @@ function Result({ coupon, onClose }) {
             }}
             style={{ alignSelf: 'stretch', marginTop: space.lg }}
           />
-          <Button title="Sonra kullanırım" variant="tertiary" onPress={onClose} style={{ alignSelf: 'stretch', marginTop: space.xxs }} />
+          <Button title={t('Sonra kullanırım')} variant="tertiary" onPress={onClose} style={{ alignSelf: 'stretch', marginTop: space.xxs }} />
         </View>
       </Animated.View>
     </View>
@@ -118,14 +119,14 @@ export default function WheelScreen() {
       r = await spinWheel();
     } catch (e) {
       setSpinning(false);
-      toast.error('Çark çevrilemedi', errorMessage(e));
+      toast.error(t('Çark çevrilemedi'), errorMessage(e));
       return;
     }
     if (!r?.ok) {
       setSpinning(false);
       haptic('error');
-      const msg = { cooldown: 'Bugünkü hakkını kullandın. Geri sayım bitince yeniden çevirebilirsin.', disabled: 'Çark şu an kapalı.', no_prizes: 'Çarkta şu an ödül yok.' };
-      toast.info('Çevrilemedi', msg[r?.code] || 'Birazdan tekrar dener misin?');
+      const msg = { cooldown: t('Bugünkü hakkını kullandın. Geri sayım bitince yeniden çevirebilirsin.'), disabled: t('Çark şu an kapalı.'), no_prizes: t('Çarkta şu an ödül yok.') };
+      toast.info(t('Çevrilemedi'), msg[r?.code] || t('Birazdan tekrar dener misin?'));
       return;
     }
     // Yerel dilim listesinde sunucunun seçtiği ödül; katalog eskiyse sunucu index'i.
@@ -133,7 +134,7 @@ export default function WheelScreen() {
     const idx = found >= 0 ? found : Math.min(prizes.length - 1, Math.max(0, r.index || 0));
     const c = r.coupon || {};
     const coupon = { id: c.id, prizeId: c.prize_id || r.prize_id, prize: fillPrize(c.prize), wonAt: Date.parse(c.won_at) || Date.now(), expiresAt: Date.parse(c.expires_at) || Date.now() + wheelCfg.couponDays * 86400000, usedAt: null };
-    AccessibilityInfo.announceForAccessibility?.('Çark dönüyor');
+    AccessibilityInfo.announceForAccessibility?.(t('Çark dönüyor'));
     // i. dilimin ortası ibreye gelsin: dönüş ≡ −i·45° (mod 360), dilim içinde küçük sapma
     const jitter = (Math.random() - 0.5) * SLICE * 0.6;
     const cur = rotNow.current;
@@ -154,28 +155,28 @@ export default function WheelScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.forest }}>
       <ScreenStatusBar style="light" />
-      <Screen bg={colors.forest} header={<ScreenHeader title="Günün Çarkı" dark close />} contentStyle={{ alignItems: 'center' }}>
-        <Text maxFontSizeMultiplier={1.3} style={styles.over}>{wheelCfg.cooldownHours === 24 ? 'HER GÜN BİR HAK' : `HER ${wheelCfg.cooldownHours} SAATTE BİR HAK`}</Text>
-        <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={styles.title}>Çevir, indirimini kap</Text>
+      <Screen bg={colors.forest} header={<ScreenHeader title={t('Günün Çarkı')} dark close />} contentStyle={{ alignItems: 'center' }}>
+        <Text maxFontSizeMultiplier={1.3} style={styles.over}>{wheelCfg.cooldownHours === 24 ? t('HER GÜN BİR HAK') : t('HER {n} SAATTE BİR HAK', { n: wheelCfg.cooldownHours })}</Text>
+        <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" style={styles.title}>{t('Çevir, indirimini kap')}</Text>
         <Text maxFontSizeMultiplier={1.4} style={styles.sub}>
-          {enabled ? `${[...new Set(prizes.map((p) => p.label).filter(Boolean))].slice(0, 5).join(', ')} indirimleri seni bekliyor.` : 'Çark şu an kapalı. Yakında yeniden açılacak; kuponların aşağıda.'}
+          {enabled ? t('{list} indirimleri seni bekliyor.', { list: [...new Set(prizes.map((p) => p.label).filter(Boolean))].slice(0, 5).join(', ') }) : t('Çark şu an kapalı. Yakında yeniden açılacak; kuponların aşağıda.')}
         </Text>
 
         <View
           style={{ marginTop: space.xl }}
           accessible
-          accessibilityLabel={`Çark. Dilimler: ${prizes.map((p) => p.title).join(', ')}.`}
+          accessibilityLabel={t('Çark. Dilimler: {list}.', { list: prizes.map((p) => p.title).join(', ') })}
         >
           <Wheel size={size} rotation={rot}>
             <Pressable
               onPress={spin}
               disabled={!ready || spinning}
               accessibilityRole="button"
-              accessibilityLabel="Çarkı çevir"
+              accessibilityLabel={t('Çarkı çevir')}
               style={({ pressed }) => [styles.hubBtn, pressed && { opacity: 0.8 }]}
             >
               {ready && !spinning ? (
-                <Text allowFontScaling={false} style={[styles.hubText, { fontSize: size * 0.045 }]}>ÇEVİR</Text>
+                <Text allowFontScaling={false} style={[styles.hubText, { fontSize: size * 0.045 }]}>{t('ÇEVİR')}</Text>
               ) : (
                 <Icon name={spinning ? 'sparkles' : 'lock'} size={size * 0.075} color={colors.accentOnInverse} strokeWidth={1.8} />
               )}
@@ -186,48 +187,48 @@ export default function WheelScreen() {
         <View style={styles.action}>
           {!enabled ? (
             <View style={styles.timer}>
-              <Text maxFontSizeMultiplier={1.3} style={styles.timerLabel}>ÇARK KAPALI</Text>
-              <Text maxFontSizeMultiplier={1.3} style={styles.timerNote}>Yakında yeniden açılacak</Text>
+              <Text maxFontSizeMultiplier={1.3} style={styles.timerLabel}>{t('ÇARK KAPALI')}</Text>
+              <Text maxFontSizeMultiplier={1.3} style={styles.timerNote}>{t('Yakında yeniden açılacak')}</Text>
             </View>
           ) : ready || spinning ? (
             <Button
-              title={spinning ? 'Çark dönüyor…' : 'Çarkı çevir'}
+              title={spinning ? t('Çark dönüyor…') : t('Çarkı çevir')}
               icon={spinning ? undefined : 'rotate-cw'}
               variant="accent"
               onPress={spin}
               disabled={spinning}
               style={{ alignSelf: 'stretch' }}
-              accessibilityHint="Bugünkü hakkını kullanır ve bir indirim kuponu kazanırsın"
+              accessibilityHint={t('Bugünkü hakkını kullanır ve bir indirim kuponu kazanırsın')}
             />
           ) : (
             <View
               accessible
               accessibilityRole="timer"
-              accessibilityLabel={`Bugünkü hakkını kullandın. Yeni hakkın ${formatLeft(left)} sonra.`}
+              accessibilityLabel={t('Bugünkü hakkını kullandın. Yeni hakkın {left} sonra.', { left: formatLeft(left) })}
               style={styles.timer}
             >
-              <Text maxFontSizeMultiplier={1.3} style={styles.timerLabel}>YENİ HAKKIN</Text>
+              <Text maxFontSizeMultiplier={1.3} style={styles.timerLabel}>{t('YENİ HAKKIN')}</Text>
               <Text allowFontScaling={false} style={styles.timerValue}>{formatLeft(left)}</Text>
-              <Text maxFontSizeMultiplier={1.3} style={styles.timerNote}>sonra açılır · yine gel</Text>
+              <Text maxFontSizeMultiplier={1.3} style={styles.timerNote}>{t('sonra açılır · yine gel')}</Text>
             </View>
           )}
         </View>
 
         <View style={styles.coupons}>
           <View style={styles.couponsHead}>
-            <Text maxFontSizeMultiplier={1.3} style={styles.couponsTitle}>Kuponların</Text>
-            {active.length ? <Text maxFontSizeMultiplier={1.3} style={styles.couponsCount}>{active.length} aktif</Text> : null}
+            <Text maxFontSizeMultiplier={1.3} style={styles.couponsTitle}>{t('Kuponların')}</Text>
+            {active.length ? <Text maxFontSizeMultiplier={1.3} style={styles.couponsCount}>{t('{n} aktif', { n: active.length })}</Text> : null}
           </View>
           {active.length ? (
             active.map((c) => <CouponTicket key={c.id} coupon={c} now={now} dark style={{ marginTop: space.sm }} />)
           ) : (
             <View style={styles.empty}>
               <Icon name="ticket-percent" size={20} color={colors.accentOnInverse} />
-              <Text maxFontSizeMultiplier={1.4} style={styles.emptyText}>Henüz kuponun yok. Çarkı çevir, kazandığın kupon burada görünsün.</Text>
+              <Text maxFontSizeMultiplier={1.4} style={styles.emptyText}>{t('Henüz kuponun yok. Çarkı çevir, kazandığın kupon burada görünsün.')}</Text>
             </View>
           )}
           <Text maxFontSizeMultiplier={1.4} style={styles.rules}>
-            Kuponlar {wheelCfg.couponDays} gün geçerlidir, tek kullanımlıktır, nakde çevrilemez ve başka kampanyalarla birleştirilemez. Kupon kasadaki QR okutularak kullanılır.
+            {tp(wheelCfg.couponDays, 'Kuponlar {n} gün geçerlidir, tek kullanımlıktır, nakde çevrilemez ve başka kampanyalarla birleştirilemez. Kupon kasadaki QR okutularak kullanılır.', 'Coupons are valid for {n} day, single-use, have no cash value and cannot be combined with other offers. Redeem by scanning the QR at the till.', 'Coupons are valid for {n} days, single-use, have no cash value and cannot be combined with other offers. Redeem by scanning the QR at the till.')}
           </Text>
         </View>
       </Screen>
@@ -240,7 +241,7 @@ const styles = StyleSheet.create({
   over: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.4, color: colors.accentOnInverse, marginTop: space.xs, textAlign: 'center' },
   title: { fontFamily: fonts.serif, fontSize: 30, lineHeight: 36, color: colors.cream, textAlign: 'center', marginTop: space.xxs },
   sub: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 22, color: colors.textOnInverseSecondary, textAlign: 'center', marginTop: space.xs, maxWidth: 340 },
-  hubBtn: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
+  hubBtn: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   hubText: { fontFamily: fonts.extrabold, letterSpacing: 1.2, color: colors.accentOnInverse },
   action: { width: '100%', maxWidth: 380, marginTop: space.xl, minHeight: 56, justifyContent: 'center' },
   timer: { alignItems: 'center', paddingVertical: space.sm, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.hairlineInverse },
@@ -255,7 +256,7 @@ const styles = StyleSheet.create({
   emptyText: { flex: 1, fontFamily: fonts.medium, fontSize: 14, lineHeight: 20, color: colors.textOnInverseSecondary },
   rules: { fontFamily: fonts.medium, fontSize: 12, lineHeight: 17, color: colors.textOnInverseSecondary, opacity: 0.8, marginTop: space.lg },
 
-  back: { ...StyleSheet.absoluteFillObject, zIndex: 50, elevation: 50, backgroundColor: 'rgba(10,22,14,0.72)', alignItems: 'center', justifyContent: 'center' },
+  back: { ...StyleSheet.absoluteFill, zIndex: 50, elevation: 50, backgroundColor: 'rgba(10,22,14,0.72)', alignItems: 'center', justifyContent: 'center' },
   card: { backgroundColor: colors.surface, borderRadius: radius.xl, overflow: 'hidden', ...elevation.float },
   cardTop: { alignItems: 'center', paddingTop: space.lg, paddingBottom: space.md },
   cardOver: { fontFamily: fonts.extrabold, fontSize: 11, letterSpacing: 1.4 },

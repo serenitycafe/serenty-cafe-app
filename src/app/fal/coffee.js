@@ -16,12 +16,13 @@ import { errorMessage } from '../../lib/api';
 import { toast } from '../../lib/toast';
 import { Button, Icon, IconButton, PressableScale, T, haptic } from '../../components/ui';
 import { FalAnalyzing, FocusPicker, Stars3 } from '../../components/FalParts';
+import { t } from '../../i18n';
 
 const STEPS = [
-  { icon: 'coffee', text: 'Türk kahveni iç; dibinde biraz telve kalsın.' },
-  { icon: 'sparkles', text: 'Fincanı tabağa kapat, niyetini tut.' },
-  { icon: 'hourglass', text: 'Birkaç dakika soğumasını bekle, sonra fincanı aç.' },
-  { icon: 'camera', text: 'Fincanın içini aydınlık bir yerde çek.' },
+  { icon: 'coffee', text: t('Türk kahveni iç; dibinde biraz telve kalsın.') },
+  { icon: 'sparkles', text: t('Fincanı tabağa kapat, niyetini tut.') },
+  { icon: 'hourglass', text: t('Birkaç dakika soğumasını bekle, sonra fincanı aç.') },
+  { icon: 'camera', text: t('Fincanın içini aydınlık bir yerde çek.') },
 ];
 
 export default function CoffeeFal() {
@@ -42,7 +43,7 @@ export default function CoffeeFal() {
     if (!permission?.granted) {
       const r = await requestPermission();
       if (!r?.granted) {
-        toast.info('Kamera izni verilmedi', 'Fotoğrafsız da devam edebilirsin.');
+        toast.info(t('Kamera izni verilmedi'), t('Fotoğrafsız da devam edebilirsin.'));
         return;
       }
     }
@@ -58,7 +59,7 @@ export default function CoffeeFal() {
       setPhoto(pic?.uri || null);
       setStep('preview');
     } catch {
-      toast.error('Fotoğraf çekilemedi', 'Tekrar dene ya da fotoğrafsız devam et.');
+      toast.error(t('Fotoğraf çekilemedi'), t('Tekrar dene ya da fotoğrafsız devam et.'));
     } finally {
       setShooting(false);
     }
@@ -72,7 +73,7 @@ export default function CoffeeFal() {
       haptic('success');
       router.replace(`/fal/${reading.id}`);
     } catch (e) {
-      toast.error('Falına bakılamadı', errorMessage(e));
+      toast.error(t('Falına bakılamadı'), errorMessage(e));
       setStep(photo ? 'preview' : 'intro');
     }
   }
@@ -94,14 +95,14 @@ export default function CoffeeFal() {
         <ScreenStatusBar style="light" />
         {focused ? <CameraView ref={cam} style={StyleSheet.absoluteFill} facing="back" /> : null}
         <View style={[styles.camTop, { paddingTop: insets.top + space.xs }]}>
-          <IconButton name="x" label="Kameradan çık" variant="inverse" color={colors.cream} onPress={() => setStep('intro')} />
+          <IconButton name="x" label={t('Kameradan çık')} variant="inverse" color={colors.cream} onPress={() => setStep('intro')} />
         </View>
         <View pointerEvents="none" style={styles.frameWrap}>
           <View style={styles.frame} />
-          <T v="footnote" style={styles.frameHint}>Fincanın içi çerçeveye sığsın</T>
+          <T v="footnote" style={styles.frameHint}>{t('Fincanın içi çerçeveye sığsın')}</T>
         </View>
         <View style={[styles.camBottom, { paddingBottom: insets.bottom + space.lg }]}>
-          <PressableScale onPress={shoot} disabled={shooting} accessibilityLabel="Fotoğraf çek" style={styles.shutter}>
+          <PressableScale onPress={shoot} disabled={shooting} accessibilityLabel={t('Fotoğraf çek')} style={styles.shutter}>
             <View style={styles.shutterInner} />
           </PressableScale>
         </View>
@@ -115,26 +116,26 @@ export default function CoffeeFal() {
       <LinearGradient colors={gradients.espresso} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
       <Stars3 />
       <View style={styles.head}>
-        <IconButton name="x" label="Kapat" variant="inverse" color={colors.cream} onPress={close} />
-        <T v="overline" style={{ color: colors.accentOnInverse }}>Kahve falı</T>
+        <IconButton name="x" label={t('Kapat')} variant="inverse" color={colors.cream} onPress={close} />
+        <T v="overline" style={{ color: colors.accentOnInverse }}>{t('Kahve falı')}</T>
         <View style={{ width: 44 }} />
       </View>
 
       {step === 'preview' && photo ? (
         <View style={styles.body}>
           <View style={styles.photoWrap}>
-            <Image source={{ uri: photo }} style={styles.photo} resizeMode="cover" accessibilityLabel="Fincan fotoğrafın" />
+            <Image source={{ uri: photo }} style={styles.photo} resizeMode="cover" accessibilityLabel={t('Fincan fotoğrafın')} />
           </View>
-          <T v="title" style={styles.title}>Fincanın hazır</T>
-          <T v="callout" style={styles.sub}>{`${persona.name} telveye bakmaya hazır. Fotoğrafın cihazından çıkmaz.`}</T>
+          <T v="title" style={styles.title}>{t('Fincanın hazır')}</T>
+          <T v="callout" style={styles.sub}>{t('{name} telveye bakmaya hazır. Fotoğrafın cihazından çıkmaz.', { name: persona.name })}</T>
           <View style={styles.actions}>
-            <Button title="Falıma bak" icon="sparkles" variant="accent" onPress={read} />
-            <Button title="Yeniden çek" icon="camera" variant="inverse" onPress={openCamera} />
+            <Button title={t('Falıma bak')} icon="sparkles" variant="accent" onPress={read} />
+            <Button title={t('Yeniden çek')} icon="camera" variant="inverse" onPress={openCamera} />
           </View>
         </View>
       ) : (
         <View style={styles.body}>
-          <T v="title" style={styles.title}>{`${persona.name} fincanını bekliyor`}</T>
+          <T v="title" style={styles.title}>{t('{name} fincanını bekliyor', { name: persona.name })}</T>
           <T v="callout" style={styles.sub}>{persona.welcome}</T>
           <FocusPicker dark style={{ justifyContent: 'center', marginTop: space.lg }} />
           <View style={styles.steps}>
@@ -148,8 +149,8 @@ export default function CoffeeFal() {
             ))}
           </View>
           <View style={styles.actions}>
-            <Button title="Fincanı çek" icon="camera" variant="accent" onPress={openCamera} />
-            <Button title="Fotoğrafsız devam et" variant="inverse" onPress={read} />
+            <Button title={t('Fincanı çek')} icon="camera" variant="accent" onPress={openCamera} />
+            <Button title={t('Fotoğrafsız devam et')} variant="inverse" onPress={read} />
           </View>
         </View>
       )}
@@ -171,7 +172,7 @@ const styles = StyleSheet.create({
   photo: { width: '100%', height: '100%' },
 
   camTop: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: space.md },
-  frameWrap: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
+  frameWrap: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   frame: { width: 260, height: 260, borderRadius: 130, borderWidth: 2, borderColor: 'rgba(227,203,154,0.9)' },
   frameHint: { color: colors.cream, marginTop: space.md, fontFamily: fonts.semibold, backgroundColor: 'rgba(15,38,23,0.6)', paddingHorizontal: space.sm, paddingVertical: 4, borderRadius: radius.pill, overflow: 'hidden' },
   camBottom: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center' },

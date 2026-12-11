@@ -24,6 +24,8 @@ import { useAppStore } from '../state/AppState';
 import { useCatalogStore } from '../state/catalog';
 import { compareVersions, profileNeedsCompletion } from '../lib/entry';
 import { colors } from '../theme';
+import { useSystemThemeWatch } from '../lib/themeWatch';
+import { t } from '../i18n';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 configureNotifications();
@@ -65,6 +67,7 @@ export default function RootLayout() {
   const minVersion = useCatalogStore((s) => s.minVersion);
   const storeUrls = useCatalogStore((s) => s.storeUrls);
   const termsVersion = useCatalogStore((s) => s.termsVersion);
+  useSystemThemeWatch(); // tema "Sistem": telefon teması değişince öne gelişte uygula
   useScreenTracking(); // Uygulama Sağlığı: ekran izi + örneklemli geçiş süresi
 
   const ready = (fontsLoaded || !!fontError) && loaded && status !== 'loading';
@@ -107,9 +110,9 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <BlockingScreen
           icon="refresh-cw"
-          title="Güncelleme gerekli"
-          message="Serenity Cafe'nin yeni bir sürümü var. Devam etmek için uygulamayı güncelle."
-          actionTitle={url ? 'Güncelle' : undefined}
+          title={t('Güncelleme gerekli')}
+          message={t("Serenity Cafe'nin yeni bir sürümü var. Devam etmek için uygulamayı güncelle.")}
+          actionTitle={url ? t('Güncelle') : undefined}
           onAction={url ? () => Linking.openURL(url).catch(() => {}) : undefined}
         />
       </SafeAreaProvider>
@@ -120,9 +123,9 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <BlockingScreen
           icon="lock"
-          title="Hesabın devre dışı"
-          message="Bu hesap kullanıma kapatılmış. Bir hata olduğunu düşünüyorsan kasada ya da Instagram'dan bize ulaşabilirsin."
-          actionTitle="Tamam"
+          title={t('Hesabın devre dışı')}
+          message={t("Bu hesap kullanıma kapatılmış. Bir hata olduğunu düşünüyorsan kasada ya da Instagram'dan bize ulaşabilirsin.")}
+          actionTitle={t('Tamam')}
           onAction={() => useSession.setState({ disabled: false })}
         />
       </SafeAreaProvider>
@@ -134,11 +137,11 @@ export default function RootLayout() {
         {syncError ? (
           <BlockingScreen
             icon="wifi-off"
-            title="Bağlanamadık"
-            message="Hesap bilgilerin yüklenemedi. İnternet bağlantını kontrol edip tekrar dene."
-            actionTitle="Tekrar dene"
+            title={t('Bağlanamadık')}
+            message={t('Hesap bilgilerin yüklenemedi. İnternet bağlantını kontrol edip tekrar dene.')}
+            actionTitle={t('Tekrar dene')}
             onAction={() => syncUser({ force: true })}
-            secondaryTitle="Çıkış yap"
+            secondaryTitle={t('Çıkış yap')}
             onSecondary={() => signOut()}
           />
         ) : (
@@ -153,7 +156,7 @@ export default function RootLayout() {
   const appGuard = signedIn && !needsProfile;
   return (
     <SafeAreaProvider>
-      <StatusBar style="dark" />
+      <StatusBar style={colors.statusBar} />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'slide_from_right' }}>
         {/* Açılış yönlendirmesi (lib/entry): korumalı ekran kapanınca da buraya düşülür */}
         <Stack.Screen name="index" options={{ animation: 'none' }} />
@@ -165,6 +168,8 @@ export default function RootLayout() {
           <Stack.Screen name="scan" options={{ animation: 'fade', contentStyle: { backgroundColor: colors.forestDeep } }} />
           <Stack.Screen name="game/[id]" options={{ animation: 'fade', gestureEnabled: false, contentStyle: { backgroundColor: colors.forest } }} />
           <Stack.Screen name="product/[id]" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+          <Stack.Screen name="profile" />
+          <Stack.Screen name="menu" />
           <Stack.Screen name="achievements" />
           <Stack.Screen name="feedback" />
           <Stack.Screen name="history" />

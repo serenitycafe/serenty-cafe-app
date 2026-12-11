@@ -17,9 +17,10 @@ import { useGameLobby } from '../../lib/gameLobby';
 import { FalPromo } from '../../components/FalParts';
 import DailyQuests from '../../components/DailyQuests';
 import { WebViewWarmup } from '../../components/GameView';
+import { LOCALE, t, tp } from '../../i18n';
 
-const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
-const fmt = (n) => n.toLocaleString('tr-TR');
+const MONTHS = [t('Ocak'), t('Şubat'), t('Mart'), t('Nisan'), t('Mayıs'), t('Haziran'), t('Temmuz'), t('Ağustos'), t('Eylül'), t('Ekim'), t('Kasım'), t('Aralık')];
+const fmt = (n) => n.toLocaleString(LOCALE);
 const GAP = space.sm;
 const ON_ART = 'rgba(247,243,234,0.82)'; // afiş scrim'i üstünde ikincil metin (≥ 7:1)
 
@@ -67,12 +68,12 @@ function PrizeBadge({ style }) {
     <View style={[styles.badge, style]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Icon name="coffee" size={12} color={colors.forest} strokeWidth={2.2} />
       <T v="caption" numberOfLines={1} maxFontSizeMultiplier={1.2} style={styles.badgeText}>
-        {tx("1.'ye ücretsiz {urun}")}
+        {tx(t("1.'ye ücretsiz {urun}"))}
       </T>
     </View>
   );
 }
-const prizeA11y = (g) => (g.prize ? fillItem(' Bu oyunda ayın birincisi ücretsiz {urun} kazanır.') : '');
+const prizeA11y = (g) => (g.prize ? ` ${fillItem(t('Bu oyunda ayın birincisi ücretsiz {urun} kazanır.'))}` : '');
 
 function FeaturedHero({ bestScore }) {
   const { game: g, month } = useFeatured();
@@ -81,8 +82,8 @@ function FeaturedHero({ bestScore }) {
     <PressableScale
       onPress={() => router.push(`/game/${g.id}`)}
       scaleTo={0.98}
-      accessibilityLabel={`${month} ayının oyunu: ${g.name}, ${g.genre}. ${g.tagline}. ${bestScore ? `En iyi skorun ${fmt(bestScore)}` : 'Henüz oynamadın'}.${prizeA11y(g)}`}
-      accessibilityHint="Oyunu açar"
+      accessibilityLabel={`${t('{month} ayının oyunu', { month })}: ${g.name}, ${g.genre}. ${g.tagline}. ${bestScore ? t('En iyi skorun {score}', { score: fmt(bestScore) }) : t('Henüz oynamadın')}.${prizeA11y(g)}`}
+      accessibilityHint={t('Oyunu açar')}
       style={styles.hero}
     >
       <PosterArt g={g} source={GAME_POSTER_ART_WIDE[g.id]} style={styles.heroArt} />
@@ -91,7 +92,7 @@ function FeaturedHero({ bestScore }) {
         <View style={styles.heroKicker}>
           <Icon name="sparkles" size={14} color={colors.accentOnInverse} strokeWidth={2} />
           <T v="overline" style={{ color: colors.accentOnInverse }}>
-            {`Ayın oyunu · ${month}`}
+            {t('Ayın oyunu · {month}', { month })}
           </T>
         </View>
         <View style={styles.heroRow}>
@@ -100,11 +101,11 @@ function FeaturedHero({ bestScore }) {
               {g.name}
             </T>
             <T v="footnote" numberOfLines={2} style={{ color: ON_ART }}>
-              {`${g.tagline} · ${bestScore ? `En iyi ${fmt(bestScore)}` : g.genre}`}
+              {`${g.tagline} · ${bestScore ? t('En iyi {score}', { score: fmt(bestScore) }) : g.genre}`}
             </T>
           </View>
           <View style={styles.playBtn}>
-            <Icon name="play" size={20} color={colors.textStrong} fill={colors.textStrong} strokeWidth={2} />
+            <Icon name="play" size={20} color={colors.forest} fill={colors.forest} strokeWidth={2} />
           </View>
         </View>
       </View>
@@ -117,8 +118,8 @@ function PosterTile({ g, width, bestScore }) {
     <PressableScale
       onPress={() => router.push(`/game/${g.id}`)}
       scaleTo={0.97}
-      accessibilityLabel={`${g.name}, ${g.genre}. ${g.tagline}. ${bestScore ? `En iyi skorun ${fmt(bestScore)}` : 'Henüz oynamadın'}.${prizeA11y(g)}`}
-      accessibilityHint="Oyunu açar"
+      accessibilityLabel={`${g.name}, ${g.genre}. ${g.tagline}. ${bestScore ? t('En iyi skorun {score}', { score: fmt(bestScore) }) : t('Henüz oynamadın')}.${prizeA11y(g)}`}
+      accessibilityHint={t('Oyunu açar')}
       containerStyle={{ width }}
     >
       <View style={styles.tileCard}>
@@ -136,7 +137,7 @@ function PosterTile({ g, width, bestScore }) {
       <View style={styles.tileMeta} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <Icon name={bestScore ? 'trophy' : 'play'} size={14} color={bestScore ? colors.primary : colors.textSecondary} strokeWidth={2} />
         <T v="caption" numberOfLines={1} style={[styles.tileBest, !bestScore && { color: colors.textSecondary, fontFamily: fonts.medium }]}>
-          {bestScore ? `En iyi: ${fmt(bestScore)}` : 'Henüz oynamadın'}
+          {bestScore ? t('En iyi: {score}', { score: fmt(bestScore) }) : t('Henüz oynamadın')}
         </T>
       </View>
     </PressableScale>
@@ -159,8 +160,8 @@ function PrizeCard() {
     <PressableScale
       onPress={() => router.push('/leaderboard')}
       scaleTo={0.98}
-      accessibilityLabel={`${month} ödülü: ${n} oyunun her birinde ayın birincisi ${tx('ücretsiz {urun}')} kazanır. Ödüllerin dağıtımına ${daysLeft} gün kaldı.`}
-      accessibilityHint="Liderlik tablosunu açar"
+      accessibilityLabel={`${tx(t('{month} ödülü: {n} oyunun her birinde ayın birincisi ücretsiz {urun} kazanır.', { month, n }))} ${tp(daysLeft, 'Ödüllerin dağıtımına {n} gün kaldı.', '{n} day left until prizes are awarded.', '{n} days left until prizes are awarded.')}`}
+      accessibilityHint={t('Liderlik tablosunu açar')}
       style={styles.prize}
     >
       <LaurelSprig size={140} color={colors.accent} opacity={0.14} style={styles.sprig} />
@@ -173,10 +174,10 @@ function PrizeCard() {
         </View>
         <View style={{ flex: 1 }}>
           <T v="overline" numberOfLines={1} style={{ color: colors.accentOnInverse }}>
-            {`${month} ödülü · ${daysLeft} gün kaldı`}
+            {`${t('{month} ödülü', { month })} · ${tp(daysLeft, '{n} gün kaldı', '{n} day left', '{n} days left')}`}
           </T>
           <T v="headline" style={styles.prizeTitle}>
-            {tx(`${n} oyunda 1. olan {urun} kazanır`)}
+            {tx(t('{n} oyunda 1. olan {urun} kazanır', { n }))}
           </T>
           <T v="footnote" style={{ color: colors.textOnInverseSecondary }}>
             {prize?.sub || prize?.title}
@@ -206,9 +207,9 @@ function LeaderPreview() {
 
   return (
     <View style={styles.sectionTight}>
-      <SectionHeader eyebrow={game.name} title="Bu ayın liderleri" action="Tümü" onAction={() => router.push(`/leaderboard?game=${featured}`)} />
+      <SectionHeader eyebrow={game.name} title={t('Bu ayın liderleri')} action={t('Tümü')} onAction={() => router.push(`/leaderboard?game=${featured}`)} />
       {loading && !rows.length ? (
-        <View style={styles.skelGroup} accessibilityRole="progressbar" accessibilityLabel="Sıralama yükleniyor">
+        <View style={styles.skelGroup} accessibilityRole="progressbar" accessibilityLabel={t('Sıralama yükleniyor')}>
           {[0, 1, 2].map((i) => (
             <View key={i} style={styles.skelRow}>
               <Skeleton width={20} height={14} />
@@ -227,19 +228,19 @@ function LeaderPreview() {
           <ListRow
             title={
               error
-                ? 'Sıralama şu an yüklenemedi'
+                ? t('Sıralama şu an yüklenemedi')
                 : me
                   ? me.rank === 1
-                    ? 'Zirvedesin, yerini koru'
-                    : `Birinciye ${fmt(gap)} puan kaldı`
+                    ? t('Zirvedesin, yerini koru')
+                    : t('Birinciye {n} puan kaldı', { n: fmt(gap) })
                   : rows.length
-                    ? `${game.name} oyna, tabloya gir`
-                    : `Bu ay ilk skoru sen bırak`
+                    ? t('{game} oyna, tabloya gir', { game: game.name })
+                    : t('Bu ay ilk skoru sen bırak')
             }
-            subtitle="Tüm sıralamayı gör"
+            subtitle={t('Tüm sıralamayı gör')}
             icon="trophy"
             onPress={() => router.push(`/leaderboard?game=${featured}`)}
-            accessibilityHint="Liderlik tablosunu açar"
+            accessibilityHint={t('Liderlik tablosunu açar')}
           />
         </ListGroup>
       )}
@@ -261,9 +262,9 @@ export default function Games() {
       <WebViewWarmup />
       <Screen tabBar>
       <PageTitle
-        kicker="Oyna, kazan, keyfini çıkar"
+        kicker={t('Oyna, kazan, keyfini çıkar')}
         title="Serenity Arcade"
-        right={<IconButton name="trophy" label="Liderlik tablosu" variant="outline" onPress={() => router.push('/leaderboard')} />}
+        right={<IconButton name="trophy" label={t('Liderlik tablosu')} variant="outline" onPress={() => router.push('/leaderboard')} />}
       />
 
       <PrizeCard />
@@ -273,7 +274,7 @@ export default function Games() {
       </View>
 
       <View style={styles.section}>
-        <SectionHeader eyebrow={`${games.length} oyun`} title="Tüm oyunlar" />
+        <SectionHeader eyebrow={tp(games.length, '{n} oyun', '{n} game', '{n} games')} title={t('Tüm oyunlar')} />
         <View style={styles.grid}>
           {games.map((g) => (
             <PosterTile key={g.id} g={g} width={tileW} bestScore={best[g.id] || 0} />
@@ -290,7 +291,7 @@ export default function Games() {
       <View style={styles.note}>
         <Icon name="info" size={16} color={colors.textSecondary} />
         <T v="footnote" style={{ flex: 1 }}>
-          Skorların dönem tablosuna otomatik işlenir. Ödül zamanı geldiğinde tablo sıfırlanır, ödül kazananın kartına tanımlanır.
+          {t('Skorların dönem tablosuna otomatik işlenir. Ödül zamanı geldiğinde tablo sıfırlanır, ödül kazananın kartına tanımlanır.')}
         </T>
       </View>
       </Screen>

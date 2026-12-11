@@ -6,8 +6,8 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
-    "backgroundColor": "#F7F3EA",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#17221B",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.serenitycafe.app",
@@ -16,7 +16,8 @@
         "ITSAppUsesNonExemptEncryption": false,
         "CFBundleDevelopmentRegion": "tr",
         "CFBundleLocalizations": [
-          "tr"
+          "tr",
+          "en"
         ],
         "LSApplicationQueriesSchemes": [
           "instagram",
@@ -29,7 +30,7 @@
     "android": {
       "package": "com.serenitycafe.app",
       "adaptiveIcon": {
-        "backgroundColor": "#2D5925",
+        "backgroundColor": "#17221B",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -60,7 +61,7 @@
         {
           "image": "./assets/splash-icon.png",
           "imageWidth": 200,
-          "backgroundColor": "#193B24"
+          "backgroundColor": "#17221B"
         }
       ],
       [
@@ -74,7 +75,9 @@
       [
         "expo-notifications",
         {
-          "color": "#2D5925"
+          "icon": "./assets/notification-icon.png",
+          "color": "#2D5925",
+          "defaultChannel": "default"
         }
       ],
       "expo-secure-store",

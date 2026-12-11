@@ -9,6 +9,7 @@ import { useCatalogStore } from '../state/catalog';
 import { useReduceMotion } from './CardSheet';
 import { WheelDisc } from './Wheel';
 import { Icon, PressableScale } from './ui';
+import { t, tp } from '../i18n';
 
 const ND = Platform.OS !== 'web';
 const DISC = 168;
@@ -30,26 +31,26 @@ export default function WheelPromo({ style }) {
     return () => loop.stop();
   }, [ready, reduce, spin]);
 
-  const title = ready ? 'Çarkı çevir, indirim kazan' : active.length ? `${active.length} kuponun hazır` : enabled ? 'Yarın yine çevir' : 'Çark şu an kapalı';
-  const sub = ready ? [...new Set(labels)].slice(0, 5).join(', ') : enabled ? `Yeni hakkın ${formatLeft(left)} sonra` : 'Yakında yeniden açılacak';
+  const title = ready ? t('Çarkı çevir, indirim kazan') : active.length ? tp(active.length, '{n} kuponun hazır', '{n} coupon ready', '{n} coupons ready') : enabled ? t('Yarın yine çevir') : t('Çark şu an kapalı');
+  const sub = ready ? [...new Set(labels)].slice(0, 5).join(', ') : enabled ? t('Yeni hakkın {time} sonra', { time: formatLeft(left) }) : t('Yakında yeniden açılacak');
   if (!enabled && !active.length) return null;
   return (
     <PressableScale
       onPress={() => router.push('/wheel')}
       scaleTo={0.985}
-      accessibilityLabel={`Günün Çarkı. ${title}. ${sub}.`}
-      accessibilityHint="Çark ekranını açar"
+      accessibilityLabel={`${t('Günün Çarkı')}. ${title}. ${sub}.`}
+      accessibilityHint={t('Çark ekranını açar')}
       style={[styles.card, elevation.soft, style]}
     >
       <View style={styles.text}>
         <View style={styles.overRow}>
           <View style={[styles.dot, { backgroundColor: ready ? colors.accent : colors.textOnInverseSecondary }]} />
-          <Text maxFontSizeMultiplier={1.3} style={styles.over}>{ready ? 'GÜNÜN ÇARKI · HAKKIN HAZIR' : 'GÜNÜN ÇARKI'}</Text>
+          <Text maxFontSizeMultiplier={1.3} style={styles.over}>{ready ? t('GÜNÜN ÇARKI · HAKKIN HAZIR') : t('GÜNÜN ÇARKI')}</Text>
         </View>
         <Text maxFontSizeMultiplier={1.3} style={styles.title}>{title}</Text>
         <Text maxFontSizeMultiplier={1.3} numberOfLines={2} style={[styles.sub, !ready && { fontVariant: ['tabular-nums'] }]}>{sub}</Text>
         <View style={[styles.cta, !ready && styles.ctaGhost]}>
-          <Text maxFontSizeMultiplier={1.3} style={[styles.ctaText, !ready && { color: colors.accentOnInverse }]}>{ready ? 'Çevir' : active.length ? 'Kuponlarım' : 'Çarka bak'}</Text>
+          <Text maxFontSizeMultiplier={1.3} style={[styles.ctaText, !ready && { color: colors.accentOnInverse }]}>{ready ? t('Çevir') : active.length ? t('Kuponlarım') : t('Çarka bak')}</Text>
           <Icon name={ready ? 'rotate-cw' : 'arrow-right'} size={15} color={ready ? colors.forest : colors.accentOnInverse} strokeWidth={2.2} />
         </View>
       </View>

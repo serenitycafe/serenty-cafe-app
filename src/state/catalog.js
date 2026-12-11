@@ -14,9 +14,13 @@ import { create } from 'zustand';
 import * as D from '../data/catalog';
 import { deriveItem, fillItemWith } from '../lib/loyaltyItemForms';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
+// `t` yerel olarak tablo/seviye adı için kullanıldığından çeviri `tt` olarak alınır.
+import { isEN, t as tt } from '../i18n';
 
 const CACHE_KEY = 'serenity_catalog_v1';
-const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+const MONTHS = isEN
+  ? ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+  : ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 
 export const formatDay = (iso) => {
   const d = new Date(iso);
@@ -97,7 +101,7 @@ function fromServer(t) {
       discount: Number(x.discount) || 0, color: x.color || null, student: !!x.is_student,
     })),
     stampGoal: Number(s['loyalty.stamp_goal']) || base.stampGoal,
-    categories: [{ id: 'all', name: 'Tümü' }, ...(t.categories || []).map((c) => ({ id: c.key, name: c.label }))],
+    categories: [{ id: 'all', name: tt('Tümü') }, ...(t.categories || []).map((c) => ({ id: c.key, name: c.label }))],
     products: (t.products || []).map((p) => ({
       id: p.id,
       cat: p.category_key,
@@ -148,6 +152,7 @@ export const useCatalogStore = create((set, get) => ({
   source: 'bundled', // bundled | cache | server
   loadedAt: 0,
   refreshing: false,
+  settled: false, // ilk sunucu denemesi bitti mi (başarılı ya da değil) → iskelet ekranları kapanır
 
   async hydrate() {
     try {
@@ -190,16 +195,22 @@ export const useCatalogStore = create((set, get) => ({
       for (const k of ['tiers', 'products', 'categories', 'games', 'wheelPrizes', 'achievements']) {
         if (!next[k] || next[k].length <= (k === 'categories' ? 1 : 0)) next[k] = base[k];
       }
-      set({ ...next, source: 'server', loadedAt: Date.now(), refreshing: false });
-      const { source, loadedAt, refreshing, ...persist } = { ...get() };
+      set({ ...next, source: 'server', loadedAt: Date.now(), refreshing: false, settled: true });
+      const { source, loadedAt, refreshing, settled, ...persist } = { ...get() };
       AsyncStorage.setItem(CACHE_KEY, JSON.stringify(Object.fromEntries(Object.entries(persist).filter(([, v]) => typeof v !== 'function')))).catch(() => {});
       return true;
     } catch {
-      set({ refreshing: false });
+      set({ refreshing: false, settled: true });
       return false;
     }
   },
 }));
+
+/**
+ * Katalog gösterilmeye hazır mı: önbellekten/sunucudan geldiyse ya da ilk deneme bittiyse (çevrimdışı → gömülü veri).
+ * İlk kurulumda gömülü (eski) içerik bir an görünüp değişmesin diye bu sürede iskelet gösterilir.
+ */
+export const useCatalogReady = () => useCatalogStore((s) => s.source !== 'bundled' || s.settled || !isSupabaseConfigured);
 
 /** Bileşenlerde katalog: const { products, tiers } = useCatalog(); */
 export const useCatalog = () => useCatalogStore();

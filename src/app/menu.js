@@ -3,14 +3,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Image, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { colors, fonts, layout, motion, radius, space } from '../../theme';
-import { useCatalog } from '../../state/catalog';
-import { useLoyaltyItem } from '../../lib/loyaltyItem';
-import { Chip, EmptyState, Icon, IconButton, PageTitle, PressableScale, Screen, Sticky, T, Tag, TextField, useResponsive } from '../../components/ui';
-import ProductImage from '../../components/ProductImage';
+import { colors, fonts, layout, motion, radius, space } from '../theme';
+import { useCatalog, useCatalogReady } from '../state/catalog';
+import { useLoyaltyItem } from '../lib/loyaltyItem';
+import { Chip, EmptyState, Icon, IconButton, PressableScale, Screen, ScreenHeader, Skeleton, SkeletonGroup, Sticky, T, Tag, TextField, useResponsive } from '../components/ui';
+import ProductImage from '../components/ProductImage';
+import { LOCALE, t, tp } from '../i18n';
 
 const THUMB = 72;
-const LOGO = require('../../../assets/images/logo.jpg');
+const LOGO = require('../../assets/images/logo.jpg');
 const SEP = StyleSheet.hairlineWidth * 2;
 const ND = Platform.OS !== 'web';
 
@@ -22,7 +23,7 @@ const norm = (s) =>
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '');
 
-const tl = (n) => `₺${Number(n).toLocaleString('tr-TR', { maximumFractionDigits: 2 })}`;
+const tl = (n) => `₺${Number(n).toLocaleString(LOCALE, { maximumFractionDigits: 2 })}`;
 
 function ProductRow({ p }) {
   return (
@@ -30,8 +31,8 @@ function ProductRow({ p }) {
       onPress={() => router.push(`/product/${p.id}`)}
       scaleTo={1}
       hapticKind="select"
-      accessibilityLabel={`${p.name}, ${p.price} lira${p.available === false ? ', şu an yok' : p.popular ? ', sevilen' : ''}. ${p.desc}`}
-      accessibilityHint="Ürün ayrıntılarını açar"
+      accessibilityLabel={`${t('{name}, {price} lira', { name: p.name, price: p.price })}${p.available === false ? t(', şu an yok') : p.popular ? t(', sevilen') : ''}. ${p.desc}`}
+      accessibilityHint={t('Ürün ayrıntılarını açar')}
       style={[styles.row, p.available === false && styles.unavailable]}
     >
       <View style={styles.thumb} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -42,7 +43,7 @@ function ProductRow({ p }) {
           <T v="callout" numberOfLines={1} style={styles.name}>
             {p.name}
           </T>
-          {p.available === false ? <Tag label="Şu an yok" /> : p.popular ? <Tag label="Sevilen" /> : null}
+          {p.available === false ? <Tag label={t('Şu an yok')} /> : p.popular ? <Tag label={t('Sevilen')} /> : null}
         </View>
         <T v="footnote" numberOfLines={1} style={{ marginTop: 2 }}>
           {p.desc}
@@ -78,10 +79,41 @@ function Section({ title, items, cols, showCount }) {
         <T v="headline" accessibilityRole="header" style={{ color: colors.textStrong, flex: 1 }}>
           {title}
         </T>
-        {showCount ? <T v="caption">{items.length} ürün</T> : null}
+        {showCount ? <T v="caption">{tp(items.length, '{n} ürün', '{n} item', '{n} items')}</T> : null}
       </View>
       <Grid items={items} cols={cols} render={(p) => <ProductRow p={p} />} />
     </View>
+  );
+}
+
+/** İlk yüklemede menü: iki kategori, ürün satırları aynı ölçülerde. */
+function MenuSkeleton() {
+  return (
+    <SkeletonGroup>
+      {[4, 3].map((n, si) => (
+        <View key={si} style={styles.section}>
+          <View style={[styles.sectionHead, { justifyContent: 'space-between', alignItems: 'center' }]}>
+            <Skeleton width={150} height={20} />
+            <Skeleton width={48} height={12} />
+          </View>
+          <View style={styles.group}>
+            {Array.from({ length: n }, (_, i) => (
+              <View key={i}>
+                {i ? <View style={styles.sep} /> : null}
+                <View style={styles.row}>
+                  <Skeleton width={THUMB} height={THUMB} radius={radius.md} />
+                  <View style={[styles.rowText, { gap: 8 }]}>
+                    <Skeleton width="62%" height={15} />
+                    <Skeleton width="85%" height={12} />
+                  </View>
+                  <Skeleton width={46} height={15} />
+                </View>
+              </View>
+            ))}
+          </View>
+        </View>
+      ))}
+    </SkeletonGroup>
   );
 }
 
@@ -89,13 +121,14 @@ export default function Menu() {
   const item = useLoyaltyItem();
   const { isTablet } = useResponsive();
   const { categories, products, business } = useCatalog();
+  const ready = useCatalogReady();
   const [cat, setCat] = useState('all');
   const [q, setQ] = useState('');
   const cols = isTablet ? 2 : 1;
 
   const sections = useMemo(() => {
-    const t = norm(q.trim());
-    const list = products.filter((p) => (cat === 'all' || p.cat === cat) && (!t || norm(`${p.name} ${p.desc}`).includes(t)));
+    const qn = norm(q.trim());
+    const list = products.filter((p) => (cat === 'all' || p.cat === cat) && (!qn || norm(`${p.name} ${p.desc}`).includes(qn)));
     return categories.filter((c) => c.id !== 'all')
       .map((c) => ({ ...c, items: list.filter((p) => p.cat === c.id) }))
       .filter((s) => s.items.length);
@@ -117,24 +150,26 @@ export default function Menu() {
 
   return (
     // Tablette iki sütunlu liste için içerik alanı genişler (telefon: standart 640)
-    <Screen tabBar keyboard contentStyle={isTablet ? styles.wide : null}>
-      <PageTitle
-        kicker={`${business.name} · ${business.region?.split(",")[0] || "Harbiye"}`}
-        title="Menü"
-        subtitle="Her gün taze demlenir, taze pişer."
-        right={<Image source={LOGO} style={styles.logo} accessibilityLabel="Serenity Cafe logosu" accessibilityIgnoresInvertColors />}
-      />
+    <Screen
+      keyboard
+      contentStyle={isTablet ? styles.wide : null}
+      header={<ScreenHeader title={t('Menü')} />}
+      kicker={`${business.name} · ${business.region?.split(",")[0] || "Harbiye"}`}
+      title={t('Menü')}
+      lead={t('Her gün taze demlenir, taze pişer.')}
+      titleRight={<Image source={LOGO} style={styles.logo} accessibilityLabel={t('Serenity Cafe logosu')} accessibilityIgnoresInvertColors />}
+    >
 
       <TextField
         icon="search"
         value={q}
         onChangeText={setQ}
-        placeholder="Kahve, tatlı, kahvaltı ara"
-        accessibilityLabel="Menüde ara"
+        placeholder={t('Kahve, tatlı, kahvaltı ara')}
+        accessibilityLabel={t('Menüde ara')}
         returnKeyType="search"
         autoCorrect={false}
         autoCapitalize="none"
-        right={q ? <IconButton name="circle-x" label="Aramayı temizle" iconSize={18} color={colors.textTertiary} onPress={() => setQ('')} style={{ marginRight: -space.sm }} /> : null}
+        right={q ? <IconButton name="circle-x" label={t('Aramayı temizle')} iconSize={18} color={colors.textTertiary} onPress={() => setQ('')} style={{ marginRight: -space.sm }} /> : null}
       />
 
       {/* Kategori şeridi aşağı kaydırınca üste yapışır */}
@@ -152,19 +187,21 @@ export default function Menu() {
         </ScrollView>
       </Sticky>
 
-      {total === 0 ? (
+      {!ready ? (
+        <MenuSkeleton />
+      ) : total === 0 ? (
         <EmptyState
           icon="search"
-          title="Sonuç bulunamadı"
-          body={q.trim() ? `“${q.trim()}” için ${cat === 'all' ? 'menüde' : `${activeCat?.name || 'bu kategori'} içinde`} bir ürün yok. Farklı bir kelime dene.` : 'Bu kategoride şu an ürün yok.'}
-          action={q ? 'Aramayı temizle' : undefined}
+          title={t('Sonuç bulunamadı')}
+          body={q.trim() ? (cat === 'all' ? t('“{q}” için menüde bir ürün yok. Farklı bir kelime dene.', { q: q.trim() }) : t('“{q}” için {cat} içinde bir ürün yok. Farklı bir kelime dene.', { q: q.trim(), cat: activeCat?.name || t('bu kategori') })) : t('Bu kategoride şu an ürün yok.')}
+          action={q ? t('Aramayı temizle') : undefined}
           onAction={() => setQ('')}
         />
       ) : (
         <Animated.View style={{ opacity: fade }}>
           {q.trim() ? (
             <T v="footnote" accessibilityLiveRegion="polite" style={styles.resultCount}>
-              {total} sonuç
+              {tp(total, '{n} sonuç', '{n} result', '{n} results')}
             </T>
           ) : null}
           {sections.map((s) => (
@@ -173,7 +210,7 @@ export default function Menu() {
           <View style={styles.note}>
             <Icon name="leaf" size={16} color={colors.textTertiary} />
             <T v="footnote" style={{ flex: 1 }}>
-              {`Fiyatlara KDV dahildir. Her ${item.name} siparişinde kasadaki QR'ı okut, kartına 1 yaprak eklensin.`}
+              {t("Fiyatlara KDV dahildir. Her {name} siparişinde kasadaki QR'ı okut, kartına 1 yaprak eklensin.", { name: item.name })}
             </T>
           </View>
         </Animated.View>

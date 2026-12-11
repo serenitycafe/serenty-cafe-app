@@ -13,9 +13,10 @@ import { useFocusEffect } from 'expo-router';
 
 import { errorMessage, rpc } from './api';
 import { flushAnalytics, track } from './analytics';
+import { isEN, t } from '../i18n';
 
 export const COMMENT_MAX = 1000;
-export const DEFAULT_QUESTION = 'Sen ne düşünüyorsun?';
+export const DEFAULT_QUESTION = t('Sen ne düşünüyorsun?');
 
 export const EVT = {
   LIST_VIEWED: 'blog_list_viewed',
@@ -42,10 +43,10 @@ export async function fetchComments(postId, before = null) {
 export async function addComment(postId, body, parentId = null) {
   try {
     const res = await rpc('post_comment_add', { p_post: postId, p_body: body, p_parent: parentId });
-    if (!res?.ok) return { error: res?.message || 'Yorum gönderilemedi.' };
+    if (!res?.ok) return { error: res?.message || t('Yorum gönderilemedi.') };
     return { comment: res.comment };
   } catch (e) {
-    return { error: errorMessage(e, 'Yorum gönderilemedi. Bağlantını kontrol et.') };
+    return { error: errorMessage(e, t('Yorum gönderilemedi. Bağlantını kontrol et.')) };
   }
 }
 
@@ -53,10 +54,10 @@ export async function addComment(postId, body, parentId = null) {
 export async function updateComment(id, body) {
   try {
     const res = await rpc('post_comment_update', { p_id: id, p_body: body });
-    if (!res?.ok) return { error: res?.message || 'Yorum kaydedilemedi.' };
+    if (!res?.ok) return { error: res?.message || t('Yorum kaydedilemedi.') };
     return { comment: res.comment };
   } catch (e) {
-    return { error: errorMessage(e, 'Yorum kaydedilemedi. Bağlantını kontrol et.') };
+    return { error: errorMessage(e, t('Yorum kaydedilemedi. Bağlantını kontrol et.')) };
   }
 }
 
@@ -70,18 +71,20 @@ export async function deleteComment(id) {
   }
 }
 
-const MONTHS = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+const MONTHS = isEN
+  ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  : ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
 
 /** "3 dk önce" / "dün" / "12 Eki" — yorum zamanı. */
 export function timeAgo(iso) {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
   const s = Math.max(0, (Date.now() - d.getTime()) / 1000);
-  if (s < 60) return 'şimdi';
-  if (s < 3600) return `${Math.floor(s / 60)} dk önce`;
-  if (s < 86400) return `${Math.floor(s / 3600)} sa önce`;
-  if (s < 172800) return 'dün';
-  if (s < 604800) return `${Math.floor(s / 86400)} gün önce`;
+  if (s < 60) return t('şimdi');
+  if (s < 3600) return t('{n} dk önce', { n: Math.floor(s / 60) });
+  if (s < 86400) return t('{n} sa önce', { n: Math.floor(s / 3600) });
+  if (s < 172800) return t('dün');
+  if (s < 604800) return t('{n} gün önce', { n: Math.floor(s / 86400) });
   return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
 }
 
@@ -93,7 +96,7 @@ export function relatedPosts(posts, post, limit = 2) {
   const tags = new Set(post.tags || []);
   return posts
     .filter((p) => p.id !== post.id)
-    .map((p) => ({ p, score: (p.category === post.category ? 2 : 0) + (p.tags || []).filter((t) => tags.has(t)).length }))
+    .map((p) => ({ p, score: (p.category === post.category ? 2 : 0) + (p.tags || []).filter((tg) => tags.has(tg)).length }))
     .sort((a, b) => b.score - a.score || new Date(b.p.publishedAt || 0) - new Date(a.p.publishedAt || 0))
     .slice(0, limit)
     .map((x) => x.p);

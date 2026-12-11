@@ -17,6 +17,7 @@ import { supabase } from '../lib/supabase';
 import { fillItem } from '../lib/loyaltyItem';
 import { tierFor, useCatalogStore } from './catalog';
 import { setHapticsEnabled } from '../components/ui';
+import { LOCALE, isEN, t, tp } from '../i18n';
 
 const PREFS_KEY = 'serenity_prefs_v1';
 const CACHE_KEY = 'serenity_me_v1';
@@ -59,13 +60,13 @@ const EVENT_TYPE = {
 function historyOf(events) {
   return (events || []).map((e) => {
     const parts = [];
-    if (e.stamps_delta) parts.push(`${e.stamps_delta > 0 ? '+' : ''}${e.stamps_delta} yaprak`);
-    if (e.rewards_delta) parts.push(`${e.rewards_delta > 0 ? '+' : ''}${e.rewards_delta} ücretsiz {urun}`); // {urun}: history ekranında ödül ürünüyle doldurulur
+    if (e.stamps_delta) parts.push(`${e.stamps_delta > 0 ? '+' : '-'}${tp(Math.abs(e.stamps_delta), '{n} yaprak', '{n} leaf', '{n} leaves')}`);
+    if (e.rewards_delta) parts.push(`${e.rewards_delta > 0 ? '+' : '-'}${tp(Math.abs(e.rewards_delta), '{n} ücretsiz {urun}', '{n} free {urun}', '{n} free {urun.plural}')}`); // {urun}: history ekranında ödül ürünüyle doldurulur
     return {
       id: String(e.id),
       type: EVENT_TYPE[e.kind] || 'admin',
       kind: e.kind,
-      title: e.title || 'Hareket',
+      title: e.title || t('Hareket'),
       sub: e.description || parts.join(' · '),
       stamps: e.stamps_delta || 0,
       rewards: e.rewards_delta || 0,
@@ -218,8 +219,8 @@ export async function applyInviteCode(code) {
 const SCORE_Q_KEY = 'serenity_score_queue_v1';
 const SCORE_Q_MAX = 20;
 const SCORE_Q_TTL = 24 * 60 * 60 * 1000;
-const monthOf = (t) => {
-  const d = new Date(t);
+const monthOf = (ts) => {
+  const d = new Date(ts);
   return d.getFullYear() * 12 + d.getMonth();
 };
 async function readScoreQ() {
@@ -322,6 +323,21 @@ export async function setMarketingConsent(on) {
 // ---------------------------------------------------------------------------
 
 /** Ekranların kullandığı birleşik görünüm. */
+/**
+ * Kullanıcı verisi gösterilmeye hazır mı: sunucuyla eşitlendi ya da önbellekte profil var.
+ * Ağ yoksa iskelette takılı kalmasın diye en geç 6 sn sonra hazır sayılır (önbellek/boş durum gösterilir).
+ */
+export function useUserReady() {
+  const ready = useAppStore((s) => s.synced || !!s.profile);
+  const [timedOut, setTimedOut] = useState(false);
+  useEffect(() => {
+    if (ready) return undefined;
+    const tm = setTimeout(() => setTimedOut(true), 6000);
+    return () => clearTimeout(tm);
+  }, [ready]);
+  return ready || timedOut;
+}
+
 export function useApp() {
   const s = useAppStore();
   const tiers = useCatalogStore((c) => c.tiers);
@@ -342,7 +358,7 @@ export function useApp() {
       birthDate: p.birth_date || null,
       memberCode: p.member_code || '',
       inviteCode: p.invite_code || '',
-      memberSince: createdAt ? createdAt.toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' }) : '',
+      memberSince: createdAt ? createdAt.toLocaleDateString(LOCALE, { month: 'long', year: 'numeric' }) : '',
       notificationPrefs: p.notification_prefs || { campaign: true, loyalty: true, game: true },
       showOnLeaderboard: p.show_on_leaderboard !== false,
       marketing: !!p.marketing_consent_at,
@@ -387,8 +403,8 @@ export function useWheel() {
   useEffect(() => {
     setNow(serverNow());
     if (ready) return undefined;
-    const t = setInterval(() => setNow(serverNow()), 1000);
-    return () => clearInterval(t);
+    const iv = setInterval(() => setNow(serverNow()), 1000);
+    return () => clearInterval(iv);
   }, [ready, nextAt]);
   const active = useMemo(() => couponsOf(coupons).filter((c) => !c.usedAt && c.expiresAt > now), [coupons, now]);
   return { ready, nextAt, left: Math.max(0, nextAt - now), active, now };
@@ -415,25 +431,27 @@ export function useLeaderboard(gameId, limit = 50) {
 
 // 23:41:05 biçiminde kalan süre
 export function formatLeft(ms) {
-  const t = Math.max(0, Math.ceil(ms / 1000));
-  const h = Math.floor(t / 3600);
-  const m = Math.floor((t % 3600) / 60);
-  const sec = t % 60;
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const sec = total % 60;
   return [h, m, sec].map((n) => String(n).padStart(2, '0')).join(':');
 }
 
-const MONTHS = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+const MONTHS = isEN
+  ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  : ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
 /** "Şimdi", "12 dk önce", "Bugün 14:05", "Dün 09:10", "3 Ara 15:03" */
 export function relTime(iso) {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
   const now = new Date(serverNow());
   const diff = (now - d) / 60000;
-  const hm = d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
-  if (diff < 1) return 'Şimdi';
-  if (diff < 60) return `${Math.floor(diff)} dk önce`;
+  const hm = d.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
+  if (diff < 1) return t('Şimdi');
+  if (diff < 60) return t('{n} dk önce', { n: Math.floor(diff) });
   const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  if (d.getTime() >= startToday) return `Bugün ${hm}`;
-  if (d.getTime() >= startToday - 86400000) return `Dün ${hm}`;
+  if (d.getTime() >= startToday) return t('Bugün {time}', { time: hm });
+  if (d.getTime() >= startToday - 86400000) return t('Dün {time}', { time: hm });
   return `${d.getDate()} ${MONTHS[d.getMonth()]} ${hm}`;
 }

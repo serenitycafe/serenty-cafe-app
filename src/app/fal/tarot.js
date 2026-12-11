@@ -15,6 +15,7 @@ import { errorMessage } from '../../lib/api';
 import { toast } from '../../lib/toast';
 import { Button, IconButton, PressableScale, T, haptic } from '../../components/ui';
 import { FalAnalyzing, FlipCard, FocusPicker, Stars3, TarotCard } from '../../components/FalParts';
+import { t, tp, upper } from '../../i18n';
 
 export default function TarotFal() {
   const insets = useSafeAreaInsets();
@@ -54,12 +55,12 @@ export default function TarotFal() {
     setAnalyzing(true);
     try {
       const prefs = await loadFalPrefs();
-      const cards = chosen.map((c, i) => ({ position: TAROT_POSITIONS[i].label, name: c.name, meaning: c.meaning, key: c.key }));
+      const cards = chosen.map((c, i) => ({ position: TAROT_POSITIONS[i].trLabel, name: c.trName, meaning: c.trMeaning, key: c.key }));
       const reading = await analyzeFal({ falType: 'tarot', cards, prefs, focus });
       haptic('success');
       router.replace(`/fal/${reading.id}`);
     } catch (e) {
-      toast.error('Kartların yorumlanamadı', errorMessage(e));
+      toast.error(t('Kartların yorumlanamadı'), errorMessage(e));
       setAnalyzing(false);
     }
   }
@@ -81,14 +82,14 @@ export default function TarotFal() {
       <LinearGradient colors={gradients.mystic} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
       <Stars3 density="high" />
       <View style={styles.head}>
-        <IconButton name="x" label="Kapat" variant="inverse" color={colors.cream} onPress={close} />
-        <T v="overline" style={{ color: colors.accentOnInverse }}>Tarot · 3 kart</T>
-        <IconButton name="rotate-cw" label="Desteyi yeniden karıştır" variant="inverse" color={colors.cream} onPress={reshuffle} />
+        <IconButton name="x" label={t('Kapat')} variant="inverse" color={colors.cream} onPress={close} />
+        <T v="overline" style={{ color: colors.accentOnInverse }}>{t('Tarot · 3 kart')}</T>
+        <IconButton name="rotate-cw" label={t('Desteyi yeniden karıştır')} variant="inverse" color={colors.cream} onPress={reshuffle} />
       </View>
       <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + space.xl }]} showsVerticalScrollIndicator={false}>
-        <T v="title" style={styles.title}>{done ? 'Kartların açıldı' : `${3 - chosen.length} kart seç`}</T>
+        <T v="title" style={styles.title}>{done ? t('Kartların açıldı') : tp(3 - chosen.length, '{n} kart seç', 'Pick {n} card', 'Pick {n} cards')}</T>
         <T v="callout" style={styles.sub}>
-          {done ? `${persona.name} kartlarını yorumlamaya hazır.` : 'Niyetini tut ve içinden gelen kartlara dokun.'}
+          {done ? t('{name} kartlarını yorumlamaya hazır.', { name: persona.name }) : t('Niyetini tut ve içinden gelen kartlara dokun.')}
         </T>
 
         {/* Niyet: yorumun odağı */}
@@ -101,7 +102,7 @@ export default function TarotFal() {
             return (
               <View key={pos.key} style={{ width: slotW, alignItems: 'center' }}>
                 {c ? (
-                  <PressableScale onPress={() => toggle(c)} accessibilityLabel={`${pos.label}: ${c.name}, ${c.meaning}. Kaldırmak için dokun.`}>
+                  <PressableScale onPress={() => toggle(c)} accessibilityLabel={`${pos.label}: ${c.name}, ${c.meaning}. ${t('Kaldırmak için dokun.')}`}>
                     <FlipCard card={c} width={slotW} flipped />
                   </PressableScale>
                 ) : (
@@ -109,7 +110,7 @@ export default function TarotFal() {
                     <T v="title" style={styles.slotNo}>{i + 1}</T>
                   </View>
                 )}
-                <T v="caption" style={styles.slotLabel}>{pos.label.toLocaleUpperCase('tr-TR')}</T>
+                <T v="caption" style={styles.slotLabel}>{upper(pos.label)}</T>
                 {c ? <T v="subhead" numberOfLines={1} style={styles.slotName}>{c.name}</T> : null}
                 <T v="caption" numberOfLines={2} style={styles.slotDesc}>{c ? c.meaning : pos.desc}</T>
               </View>
@@ -119,8 +120,8 @@ export default function TarotFal() {
 
         {done ? (
           <View style={{ gap: space.sm, marginTop: space.xl }}>
-            <Button title="Kartlarımı yorumla" icon="sparkles" variant="accent" onPress={read} />
-            <Button title="Yeniden seç" variant="inverse" onPress={reshuffle} />
+            <Button title={t('Kartlarımı yorumla')} icon="sparkles" variant="accent" onPress={read} />
+            <Button title={t('Yeniden seç')} variant="inverse" onPress={reshuffle} />
           </View>
         ) : (
           <View style={styles.deck}>
@@ -131,8 +132,8 @@ export default function TarotFal() {
                   key={c.key}
                   onPress={() => toggle(c)}
                   scaleTo={0.95}
-                  accessibilityLabel={sel ? `Seçili kart ${picked.indexOf(c.key) + 1}` : 'Kapalı kart'}
-                  accessibilityHint={sel ? 'Seçimi kaldırır' : 'Kartı seçer'}
+                  accessibilityLabel={sel ? t('Seçili kart {n}', { n: picked.indexOf(c.key) + 1 }) : t('Kapalı kart')}
+                  accessibilityHint={sel ? t('Seçimi kaldırır') : t('Kartı seçer')}
                   style={sel ? { opacity: 0.35 } : null}
                 >
                   <TarotCard width={cardW} selected={sel} />

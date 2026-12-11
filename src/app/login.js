@@ -17,6 +17,7 @@ import { isAppleAvailable, isGoogleConfigured, signInWithApple, signInWithGoogle
 import { colors, fonts, layout, motion, radius, space } from '../theme';
 import { normalizeOnboarding, usePublicSetting } from '../lib/appConfig';
 import { useItemText } from '../lib/loyaltyItem';
+import { t } from '../i18n';
 
 const FORM_WIDTH = 440;
 const IOS = Platform.OS === 'ios';
@@ -88,11 +89,11 @@ export default function Login() {
       const session = await fn();
       if (session) {
         haptic('success');
-        toast.success('Giriş yapıldı', 'Tekrar hoş geldin!');
+        toast.success(t('Giriş yapıldı'), t('Tekrar hoş geldin!'));
       }
     } catch (e) {
       haptic('error');
-      setError(e?.message || 'Giriş yapılamadı. Tekrar dener misin?');
+      setError(e?.message || t('Giriş yapılamadı. Tekrar dener misin?'));
     } finally {
       setLoading(null);
     }
@@ -101,7 +102,7 @@ export default function Login() {
   const submit = () => {
     if (!EMAIL_RE.test(email.trim()) || !password) {
       haptic('error');
-      setError('E-posta adresini ve şifreni gir.');
+      setError(t('E-posta adresini ve şifreni gir.'));
       return;
     }
     Keyboard.dismiss();
@@ -118,10 +119,10 @@ export default function Login() {
       {IOS ? (
         <>
           <OrDivider style={styles.divider} />
-          <Button title="E-posta ile giriş yap" variant="tertiary" small onPress={openEmail} disabled={busy} />
+          <Button title={t('E-posta ile giriş yap')} variant="tertiary" small onPress={openEmail} disabled={busy} />
         </>
       ) : (
-        <Button title="E-posta ile devam et" variant="soft" onPress={openEmail} disabled={busy} />
+        <Button title={t('E-posta ile devam et')} variant="soft" onPress={openEmail} disabled={busy} />
       )}
       <ErrorNote>{error}</ErrorNote>
     </View>
@@ -131,19 +132,19 @@ export default function Login() {
     <View>
       <View style={styles.formHead}>
         {hasSocial ? (
-          <IconButton name="chevron-left" label="Diğer giriş yöntemlerine dön" onPress={closeEmail} size={40} iconSize={24} color={colors.textStrong} style={styles.back} />
+          <IconButton name="chevron-left" label={t('Diğer giriş yöntemlerine dön')} onPress={closeEmail} size={40} iconSize={24} color={colors.textStrong} style={styles.back} />
         ) : null}
-        <T v="headline" accessibilityRole="header">E-posta ile giriş</T>
+        <T v="headline" accessibilityRole="header">{t('E-posta ile giriş')}</T>
       </View>
 
       <TextField
-        label="E-posta"
+        label={t('E-posta')}
         value={email}
-        onChangeText={(t) => {
-          setEmail(t);
+        onChangeText={(v) => {
+          setEmail(v);
           clearError();
         }}
-        placeholder="ornek@eposta.com"
+        placeholder={t('ornek@eposta.com')}
         keyboardType="email-address"
         autoCapitalize="none"
         autoCorrect={false}
@@ -156,13 +157,13 @@ export default function Login() {
       />
       <TextField
         ref={passwordRef}
-        label="Şifre"
+        label={t('Şifre')}
         value={password}
-        onChangeText={(t) => {
-          setPassword(t);
+        onChangeText={(v) => {
+          setPassword(v);
           clearError();
         }}
-        placeholder="Şifren"
+        placeholder={t('Şifren')}
         secureTextEntry={!show}
         autoCapitalize="none"
         autoCorrect={false}
@@ -172,21 +173,21 @@ export default function Login() {
         onSubmitEditing={submit}
         editable={!busy}
         style={styles.field}
-        right={<IconButton name={show ? 'eye-off' : 'eye'} label={show ? 'Şifreyi gizle' : 'Şifreyi göster'} size={40} iconSize={20} color={colors.textSecondary} onPress={() => setShow((v) => !v)} />}
+        right={<IconButton name={show ? 'eye-off' : 'eye'} label={show ? t('Şifreyi gizle') : t('Şifreyi göster')} size={40} iconSize={20} color={colors.textSecondary} onPress={() => setShow((v) => !v)} />}
       />
       <View style={styles.forgotRow}>
         <T v="subhead" style={styles.link} accessibilityRole="link" onPress={() => router.push({ pathname: '/forgot-password', params: { email } })}>
-          Şifremi unuttum
+          {t('Şifremi unuttum')}
         </T>
       </View>
 
       <ErrorNote>{error}</ErrorNote>
-      <Button title="Giriş yap" onPress={submit} loading={loading === 'password'} style={styles.primary} />
+      <Button title={t('Giriş yap')} onPress={submit} loading={loading === 'password'} style={styles.primary} />
 
       <View style={styles.switchRow}>
-        <T v="callout" style={{ color: colors.textSecondary }}>Hesabın yok mu?</T>
+        <T v="callout" style={{ color: colors.textSecondary }}>{t('Hesabın yok mu?')}</T>
         <T v="callout" style={styles.switchLink} accessibilityRole="link" onPress={busy ? undefined : () => router.push('/register')}>
-          Üye ol
+          {t('Üye ol')}
         </T>
       </View>
     </View>
@@ -194,7 +195,7 @@ export default function Login() {
 
   return (
     <View style={styles.root}>
-      <StatusBar style="dark" />
+      <StatusBar style={colors.statusBar} />
       {/* Android'de de "padding": kenardan kenara pencerede sistem yeniden boyutlandırmaz */}
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <ScrollView
@@ -206,13 +207,13 @@ export default function Login() {
             <Wordmark size={compact ? 'sm' : 'lg'} align="center" />
             {!compact ? (
               <>
-                <T v="largeTitle" accessibilityRole="header" style={styles.title}>{authTitle || 'Huzur Kartına\nhoş geldin'}</T>
-                <T v="body" style={styles.lead}>{tx('Yapraklarını topla, {urun.poss2} bizden.')}</T>
+                <T v="largeTitle" accessibilityRole="header" style={styles.title}>{authTitle || t('Huzur Kartına\nhoş geldin')}</T>
+                <T v="body" style={styles.lead}>{tx(t('Yapraklarını topla, {urun.poss2} bizden.'))}</T>
               </>
             ) : null}
           </View>
 
-          {!isSupabaseConfigured ? <ErrorNote>Sunucu bağlantısı yapılandırılmamış. Uygulama bu derlemede giriş yapamaz.</ErrorNote> : null}
+          {!isSupabaseConfigured ? <ErrorNote>{t('Sunucu bağlantısı yapılandırılmamış. Uygulama bu derlemede giriş yapamaz.')}</ErrorNote> : null}
 
           <View style={styles.card}>
             <FadeSwap k={showForm ? 'form' : 'options'}>{showForm ? form : options}</FadeSwap>
@@ -220,8 +221,8 @@ export default function Login() {
 
           {!showForm ? (
             <T v="caption" style={styles.legal}>
-              Devam ettiğinde <LegalLink slug="kullanim-kosullari">Kullanım Koşulları</LegalLink> ve{' '}
-              <LegalLink slug="kvkk-aydinlatma-metni">KVKK Aydınlatma Metni</LegalLink> bir sonraki adımda onayına sunulur.
+              {t('Devam ettiğinde')} <LegalLink slug="kullanim-kosullari">{t('Kullanım Koşulları')}</LegalLink> {t('ve')}{' '}
+              <LegalLink slug="kvkk-aydinlatma-metni">{t('KVKK Aydınlatma Metni')}</LegalLink> {t('bir sonraki adımda onayına sunulur.')}
             </T>
           ) : null}
         </ScrollView>

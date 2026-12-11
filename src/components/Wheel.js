@@ -6,10 +6,11 @@ import Svg, { Circle, G, Path } from 'react-native-svg';
 import { colors, fonts } from '../theme';
 import { useCatalogStore } from '../state/catalog';
 import { Icon } from './ui';
+import { LOCALE } from '../i18n';
 
 export const TONES = {
-  cream: { bg: colors.cream, fg: colors.forest, sub: colors.primary },
-  green: { bg: colors.primary, fg: colors.cream, sub: colors.goldLight },
+  cream: { bg: colors.cream, fg: colors.forest, sub: '#3F6B2C' },
+  green: { bg: colors.primary, fg: colors.forest, sub: '#2E4A22' },
   gold: { bg: colors.accent, fg: colors.forest, sub: colors.forest },
   forest: { bg: colors.forest, fg: colors.goldLight, sub: colors.textOnInverseSecondary },
 };
@@ -67,7 +68,7 @@ export function WheelDisc({ size, labels = true }) {
               {labels ? (
                 <>
                   <Text allowFontScaling={false} numberOfLines={1} style={[styles.value, { color: t.fg, fontSize: size * (String(p.value).length > 3 ? 0.048 : 0.062), lineHeight: size * 0.075, marginTop: size * 0.012 }]}>{p.value}</Text>
-                  <Text allowFontScaling={false} numberOfLines={2} style={[styles.label, { color: t.sub, fontSize: size * 0.03, lineHeight: size * 0.036, marginTop: size * 0.002, maxWidth: size * 0.16 }]}>{p.label.toLocaleUpperCase('tr-TR')}</Text>
+                  <Text allowFontScaling={false} numberOfLines={2} style={[styles.label, { color: t.sub, fontSize: size * 0.03, lineHeight: size * 0.036, marginTop: size * 0.002, maxWidth: size * 0.16 }]}>{p.label.toLocaleUpperCase(LOCALE)}</Text>
                 </>
               ) : null}
             </View>

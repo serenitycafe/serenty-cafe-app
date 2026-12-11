@@ -10,8 +10,9 @@ import { errorMessage } from '../../lib/api';
 import { Button, Card, EmptyState, Icon, IconButton, Screen, ScreenHeader, Skeleton, T, useResponsive } from '../../components/ui';
 import { CardFace, Stars } from '../../components/FalParts';
 import Markdown from '../../components/Markdown';
+import { t, upper } from '../../i18n';
 
-const TYPE_LABEL = { coffee: 'Kahve falı', tarot: 'Tarot' };
+const TYPE_LABEL = { coffee: t('Kahve falı'), tarot: 'Tarot' };
 
 function plain(md) {
   return String(md || '')
@@ -25,6 +26,12 @@ function plain(md) {
 function Cards({ cards }) {
   const { contentWidth } = useResponsive();
   const list = (Array.isArray(cards) ? cards : []).slice(0, 3);
+  // Kayıtlı konum Türkçe kaynak metindir (Geçmiş / Şimdi / Gelecek) → etkin dile çevrilir.
+  const posLabel = (c, i) => {
+  // kayıtlı pozisyon Türkçe ('Geçmiş' · 'Şimdi' · 'Gelecek'): etkin dildeki etikete çevir
+  const p = c?.position ? TAROT_POSITIONS.find((x) => x.trLabel === c.position || x.label === c.position) : null;
+  return p?.label || (c?.position ? t(c.position) : TAROT_POSITIONS[i]?.label || '');
+};
   if (!list.length) return null;
   const w = Math.min(150, Math.floor((contentWidth - space.sm * 2) / 3));
   return (
@@ -32,9 +39,9 @@ function Cards({ cards }) {
       {list.map((c, i) => {
         const card = tarotByKey(c?.key) || tarotByName(c?.name) || { key: '', no: '', name: c?.name || '', icon: 'sparkles' };
         return (
-          <View key={`${c?.key || c?.name}-${i}`} style={{ alignItems: 'center', width: w }} accessible accessibilityLabel={`${c?.position || TAROT_POSITIONS[i]?.label}: ${card.name}`}>
+          <View key={`${c?.key || c?.name}-${i}`} style={{ alignItems: 'center', width: w }} accessible accessibilityLabel={`${posLabel(c, i)}: ${card.name}`}>
             <CardFace card={card} width={w} />
-            <T v="caption" style={styles.cardPos}>{(c?.position || TAROT_POSITIONS[i]?.label || '').toLocaleUpperCase('tr-TR')}</T>
+            <T v="caption" style={styles.cardPos}>{upper(posLabel(c, i))}</T>
             <T v="subhead" numberOfLines={1} style={styles.cardName}>{card.name}</T>
           </View>
         );
@@ -80,7 +87,7 @@ export default function FalReading() {
 
   async function share() {
     try {
-      const head = `${TYPE_LABEL[r.fal_type] || 'Fal'} · Serenity`;
+      const head = `${TYPE_LABEL[r.fal_type] || t('Fal')} · Serenity`;
       const body = [s.insight ? `“${s.insight}”` : '', plain(r.content)].filter(Boolean).join('\n\n');
       await Share.share({ message: `${head}\n\n${body}`.slice(0, 4000) });
     } catch {
@@ -98,14 +105,14 @@ export default function FalReading() {
       </View>
     );
   } else if (state.error) {
-    body = <EmptyState icon="wifi-off" title="Fal yüklenemedi" body={errorMessage(state.error)} action="Tekrar dene" onAction={load} />;
+    body = <EmptyState icon="wifi-off" title={t('Fal yüklenemedi')} body={errorMessage(state.error)} action={t('Tekrar dene')} onAction={load} />;
   } else if (!r) {
-    body = <EmptyState icon="moon" title="Fal bulunamadı" body="Bu fal silinmiş ya da henüz hazır değil." action="Fallarıma dön" onAction={() => router.replace('/fal')} />;
+    body = <EmptyState icon="moon" title={t('Fal bulunamadı')} body={t('Bu fal silinmiş ya da henüz hazır değil.')} action={t('Fallarıma dön')} onAction={() => router.replace('/fal')} />;
   } else {
     body = (
       <View style={{ gap: space.lg, paddingTop: space.sm }}>
         <View>
-          <T v="overline" style={{ color: colors.accentText }}>{TYPE_LABEL[r.fal_type] || 'Fal'}</T>
+          <T v="overline" style={{ color: colors.accentText }}>{TYPE_LABEL[r.fal_type] || t('Fal')}</T>
           <T v="footnote" style={{ color: colors.textSecondary, marginTop: 2 }}>{falDate(r.created_at)}</T>
         </View>
 
@@ -127,14 +134,14 @@ export default function FalReading() {
           <Markdown source={r.content} />
         </Card>
 
-        <Note icon="triangle-alert" title="Dikkat" text={s.warning} tone="warn" />
-        <Note icon="sparkles" title="Günün görevi" text={s.dailyMessage} />
+        <Note icon="triangle-alert" title={t('Dikkat')} text={s.warning} tone="warn" />
+        <Note icon="sparkles" title={t('Günün görevi')} text={s.dailyMessage} />
 
         <View style={{ gap: space.sm }}>
-          <Button title="Yeni fal bak" icon="sparkles" onPress={() => router.replace(newPath)} />
-          <Button title="Fallarıma dön" variant="secondary" onPress={() => router.replace('/fal')} />
+          <Button title={t('Yeni fal bak')} icon="sparkles" onPress={() => router.replace(newPath)} />
+          <Button title={t('Fallarıma dön')} variant="secondary" onPress={() => router.replace('/fal')} />
         </View>
-        <T v="caption" style={styles.disclaimer}>Fal eğlence amaçlıdır; kararlarını yalnızca ona dayandırma.</T>
+        <T v="caption" style={styles.disclaimer}>{t('Fal eğlence amaçlıdır; kararlarını yalnızca ona dayandırma.')}</T>
       </View>
     );
   }
@@ -143,9 +150,9 @@ export default function FalReading() {
     <Screen
       header={
         <ScreenHeader
-          title="Falın"
+          title={t('Falın')}
           onBack={() => (router.canGoBack() ? router.back() : router.replace('/fal'))}
-          right={r ? <IconButton name="share-2" label="Falı paylaş" onPress={share} variant="chip" size={40} iconSize={20} /> : null}
+          right={r ? <IconButton name="share-2" label={t('Falı paylaş')} onPress={share} variant="chip" size={40} iconSize={20} /> : null}
         />
       }
     >

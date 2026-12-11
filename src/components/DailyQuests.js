@@ -13,6 +13,7 @@ import { toast } from '../lib/toast';
 import { useApp } from '../state/AppState';
 import { useLoyaltyItem } from '../lib/loyaltyItem';
 import { Button, Icon, PressableScale, ProgressBar, T, haptic } from './ui';
+import { t, tp } from '../i18n';
 
 export default function DailyQuests({ style }) {
   const { user } = useApp();
@@ -23,11 +24,11 @@ export default function DailyQuests({ style }) {
 
   const falOn = data.fal_enabled !== false;
   const tasks = [
-    falOn && { key: 'fal', title: 'Bugün 1 fal çek', icon: 'sparkles', done: data.fal_today > 0, href: '/fal' },
-    { key: 'stamp', title: `1 ${item.name} al, yaprak kazan`, icon: 'coffee', done: data.stamp_today > 0, href: '/qr' },
-    { key: 'game', title: '1 oyun oyna', icon: 'gamepad-2', done: data.game_today > 0, href: '/games' },
+    falOn && { key: 'fal', title: t('Bugün 1 fal çek'), icon: 'sparkles', done: data.fal_today > 0, href: '/fal' },
+    { key: 'stamp', title: t('1 {name} al, yaprak kazan', { name: item.name }), icon: 'coffee', done: data.stamp_today > 0, href: '/qr' },
+    { key: 'game', title: t('1 oyun oyna'), icon: 'gamepad-2', done: data.game_today > 0, href: '/games' },
   ].filter(Boolean);
-  const doneCount = tasks.filter((t) => t.done).length;
+  const doneCount = tasks.filter((q) => q.done).length;
   const allDone = doneCount === tasks.length;
   const reward = Number(data.reward_credits) || 0;
 
@@ -36,10 +37,10 @@ export default function DailyQuests({ style }) {
     try {
       const r = await claimQuest();
       haptic('success');
-      toast.success(r?.already ? 'Bugünün ödülü zaten alınmış' : `+${r?.reward ?? reward} fal hakkı kazandın`, `Toplam ${r?.credits ?? 0} fal kredin var.`);
+      toast.success(r?.already ? t('Bugünün ödülü zaten alınmış') : tp(r?.reward ?? reward, '+{n} fal hakkı kazandın', 'You earned +{n} fortune credit', 'You earned +{n} fortune credits'), tp(r?.credits ?? 0, 'Toplam {n} fal kredin var.', 'You have {n} fortune credit in total.', 'You have {n} fortune credits in total.'));
       reload();
     } catch (e) {
-      toast.error('Ödül alınamadı', errorMessage(e));
+      toast.error(t('Ödül alınamadı'), errorMessage(e));
     } finally {
       setBusy(false);
     }
@@ -49,33 +50,33 @@ export default function DailyQuests({ style }) {
     <View style={[styles.card, style]}>
       <View style={styles.head}>
         <View style={{ flex: 1 }}>
-          <T v="overline">Günlük görev</T>
+          <T v="overline">{t('Günlük görev')}</T>
           <T v="headline" style={{ color: colors.textStrong, marginTop: 2 }}>
-            {data.claimed_today ? 'Bugünü tamamladın' : reward > 0 ? `Üçünü yap, +${reward} fal hakkı kazan` : 'Bugünün görevleri'}
+            {data.claimed_today ? t('Bugünü tamamladın') : reward > 0 ? tp(reward, 'Üçünü yap, +{n} fal hakkı kazan', 'Complete them all, earn +{n} fortune credit', 'Complete them all, earn +{n} fortune credits') : t('Bugünün görevleri')}
           </T>
         </View>
         <T v="subhead" style={{ color: colors.primary, fontFamily: fonts.bold }}>{`${doneCount}/${tasks.length}`}</T>
       </View>
-      <ProgressBar value={doneCount / tasks.length} color={colors.accent} style={{ marginTop: space.sm }} label="Görev ilerlemesi" />
+      <ProgressBar value={doneCount / tasks.length} color={colors.accent} style={{ marginTop: space.sm }} label={t('Görev ilerlemesi')} />
 
       <View style={{ marginTop: space.sm }}>
-        {tasks.map((t) => (
+        {tasks.map((q) => (
           <PressableScale
-            key={t.key}
-            onPress={() => !t.done && router.push(t.href)}
-            scaleTo={t.done ? 1 : 0.98}
+            key={q.key}
+            onPress={() => !q.done && router.push(q.href)}
+            scaleTo={q.done ? 1 : 0.98}
             hapticKind="select"
-            accessibilityLabel={`${t.title}${t.done ? ', tamamlandı' : ''}`}
-            accessibilityHint={t.done ? undefined : 'İlgili ekranı açar'}
+            accessibilityLabel={`${q.title}${q.done ? `, ${t('tamamlandı')}` : ''}`}
+            accessibilityHint={q.done ? undefined : t('İlgili ekranı açar')}
             style={styles.task}
           >
-            <View style={[styles.check, t.done && styles.checkDone]}>
-              <Icon name={t.done ? 'check' : t.icon} size={16} color={t.done ? colors.cream : colors.primary} strokeWidth={2.2} />
+            <View style={[styles.check, q.done && styles.checkDone]}>
+              <Icon name={q.done ? 'check' : q.icon} size={16} color={q.done ? colors.textOnPrimary : colors.primary} strokeWidth={2.2} />
             </View>
-            <T v="callout" style={[{ flex: 1, fontFamily: fonts.semibold }, t.done && { color: colors.textSecondary, textDecorationLine: 'line-through' }]}>
-              {t.title}
+            <T v="callout" style={[{ flex: 1, fontFamily: fonts.semibold }, q.done && { color: colors.textSecondary, textDecorationLine: 'line-through' }]}>
+              {q.title}
             </T>
-            {!t.done ? <Icon name="chevron-right" size={18} color={colors.textTertiary} /> : null}
+            {!q.done ? <Icon name="chevron-right" size={18} color={colors.textTertiary} /> : null}
           </PressableScale>
         ))}
       </View>
@@ -83,10 +84,10 @@ export default function DailyQuests({ style }) {
       {data.claimed_today ? (
         <View style={styles.claimed}>
           <Icon name="circle-check" size={18} color={colors.primary} />
-          <T v="footnote" style={{ flex: 1, color: colors.primary }}>Ödülün alındı. Yarın yeni görevler seni bekliyor.</T>
+          <T v="footnote" style={{ flex: 1, color: colors.primary }}>{t('Ödülün alındı. Yarın yeni görevler seni bekliyor.')}</T>
         </View>
       ) : allDone && reward > 0 ? (
-        <Button title={`Ödülü al · +${reward} fal hakkı`} icon="gift" variant="accent" loading={busy} onPress={claim} style={{ marginTop: space.sm }} />
+        <Button title={tp(reward, 'Ödülü al · +{n} fal hakkı', 'Claim reward · +{n} fortune credit', 'Claim reward · +{n} fortune credits')} icon="gift" variant="accent" loading={busy} onPress={claim} style={{ marginTop: space.sm }} />
       ) : null}
     </View>
   );

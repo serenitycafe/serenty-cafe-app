@@ -16,13 +16,14 @@ import { useFocusEffect } from 'expo-router';
 import { ApiError, MESSAGES, rpc, run, toApiError } from './api';
 import { isSupabaseConfigured, supabase } from './supabase';
 import { fillItem } from './loyaltyItem';
+import { isEN, LANG, LOCALE, t } from '../i18n';
 
 export const FAL_TYPES = {
   coffee: {
     key: 'coffee',
-    title: 'Kahve Falı',
-    short: 'Kahve',
-    desc: 'Fincanını kapat, telvenin anlattığını okuyalım',
+    title: t('Kahve Falı'),
+    short: t('Kahve'),
+    desc: t('Fincanını kapat, telvenin anlattığını okuyalım'),
     icon: 'coffee',
     route: '/fal/coffee',
   },
@@ -30,7 +31,7 @@ export const FAL_TYPES = {
     key: 'tarot',
     title: 'Tarot',
     short: 'Tarot',
-    desc: 'Üç kart seç: geçmiş, şimdi ve gelecek',
+    desc: t('Üç kart seç: geçmiş, şimdi ve gelecek'),
     icon: 'layers',
     route: '/fal/tarot',
   },
@@ -38,37 +39,38 @@ export const FAL_TYPES = {
 
 export const DEFAULT_PERSONA = {
   name: 'Defne',
-  title: 'Serenity Falcısı',
-  welcome: 'Kahveni iç, fincanını kapat; telvenin anlattığını birlikte okuyalım.',
+  title: t('Serenity Falcısı'),
+  welcome: t('Kahveni iç, fincanını kapat; telvenin anlattığını birlikte okuyalım.'),
 };
 
 // Yorumun özet puanları (fal-analyze summary)
 export const SUMMARY_AXES = [
-  { key: 'love', label: 'Aşk', icon: 'heart' },
-  { key: 'career', label: 'Kariyer', icon: 'target' },
-  { key: 'money', label: 'Para', icon: 'coins' },
-  { key: 'family', label: 'Aile', icon: 'house' },
-  { key: 'luck', label: 'Şans', icon: 'sparkles' },
+  { key: 'love', label: t('Aşk'), icon: 'heart' },
+  { key: 'career', label: t('Kariyer'), icon: 'target' },
+  { key: 'money', label: t('Para'), icon: 'coins' },
+  { key: 'family', label: t('Aile'), icon: 'house' },
+  { key: 'luck', label: t('Şans'), icon: 'sparkles' },
 ];
 
 // İsteğe bağlı kişiselleştirme (fal-analyze RELATIONSHIP_LABELS / TOPIC_LABELS ile aynı anahtarlar)
 export const FAL_PREFS = {
   relationship: [
-    { key: 'single', label: 'Bekar' },
-    { key: 'relationship', label: 'İlişkim var' },
-    { key: 'married', label: 'Evli' },
-    { key: 'complicated', label: 'Karışık' },
+    { key: 'single', label: t('Bekar') },
+    { key: 'relationship', label: t('İlişkim var') },
+    { key: 'married', label: t('Evli') },
+    { key: 'complicated', label: t('Karışık') },
   ],
   curiousTopic: [
-    { key: 'love', label: 'Aşk' },
-    { key: 'money', label: 'Para' },
-    { key: 'career', label: 'Kariyer' },
-    { key: 'family', label: 'Aile' },
+    { key: 'love', label: t('Aşk') },
+    { key: 'money', label: t('Para') },
+    { key: 'career', label: t('Kariyer') },
+    { key: 'family', label: t('Aile') },
   ],
 };
 
 // 22 Büyük Arkana — ad, kısa anlam (UI + yorum bağlamı), Roma rakamı, ikon (Serenity çizgisel seti).
-export const TAROT_CARDS = [
+// name / meaning etkin dilde; trName / trMeaning Türkçe kaynak (sunucuya giden ve kayıtlı fallardaki adlar).
+const TAROT_CARDS_TR = [
   { key: 'fool', no: '0', name: 'Deli', meaning: 'yeni başlangıç, özgürlük, macera', icon: 'route' },
   { key: 'magician', no: 'I', name: 'Büyücü', meaning: 'güç, yaratıcılık, irade', icon: 'sparkles' },
   { key: 'high-priestess', no: 'II', name: 'Yüksek Rahibe', meaning: 'sezgi, sır, iç ses', icon: 'moon' },
@@ -92,15 +94,16 @@ export const TAROT_CARDS = [
   { key: 'judgement', no: 'XX', name: 'Mahkeme', meaning: 'yeniden doğuş, karar, uyanış', icon: 'megaphone' },
   { key: 'world', no: 'XXI', name: 'Dünya', meaning: 'tamamlanma, başarı, bütünlük', icon: 'gem' },
 ];
+export const TAROT_CARDS = TAROT_CARDS_TR.map((c) => ({ ...c, name: t(c.name), meaning: t(c.meaning), trName: c.name, trMeaning: c.meaning }));
 
 export const TAROT_POSITIONS = [
-  { key: 'past', label: 'Geçmiş', desc: 'Seni buraya getiren enerji' },
-  { key: 'present', label: 'Şimdi', desc: 'Şu anki durumun' },
-  { key: 'future', label: 'Gelecek', desc: 'Yolun nereye gidiyor' },
+  { key: 'past', label: isEN ? 'Past' : 'Geçmiş', trLabel: 'Geçmiş', desc: t('Seni buraya getiren enerji') },
+  { key: 'present', label: isEN ? 'Present' : 'Şimdi', trLabel: 'Şimdi', desc: t('Şu anki durumun') },
+  { key: 'future', label: t('Gelecek'), trLabel: 'Gelecek', desc: t('Yolun nereye gidiyor') },
 ];
 
 export const tarotByKey = (key) => TAROT_CARDS.find((c) => c.key === key) || null;
-export const tarotByName = (name) => TAROT_CARDS.find((c) => c.name === name) || null;
+export const tarotByName = (name) => TAROT_CARDS.find((c) => c.trName === name || c.name === name) || null;
 
 export function shuffledDeck() {
   const a = [...TAROT_CARDS];
@@ -116,13 +119,13 @@ export function shuffledDeck() {
 // ---------------------------------------------------------------------------------------------
 
 const FAL_ERRORS = {
-  daily_limit: 'Bugünkü fal hakkını kullandın. Günlük görevi tamamlayarak ya da arkadaşını davet ederek yeni hak kazanabilirsin.',
-  busy: 'Önceki falın hâlâ hazırlanıyor, birazdan tekrar dene.',
-  fal_disabled: 'Fal şu an kapalı.',
-  fal_type_disabled: 'Bu fal türü şu an kapalı.',
-  not_configured: 'Falcımız şu an hazırlanıyor. Biraz sonra tekrar dene.',
-  ai_failed: 'Yorum üretilemedi, tekrar dene. Hakkın iade edildi.',
-  invalid_cards: 'Üç kart seçmelisin.',
+  daily_limit: t('Bugünkü fal hakkını kullandın. Günlük görevi tamamlayarak ya da arkadaşını davet ederek yeni hak kazanabilirsin.'),
+  busy: t('Önceki falın hâlâ hazırlanıyor, birazdan tekrar dene.'),
+  fal_disabled: t('Fal şu an kapalı.'),
+  fal_type_disabled: t('Bu fal türü şu an kapalı.'),
+  not_configured: t('Falcımız şu an hazırlanıyor. Biraz sonra tekrar dene.'),
+  ai_failed: t('Yorum üretilemedi, tekrar dene. Hakkın iade edildi.'),
+  invalid_cards: t('Üç kart seçmelisin.'),
 };
 
 export const fetchFalStatus = () => rpc('fal_status');
@@ -140,16 +143,16 @@ export const fetchFalReading = (id) =>
  */
 // "Bugün neyi merak ediyorsun?" niyeti → fal-analyze body.focus (sunucu anahtarları doğrular)
 export const FOCUS_OPTIONS = [
-  { key: 'love', label: 'Aşk', icon: 'heart' },
-  { key: 'career', label: 'Kariyer', icon: 'target' },
-  { key: 'money', label: 'Para', icon: 'coins' },
-  { key: 'family', label: 'Aile', icon: 'house' },
-  { key: 'general', label: 'Genel', icon: 'sparkles' },
+  { key: 'love', label: t('Aşk'), icon: 'heart' },
+  { key: 'career', label: t('Kariyer'), icon: 'target' },
+  { key: 'money', label: t('Para'), icon: 'coins' },
+  { key: 'family', label: t('Aile'), icon: 'house' },
+  { key: 'general', label: t('Genel'), icon: 'sparkles' },
 ];
 
 export async function analyzeFal({ falType, cards, prefs, focus }) {
   if (!isSupabaseConfigured) throw new ApiError('not_configured', MESSAGES.not_configured);
-  const call = supabase.functions.invoke('fal-analyze', { body: { falType, cards: cards || undefined, prefs: prefs || undefined, focus: focus || undefined } });
+  const call = supabase.functions.invoke('fal-analyze', { body: { falType, cards: cards || undefined, prefs: prefs || undefined, focus: focus || undefined, lang: LANG } });
   let timer;
   const timeout = new Promise((_, reject) => {
     timer = setTimeout(() => reject(new ApiError('timeout')), 65000);
@@ -181,10 +184,10 @@ export async function analyzeFal({ falType, cards, prefs, focus }) {
 export const fetchQuestStatus = () => rpc('get_quest_status');
 
 const QUEST_ERRORS = {
-  quests_disabled: 'Günlük görev şu an kapalı.',
-  need_fal: 'Önce bugünkü falını çekmelisin.',
-  need_stamp: 'Bugün bir {urun} alıp yaprak kazanmalısın.',
-  need_game: 'Bugün bir oyun oynamalısın.',
+  quests_disabled: t('Günlük görev şu an kapalı.'),
+  need_fal: t('Önce bugünkü falını çekmelisin.'),
+  need_stamp: t('Bugün bir {urun} alıp yaprak kazanmalısın.'),
+  need_game: t('Bugün bir oyun oynamalısın.'),
 };
 export async function claimQuest() {
   const r = await rpc('claim_daily_quest');
@@ -244,5 +247,5 @@ export async function saveFalPrefs(prefs) {
 export function falDate(iso) {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  return d.toLocaleString(LOCALE, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 }

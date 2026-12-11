@@ -8,14 +8,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, elevation, layout, radius, space } from '../../theme';
 import { imageSource } from '../../lib/images';
 import { toggleFavorite, useApp } from '../../state/AppState';
-import { useCatalog } from '../../state/catalog';
-import { Button, EmptyState, Icon, IconButton, Photo, PressableScale, Screen, ScreenHeader, Scrim, T, haptic, useResponsive } from '../../components/ui';
+import { useCatalog, useCatalogReady } from '../../state/catalog';
+import { Button, EmptyState, Icon, IconButton, Photo, PressableScale, Screen, ScreenHeader, Scrim, SkeletonDetail, T, haptic, useResponsive } from '../../components/ui';
 import ProductArt from '../../components/ProductArt';
 import ProductImage from '../../components/ProductImage';
+import { LOCALE, t } from '../../i18n';
 
 const ND = Platform.OS !== 'web';
 const SEP = StyleSheet.hairlineWidth * 2;
-const tl = (n) => `₺${Number(n).toLocaleString('tr-TR', { maximumFractionDigits: 2 })}`;
+const tl = (n) => `₺${Number(n).toLocaleString(LOCALE, { maximumFractionDigits: 2 })}`;
 
 function Fact({ label, value, icon }) {
   return (
@@ -41,13 +42,13 @@ function FavoriteButton({ id, name }) {
     toggleFavorite(id);
     pop.setValue(0.7);
     Animated.spring(pop, { toValue: 1, useNativeDriver: ND, speed: 18, bounciness: 14 }).start();
-    AccessibilityInfo.announceForAccessibility?.(on ? `${name} favorilerden çıkarıldı` : `${name} favorilere eklendi`);
+    AccessibilityInfo.announceForAccessibility?.(on ? t('{name} favorilerden çıkarıldı', { name }) : t('{name} favorilere eklendi', { name }));
   };
   return (
     <PressableScale
       onPress={toggle}
       hapticKind={null}
-      accessibilityLabel={on ? 'Favorilerden çıkar' : 'Favorilere ekle'}
+      accessibilityLabel={on ? t('Favorilerden çıkar') : t('Favorilere ekle')}
       accessibilityState={{ selected: on }}
       style={[styles.fav, elevation.soft]}
     >
@@ -76,21 +77,21 @@ function ProductDetail({ p }) {
   const footer = !available ? (
     <View style={styles.info} accessibilityLiveRegion="polite">
       <Icon name="info" size={18} color={colors.textSecondary} />
-      <T v="footnote" style={{ flex: 1 }}>Bu ürün şu an servis edilmiyor. Kasadan güncel durumu sorabilirsin.</T>
+      <T v="footnote" style={{ flex: 1 }}>{t('Bu ürün şu an servis edilmiyor. Kasadan güncel durumu sorabilirsin.')}</T>
     </View>
   ) : (
     <View style={styles.footRow}>
-      <View style={styles.total} accessible accessibilityLabel={`Fiyat ${price} lira`}>
-        <T v="caption">Fiyat</T>
+      <View style={styles.total} accessible accessibilityLabel={t('Fiyat {price} lira', { price })}>
+        <T v="caption">{t('Fiyat')}</T>
         <T v="headline" style={{ color: colors.textStrong, fontVariant: ['tabular-nums'] }}>
           {tl(price)}
         </T>
       </View>
       <Button
-        title="QR okut, yaprak kazan"
+        title={t('QR okut, yaprak kazan')}
         icon="scan-qr-code"
         onPress={() => router.push('/scan')}
-        accessibilityHint="Kamerayı açar; kasadaki QR'ı okutunca kartına yaprak eklenir"
+        accessibilityHint={t("Kamerayı açar; kasadaki QR'ı okutunca kartına yaprak eklenir")}
         style={{ flex: 1 }}
       />
     </View>
@@ -115,7 +116,7 @@ function ProductDetail({ p }) {
       </View>
 
       <View style={[styles.titleBlock, !isTablet && styles.sheet]}>
-        <T v="overline">{available ? category?.name : `${category?.name || ''} · Şu an yok`}</T>
+        <T v="overline">{available ? category?.name : `${category?.name || ''} · ${t('Şu an yok')}`}</T>
         <View style={styles.titleRow}>
           <T v="title" accessibilityRole="header" style={{ flex: 1 }}>
             {p.name}
@@ -132,15 +133,15 @@ function ProductDetail({ p }) {
       <View style={styles.facts}>
         {p.kcal != null ? (
           <>
-            <Fact label="Enerji" value={`${p.kcal} kcal`} />
+            <Fact label={t('Enerji')} value={`${p.kcal} kcal`} />
             <View style={styles.vline} />
           </>
         ) : null}
-        <Fact label="Kategori" value={category?.name || '—'} />
+        <Fact label={t('Kategori')} value={category?.name || '—'} />
         {isDrink ? (
           <>
             <View style={styles.vline} />
-            <Fact label="Sadakat" value="+1 yaprak" icon="leaf" />
+            <Fact label={t('Sadakat')} value={t('+1 yaprak')} icon="leaf" />
           </>
         ) : null}
       </View>
@@ -148,14 +149,14 @@ function ProductDetail({ p }) {
       <View style={styles.info}>
         <Icon name="info" size={18} color={colors.textSecondary} />
         <T v="footnote" style={{ flex: 1 }}>
-          Ödemeni kasada yaptıktan sonra kasadaki QR'ı okutmayı unutma{isDrink ? ', kartına 1 yaprak eklensin.' : '.'}
+          {isDrink ? t("Ödemeni kasada yaptıktan sonra kasadaki QR'ı okutmayı unutma, kartına 1 yaprak eklensin.") : t("Ödemeni kasada yaptıktan sonra kasadaki QR'ı okutmayı unutma.")}
         </T>
       </View>
 
       {similar.length ? (
         <View style={styles.block}>
           <T v="headline" accessibilityRole="header" style={{ color: colors.textStrong, marginBottom: space.sm }}>
-            Bunları da sevebilirsin
+            {t('Bunları da sevebilirsin')}
           </T>
           <View style={styles.simRow}>
             {similar.map((x) => (
@@ -164,8 +165,8 @@ function ProductDetail({ p }) {
                 onPress={() => router.replace(`/product/${x.id}`)}
                 scaleTo={0.97}
                 hapticKind="select"
-                accessibilityLabel={`${x.name}, ${x.price} lira`}
-                accessibilityHint="Bu ürünün ayrıntılarını açar"
+                accessibilityLabel={t('{name}, {price} lira', { name: x.name, price: x.price })}
+                accessibilityHint={t('Bu ürünün ayrıntılarını açar')}
                 containerStyle={{ width: simW }}
               >
                 <View style={styles.simThumb} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -185,7 +186,7 @@ function ProductDetail({ p }) {
       </Screen>
 
       <View style={[styles.float, { top: insets.top + space.xs }]} pointerEvents="box-none">
-        <IconButton name="x" label="Kapat" variant="glass" iconSize={22} onPress={() => (router.canGoBack() ? router.back() : router.replace('/menu'))} />
+        <IconButton name="x" label={t('Kapat')} variant="glass" iconSize={22} onPress={() => (router.canGoBack() ? router.back() : router.replace('/menu'))} />
         <FavoriteButton id={p.id} name={p.name} />
       </View>
     </View>
@@ -196,11 +197,13 @@ export default function Product() {
   const { id } = useLocalSearchParams();
   const { products } = useCatalog();
   const p = products.find((x) => x.id === id);
+  const ready = useCatalogReady();
   if (!p) {
     return (
       <Screen header={<ScreenHeader close sheet />}>
         {Platform.OS === 'ios' ? <ScreenStatusBar style="light" /> : null}
-        <EmptyState icon="coffee" title="Ürün bulunamadı" body="Bu ürün menüden kaldırılmış olabilir." action="Menüye dön" onAction={() => router.replace('/menu')} />
+        {/* Bildirim/bağlantıdan açılış: katalog henüz gelmediyse "bulunamadı" demeden önce bekle */}
+        {!ready ? <SkeletonDetail /> : <EmptyState icon="coffee" title={t('Ürün bulunamadı')} body={t('Bu ürün menüden kaldırılmış olabilir.')} action={t('Menüye dön')} onAction={() => router.replace('/menu')} />}
       </Screen>
     );
   }
@@ -214,7 +217,7 @@ const styles = StyleSheet.create({
   artFallback: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   sheet: { marginTop: -space.xl, marginHorizontal: -layout.gutter, paddingHorizontal: layout.gutter, paddingTop: space.xl, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, backgroundColor: colors.bg },
   float: { position: 'absolute', left: space.sm, right: space.sm, flexDirection: 'row', justifyContent: 'space-between' },
-  fav: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(247,243,234,0.94)', alignItems: 'center', justifyContent: 'center' },
+  fav: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(15,23,18,0.62)', borderWidth: 1, borderColor: 'rgba(247,243,234,0.14)', alignItems: 'center', justifyContent: 'center' },
   titleBlock: { marginTop: space.xl },
   titleRow: { flexDirection: 'row', alignItems: 'baseline', gap: space.sm, marginTop: space.xxs },
   headPrice: { color: colors.primary, fontVariant: ['tabular-nums'] },

@@ -20,6 +20,7 @@ import { track } from '../lib/analytics';
 import { MESSAGES } from '../lib/api';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { AuthError } from './auth';
+import { t } from '../i18n';
 
 const GOOGLE_WEB_CLIENT_ID = (process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ?? '').trim();
 const GOOGLE_IOS_CLIENT_ID = (process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID ?? '').trim();
@@ -42,9 +43,9 @@ function mapSupabaseError(error) {
   if (/network|fetch|timed out/i.test(msg) && !error?.status) return new AuthError('network', MESSAGES.network);
   if (/banned|disabled/i.test(msg)) return new AuthError('account_disabled', MESSAGES.account_disabled);
   if (/provider.*(not enabled|disabled)|unsupported provider/i.test(msg)) {
-    return new AuthError('provider_disabled', 'Bu giriş yöntemi şu an kullanılamıyor. E-posta ile devam edebilirsin.');
+    return new AuthError('provider_disabled', t('Bu giriş yöntemi şu an kullanılamıyor. E-posta ile devam edebilirsin.'));
   }
-  return new AuthError('server', 'Giriş tamamlanamadı. Birazdan tekrar dener misin?');
+  return new AuthError('server', t('Giriş tamamlanamadı. Birazdan tekrar dener misin?'));
 }
 
 const ensure = () => {
@@ -78,9 +79,9 @@ export async function signInWithApple() {
     });
   } catch (e) {
     if (e?.code === 'ERR_REQUEST_CANCELED') return null;
-    throw new AuthError('apple_failed', 'Apple ile giriş başlatılamadı. Tekrar dener misin?');
+    throw new AuthError('apple_failed', t('Apple ile giriş başlatılamadı. Tekrar dener misin?'));
   }
-  if (!credential?.identityToken) throw new AuthError('apple_failed', 'Apple ile giriş tamamlanamadı. Tekrar dener misin?');
+  if (!credential?.identityToken) throw new AuthError('apple_failed', t('Apple ile giriş tamamlanamadı. Tekrar dener misin?'));
 
   const { error } = await supabase.auth.signInWithIdToken({ provider: 'apple', token: credential.identityToken, nonce: rawNonce });
   if (error) throw mapSupabaseError(error);
@@ -107,13 +108,13 @@ function googleModule() {
 export async function signInWithGoogle() {
   ensure();
   if (!isGoogleConfigured()) {
-    throw new AuthError('not_configured', 'Google ile giriş henüz etkinleştirilmedi. Şimdilik e-posta ile devam edebilirsin.');
+    throw new AuthError('not_configured', t('Google ile giriş henüz etkinleştirilmedi. Şimdilik e-posta ile devam edebilirsin.'));
   }
   let mod;
   try {
     mod = googleModule();
   } catch {
-    throw new AuthError('not_configured', 'Google ile giriş bu sürümde kullanılamıyor.');
+    throw new AuthError('not_configured', t('Google ile giriş bu sürümde kullanılamıyor.'));
   }
   const { GoogleSignin, isSuccessResponse, isErrorWithCode, statusCodes } = mod;
   let response;
@@ -124,14 +125,14 @@ export async function signInWithGoogle() {
     if (isErrorWithCode(e)) {
       if (e.code === statusCodes.IN_PROGRESS) return null;
       if (e.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
-        throw new AuthError('play_services', 'Google Play Hizmetleri bu cihazda kullanılamıyor. E-posta ile devam edebilirsin.');
+        throw new AuthError('play_services', t('Google Play Hizmetleri bu cihazda kullanılamıyor. E-posta ile devam edebilirsin.'));
       }
     }
-    throw new AuthError('google_failed', 'Google ile giriş başlatılamadı. Tekrar dener misin?');
+    throw new AuthError('google_failed', t('Google ile giriş başlatılamadı. Tekrar dener misin?'));
   }
   if (!isSuccessResponse(response)) return null; // kullanıcı vazgeçti
   const token = response.data?.idToken;
-  if (!token) throw new AuthError('google_failed', 'Google ile giriş tamamlanamadı. Tekrar dener misin?');
+  if (!token) throw new AuthError('google_failed', t('Google ile giriş tamamlanamadı. Tekrar dener misin?'));
 
   const { error } = await supabase.auth.signInWithIdToken({ provider: 'google', token });
   if (error) {
@@ -169,11 +170,11 @@ export async function completeProfile({ firstName, lastName, birthDate, termsVer
   if (!data?.ok) {
     const code = data?.code ?? 'server';
     const messages = {
-      invalid_name: 'Adını en az 2 harf olacak şekilde yaz.',
-      invalid_birth_date: 'Doğum tarihini kontrol eder misin?',
-      terms_outdated: 'Sözleşme metni güncellendi. Lütfen güncel metni onayla.',
+      invalid_name: t('Adını en az 2 harf olacak şekilde yaz.'),
+      invalid_birth_date: t('Doğum tarihini kontrol eder misin?'),
+      terms_outdated: t('Sözleşme metni güncellendi. Lütfen güncel metni onayla.'),
     };
-    const err = new AuthError(code, messages[code] ?? 'Kaydedilemedi. Birazdan tekrar dener misin?');
+    const err = new AuthError(code, messages[code] ?? t('Kaydedilemedi. Birazdan tekrar dener misin?'));
     err.termsVersion = data?.terms_version;
     throw err;
   }

@@ -13,6 +13,7 @@ import { create } from 'zustand';
 
 import { rpc } from './api';
 import { useSession } from './session';
+import { t } from '../i18n';
 
 const EMPTY = { is_birthday: false, has_reward: false, redeemed: false, first_name: '', age: null };
 
@@ -64,8 +65,8 @@ export async function claimBirthdayQr(token) {
 }
 
 export const BIRTHDAY_ERRORS = {
-  birthday_disabled: { title: 'Doğum günü ikramı kapalı', text: 'Doğum günü ikramı şu anda kullanımda değil.' },
-  no_birthday_reward: { title: 'Doğum günü hakkın yok', text: 'Bu yıl için doğum günü ikramı hakkın bulunmuyor.' },
-  birthday_used: { title: 'İkramını aldın', text: 'Doğum günü ikramını bugün zaten kullandın. Afiyet olsun!' },
-  birthday_not_today: { title: 'Yalnız doğum gününde', text: 'Doğum günü ikramı yalnızca doğum gününde geçerlidir.' },
+  birthday_disabled: { title: t('Doğum günü ikramı kapalı'), text: t('Doğum günü ikramı şu anda kullanımda değil.') },
+  no_birthday_reward: { title: t('Doğum günü hakkın yok'), text: t('Bu yıl için doğum günü ikramı hakkın bulunmuyor.') },
+  birthday_used: { title: t('İkramını aldın'), text: t('Doğum günü ikramını bugün zaten kullandın. Afiyet olsun!') },
+  birthday_not_today: { title: t('Yalnız doğum gününde'), text: t('Doğum günü ikramı yalnızca doğum gününde geçerlidir.') },
 };

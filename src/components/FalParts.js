@@ -14,6 +14,7 @@ import { cardOfDay, moonPhase, useDailyRitual, useRitualStore, zodiacOf } from '
 import { toast } from '../lib/toast';
 import { useApp } from '../state/AppState';
 import { Button, Icon, Kicker, LaurelSprig, PressableScale, T, haptic } from './ui';
+import { LOCALE, t, tp } from '../i18n';
 
 const ND = Platform.OS !== 'web';
 
@@ -113,7 +114,7 @@ export function MoonGlyph({ size = 48, fraction = 0.25 }) {
   const lit = `${outer} A${rx},${r} 0 0 ${sweep} ${c},${c - r} Z`;
   return (
     <Svg width={size} height={size} viewBox="0 0 100 100" aria-hidden>
-      <Circle cx={c} cy={c} r={r} fill="#22382A" stroke={colors.accent} strokeOpacity={0.35} strokeWidth="1.5" />
+      <Circle cx={c} cy={c} r={r} fill="#0F1712" stroke={colors.accent} strokeOpacity={0.35} strokeWidth="1.5" />
       <Path d={lit} fill={colors.accentOnInverse} />
     </Svg>
   );
@@ -124,13 +125,13 @@ export function MoonCard({ birthDate, style }) {
   const m = moonPhase();
   const sign = zodiacOf(birthDate);
   return (
-    <View style={[styles.moon, style]} accessible accessibilityLabel={`Ay bugün ${m.name}, yüzde ${Math.round(m.illumination * 100)} aydınlık. ${m.tip}${sign ? ` Burcun ${sign}.` : ''}`}>
+    <View style={[styles.moon, style]} accessible accessibilityLabel={`${t('Ay bugün {name}, yüzde {pct} aydınlık.', { name: m.name, pct: Math.round(m.illumination * 100) })} ${m.tip}${sign ? ` ${t('Burcun {sign}.', { sign })}` : ''}`}>
       <View style={styles.moonGlyph}>
         <MoonGlyph size={54} fraction={m.fraction} />
       </View>
       <View style={{ flex: 1 }}>
         <View style={styles.moonHead}>
-          <Text maxFontSizeMultiplier={1.3} style={styles.moonEyebrow}>AY BUGÜN</Text>
+          <Text maxFontSizeMultiplier={1.3} style={styles.moonEyebrow}>{t('AY BUGÜN')}</Text>
           {sign ? (
             <View style={styles.sign}>
               <Icon name="sparkle" size={11} color={colors.accentText} strokeWidth={2} />
@@ -139,7 +140,7 @@ export function MoonCard({ birthDate, style }) {
           ) : null}
         </View>
         <Text maxFontSizeMultiplier={1.3} style={styles.moonName}>
-          {m.name} <Text style={styles.moonPct}>· %{Math.round(m.illumination * 100)}</Text>
+          {m.name} <Text style={styles.moonPct}>· {t('%{pct}', { pct: Math.round(m.illumination * 100) })}</Text>
         </Text>
         <T v="footnote" style={{ marginTop: 2 }}>{m.tip}</T>
       </View>
@@ -176,43 +177,44 @@ export function DailyCard({ userId, style }) {
     if (open) return;
     haptic('success');
     reveal();
-    AccessibilityInfo.announceForAccessibility?.(`Günün kartın: ${card.name}. ${card.meaning}.`);
+    AccessibilityInfo.announceForAccessibility?.(t('Günün kartın: {name}. {meaning}.', { name: card.name, meaning: card.meaning }));
   };
   const toggleReminder = async (on) => {
     setBusy(true);
     const ok = await setReminder(on);
     setBusy(false);
-    if (!ok) toast.info('Bildirim izni gerekli', 'Hatırlatma için ayarlardan Serenity bildirimlerine izin ver.');
-    else if (on) toast.success('Hatırlatma kuruldu', 'Her sabah 09:30’da günün kartını hatırlatacağız.');
+    if (!ok) toast.info(t('Bildirim izni gerekli'), t('Hatırlatma için ayarlardan Serenity bildirimlerine izin ver.'));
+    else if (on) toast.success(t('Hatırlatma kuruldu'), t('Her sabah 09:30’da günün kartını hatırlatacağız.'));
   };
   const share = () => {
-    Share.share({ message: `Günün kartım: ${card.name} ✦\n“${card.affirmation}”\n\nSerenity Cafe` }).catch(() => {});
+    Share.share({ message: `${t('Günün kartım: {name} ✦', { name: card.name })}\n“${card.affirmation}”\n\nSerenity Cafe` }).catch(() => {});
   };
 
   return (
-    <LinearGradient colors={gradients.latte} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.daily, elevation.card, style]}>
+    <View style={[styles.daily, style]}>
+      <LinearGradient pointerEvents="none" colors={gradients.latte} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
       <View pointerEvents="none" style={styles.dailyOrb} />
       <View style={styles.dailyHead}>
         <View style={{ flex: 1 }}>
-          <Kicker>Günün Kartı</Kicker>
-          <T v="title" accessibilityRole="header">{open ? card.name : 'Bugün seni ne bekliyor?'}</T>
+          <Kicker>{t('Günün Kartı')}</Kicker>
+          <T v="title" accessibilityRole="header">{open ? card.name : t('Bugün seni ne bekliyor?')}</T>
         </View>
         {ritual.streak > 0 ? (
-          <View style={styles.streak} accessible accessibilityLabel={`${ritual.streak} gün üst üste`}>
+          <View style={styles.streak} accessible accessibilityLabel={tp(ritual.streak, '{n} gün üst üste', '{n} day in a row', '{n} days in a row')}>
             <Icon name="flame" size={14} color={colors.caramel} fill={colors.caramel} />
-            <Text maxFontSizeMultiplier={1.3} style={styles.streakText}>{ritual.streak} gün</Text>
+            <Text maxFontSizeMultiplier={1.3} style={styles.streakText}>{tp(ritual.streak, '{n} gün', '{n} day', '{n} days')}</Text>
           </View>
         ) : null}
       </View>
 
       <View style={styles.dailyBody}>
-        <PressableScale onPress={onReveal} disabled={open} scaleTo={0.96} hapticKind={null} accessibilityLabel={open ? `${card.name} kartı` : 'Günün kartını aç'} accessibilityHint={open ? undefined : 'Kartı çevirir'}>
+        <PressableScale onPress={onReveal} disabled={open} scaleTo={0.96} hapticKind={null} accessibilityLabel={open ? t('{name} kartı', { name: card.name }) : t('Günün kartını aç')} accessibilityHint={open ? undefined : t('Kartı çevirir')}>
           <FlipCard card={card} width={118} flipped={open} />
         </PressableScale>
         <View style={{ flex: 1, justifyContent: 'center' }}>
           {open ? (
             <>
-              <Text maxFontSizeMultiplier={1.3} style={styles.cardNo}>{card.no} · BÜYÜK ARKANA</Text>
+              <Text maxFontSizeMultiplier={1.3} style={styles.cardNo}>{card.no} · {t('BÜYÜK ARKANA')}</Text>
               <T v="callout" style={{ color: colors.textStrong, fontFamily: fonts.semibold, marginTop: 4 }}>{capFirst(card.meaning)}</T>
               <View style={styles.affirm}>
                 <Text maxFontSizeMultiplier={1.4} style={styles.affirmText}>“{card.affirmation}”</Text>
@@ -220,9 +222,9 @@ export function DailyCard({ userId, style }) {
             </>
           ) : (
             <>
-              <T v="callout" style={{ color: colors.text }}>Niyetini tut, nefes al ve kartına dokun.</T>
-              <T v="footnote" style={{ marginTop: space.xxs }}>Her gün ücretsiz · fal hakkından düşmez</T>
-              <Button title="Kartımı aç" icon="sparkles" small onPress={onReveal} style={{ marginTop: space.md, alignSelf: 'flex-start' }} />
+              <T v="callout" style={{ color: colors.text }}>{t('Niyetini tut, nefes al ve kartına dokun.')}</T>
+              <T v="footnote" style={{ marginTop: space.xxs }}>{t('Her gün ücretsiz · fal hakkından düşmez')}</T>
+              <Button title={t('Kartımı aç')} icon="sparkles" small onPress={onReveal} style={{ marginTop: space.md, alignSelf: 'flex-start' }} />
             </>
           )}
         </View>
@@ -230,12 +232,12 @@ export function DailyCard({ userId, style }) {
 
       {open ? (
         <View style={styles.lines}>
-          <Line icon="heart" label="AŞK" text={card.love} />
-          <Line icon="target" label="İŞ & PARA" text={card.work} />
-          <Line icon="sparkles" label="GÜNÜN TAVSİYESİ" text={card.advice} />
+          <Line icon="heart" label={t('AŞK')} text={card.love} />
+          <Line icon="target" label={t('İŞ & PARA')} text={card.work} />
+          <Line icon="sparkles" label={t('GÜNÜN TAVSİYESİ')} text={card.advice} />
           <View style={styles.dailyActions}>
-            <Button title="Paylaş" icon="share-2" variant="secondary" small onPress={share} style={{ flex: 1 }} />
-            <Button title="3 kart aç" icon="layers" small onPress={() => router.push('/fal/tarot')} style={{ flex: 1 }} />
+            <Button title={t('Paylaş')} icon="share-2" variant="secondary" small onPress={share} style={{ flex: 1 }} />
+            <Button title={t('3 kart aç')} icon="layers" small onPress={() => router.push('/fal/tarot')} style={{ flex: 1 }} />
           </View>
         </View>
       ) : null}
@@ -243,22 +245,22 @@ export function DailyCard({ userId, style }) {
       {Platform.OS !== 'web' ? (
         <View style={styles.reminder}>
           <Icon name="bell" size={16} color={colors.textSecondary} />
-          <T v="footnote" style={{ flex: 1 }}>Her sabah 09:30’da hatırlat</T>
+          <T v="footnote" style={{ flex: 1 }}>{t('Her sabah 09:30’da hatırlat')}</T>
           <RNSwitch
             value={!!ritual.reminder}
             disabled={busy}
             onValueChange={toggleReminder}
             trackColor={{ true: colors.primary, false: colors.hairlineStrong }}
             thumbColor={colors.white}
-            accessibilityLabel="Günün kartı için her sabah hatırlat"
+            accessibilityLabel={t('Günün kartı için her sabah hatırlat')}
           />
         </View>
       ) : null}
-    </LinearGradient>
+    </View>
   );
 }
 
-const capFirst = (s) => (s ? s.charAt(0).toLocaleUpperCase('tr-TR') + s.slice(1) : s);
+const capFirst = (s) => (s ? s.charAt(0).toLocaleUpperCase(LOCALE) + s.slice(1) : s);
 
 /* ------------------------------------------------------------------ niyet */
 
@@ -300,7 +302,7 @@ export function FocusPicker({ style, dark }) {
 export function Stars({ value = 3, size = 14, color = colors.accent }) {
   const n = Math.max(0, Math.min(5, Math.round(Number(value) || 0)));
   return (
-    <View style={{ flexDirection: 'row', gap: 2 }} accessibilityLabel={`5 üzerinden ${n}`}>
+    <View style={{ flexDirection: 'row', gap: 2 }} accessibilityLabel={t('5 üzerinden {n}', { n })}>
       {[1, 2, 3, 4, 5].map((i) => (
         <Icon key={i} name="star" size={size} color={i <= n ? color : colors.hairlineStrong} fill={i <= n ? color : 'none'} strokeWidth={1.6} />
       ))}
@@ -309,8 +311,8 @@ export function Stars({ value = 3, size = 14, color = colors.accent }) {
 }
 
 const STEPS = {
-  coffee: ['Fincanın soğuyor…', 'Telveler yerine oturuyor…', 'Semboller beliriyor…', 'Hikâyen yazılıyor…'],
-  tarot: ['Kartlar karıştırılıyor…', 'Açılım hazırlanıyor…', 'Kartlar konuşuyor…', 'Hikâyen yazılıyor…'],
+  coffee: [t('Fincanın soğuyor…'), t('Telveler yerine oturuyor…'), t('Semboller beliriyor…'), t('Hikâyen yazılıyor…')],
+  tarot: [t('Kartlar karıştırılıyor…'), t('Açılım hazırlanıyor…'), t('Kartlar konuşuyor…'), t('Hikâyen yazılıyor…')],
 };
 
 /** Yorum beklenirken: nefes alan halka + dönen adımlar. */
@@ -329,12 +331,12 @@ export function FalAnalyzing({ type = 'coffee', persona }) {
     const rot = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 16000, easing: Easing.linear, useNativeDriver: ND }));
     loop.start();
     rot.start();
-    const t = setInterval(() => setStep((s) => Math.min(s + 1, steps.length - 1)), 4500);
-    AccessibilityInfo.announceForAccessibility?.('Falın hazırlanıyor, bu biraz sürebilir.');
+    const id = setInterval(() => setStep((s) => Math.min(s + 1, steps.length - 1)), 4500);
+    AccessibilityInfo.announceForAccessibility?.(t('Falın hazırlanıyor, bu biraz sürebilir.'));
     return () => {
       loop.stop();
       rot.stop();
-      clearInterval(t);
+      clearInterval(id);
     };
   }, [pulse, spin, steps.length]);
   const name = persona?.name || DEFAULT_PERSONA.name;
@@ -357,10 +359,10 @@ export function FalAnalyzing({ type = 'coffee', persona }) {
           {type === 'tarot' ? <MoonGlyph size={64} fraction={moonPhase().fraction} /> : <Icon name="coffee" size={40} color={colors.accentOnInverse} strokeWidth={1.5} />}
         </View>
       </View>
-      <T v="overline" style={{ color: colors.accentOnInverse, marginTop: space.xxl }}>{`${name} bakıyor`}</T>
+      <T v="overline" style={{ color: colors.accentOnInverse, marginTop: space.xxl }}>{t('{name} bakıyor', { name })}</T>
       <T v="title" style={styles.anTitle}>{steps[step]}</T>
       <T v="footnote" style={{ color: colors.textOnInverseSecondary, textAlign: 'center', marginTop: space.xs, maxWidth: 280 }}>
-        Bu birkaç saniye sürebilir. Ekrandan ayrılma.
+        {t('Bu birkaç saniye sürebilir. Ekrandan ayrılma.')}
       </T>
     </View>
   );
@@ -378,12 +380,12 @@ export function FalPromo({ style }) {
   const persona = { ...DEFAULT_PERSONA, ...(data.persona || {}) };
   const free = Number(data.free_left) || 0;
   const credits = Number(data.credits) || 0;
-  const rights = free > 0 ? `${free} ücretsiz fal hakkın var` : credits > 0 ? `${credits} fal kredin var` : 'Fal hakkın yarın yenilenir';
+  const rights = free > 0 ? tp(free, '{n} ücretsiz fal hakkın var', 'You have {n} free reading', 'You have {n} free readings') : credits > 0 ? tp(credits, '{n} fal kredin var', 'You have {n} fortune credit', 'You have {n} fortune credits') : t('Fal hakkın yarın yenilenir');
   const fresh = !ritual.revealedToday;
-  const title = fresh ? 'Günün kartın seni bekliyor' : `${persona.name} falına baksın`;
-  const sub = fresh ? `Ücretsiz aç · ${rights}` : `${ritual.streak > 0 ? `${ritual.streak} gündür buradasın · ` : ''}Kahve falı · Tarot`;
+  const title = fresh ? t('Günün kartın seni bekliyor') : t('{name} falına baksın', { name: persona.name });
+  const sub = fresh ? t('Ücretsiz aç · {rights}', { rights }) : `${ritual.streak > 0 ? `${tp(ritual.streak, '{n} gündür buradasın', '{n} day with us', '{n} days with us')} · ` : ''}${t('Kahve falı · Tarot')}`;
   return (
-    <PressableScale onPress={() => router.push('/fal')} scaleTo={0.98} containerStyle={style} style={[styles.promo, elevation.soft]} accessibilityLabel={`${persona.title}. ${title}. ${sub}.`} accessibilityHint="Fal ekranını açar">
+    <PressableScale onPress={() => router.push('/fal')} scaleTo={0.98} containerStyle={style} style={[styles.promo, elevation.soft]} accessibilityLabel={`${persona.title}. ${title}. ${sub}.`} accessibilityHint={t('Fal ekranını açar')}>
       <LinearGradient colors={gradients.mystic} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
       <Stars3 />
       <View style={{ transform: [{ rotate: '-8deg' }] }}>
@@ -422,7 +424,7 @@ const styles = StyleSheet.create({
   backFrame: { flex: 1, borderWidth: 1, borderColor: 'rgba(227,203,154,0.55)', padding: 3 },
   backFrameInner: { flex: 1, borderWidth: StyleSheet.hairlineWidth * 2, borderColor: 'rgba(227,203,154,0.28)', alignItems: 'center', justifyContent: 'center' },
   backDot: { position: 'absolute', width: 4, height: 4, borderRadius: 2, backgroundColor: 'rgba(227,203,154,0.6)' },
-  face: { backgroundColor: '#FBF6EC', borderWidth: 1, borderColor: colors.gilt },
+  face: { backgroundColor: '#F4EEDF', borderWidth: 1, borderColor: colors.gilt },
   faceFallback: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.xs },
   faceName: { fontFamily: fonts.serif, color: colors.textStrong, textAlign: 'center' },
   selected: { boxShadow: '0px 0px 0px 2px #C5A46D, 0px 10px 24px -8px rgba(197,164,109,0.6)' },
@@ -447,7 +449,7 @@ const styles = StyleSheet.create({
   dailyBody: { flexDirection: 'row', gap: space.lg, marginTop: space.md, alignItems: 'center' },
   cardNo: { fontFamily: fonts.bold, fontSize: 10, letterSpacing: 1.4, color: colors.accentText },
   affirm: { marginTop: space.sm, paddingLeft: space.sm, borderLeftWidth: 2, borderLeftColor: colors.accent },
-  affirmText: { fontFamily: fonts.serifItalic, fontSize: 16, lineHeight: 22, color: colors.textStrong },
+  affirmText: { fontFamily: fonts.semibold, fontSize: 16, lineHeight: 22, color: colors.textStrong },
   lines: { marginTop: space.lg, gap: space.sm, paddingTop: space.md, borderTopWidth: StyleSheet.hairlineWidth * 2, borderTopColor: colors.giltSoft },
   line: { flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' },
   lineIcon: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
@@ -466,8 +468,8 @@ const styles = StyleSheet.create({
   // bekleme
   anWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.xl },
   anStage: { width: 190, height: 190, alignItems: 'center', justifyContent: 'center' },
-  anRing: { ...StyleSheet.absoluteFillObject, borderRadius: 95, borderWidth: 1, borderColor: colors.accent },
-  anOrbit: { ...StyleSheet.absoluteFillObject, alignItems: 'center' },
+  anRing: { ...StyleSheet.absoluteFill, borderRadius: 95, borderWidth: 1, borderColor: colors.accent },
+  anOrbit: { ...StyleSheet.absoluteFill, alignItems: 'center' },
   anStar: { width: 8, height: 8, borderRadius: 4, marginTop: -4, backgroundColor: colors.accentOnInverse, boxShadow: '0px 0px 10px rgba(227,203,154,0.9)' },
   anCore: { width: 116, height: 116, borderRadius: 58, backgroundColor: 'rgba(247,243,234,0.08)', alignItems: 'center', justifyContent: 'center' },
   anTitle: { color: colors.textOnInverse, textAlign: 'center', marginTop: space.xs },

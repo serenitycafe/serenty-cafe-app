@@ -4,43 +4,49 @@ import { StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { colors, elevation, fonts, radius, space } from '../../theme';
 import { imageSource } from '../../lib/images';
-import { useCatalog } from '../../state/catalog';
-import { Button, EmptyState, Icon, IconBadge, ListGroup, ListRow, Photo, Screen, ScreenHeader, SectionHeader, T, useResponsive } from '../../components/ui';
+import { useCatalog, useCatalogReady } from '../../state/catalog';
+import { Button, EmptyState, Icon, IconBadge, ListGroup, ListRow, Photo, Screen, ScreenHeader, SectionHeader, SkeletonDetail, T, useResponsive } from '../../components/ui';
+import { t } from '../../i18n';
 
 const SEP = 2 * StyleSheet.hairlineWidth;
 
 // Kampanya metinleri panelden yönetilir (campaigns: eyebrow, title, text, detail, badge, görsel).
 // İndirim kasada uygulanır; uygulama yalnız bilgilendirir ve yaprak için QR okutmayı hatırlatır.
-const STEPS = ['Ödeme sırasında kasada kampanyayı belirt', 'İndirim kasada uygulanır', "Kasadaki QR'ı okut, kartına yaprağın eklensin"];
+const STEPS = [t('Ödeme sırasında kasada kampanyayı belirt'), t('İndirim kasada uygulanır'), t("Kasadaki QR'ı okut, kartına yaprağın eklensin")];
 
 export default function Campaign() {
   const { id } = useLocalSearchParams();
   const { isTablet } = useResponsive();
   const { campaigns, business } = useCatalog();
   const c = campaigns.find((x) => x.id === id);
+  const ready = useCatalogReady();
 
   if (!c) {
     return (
       <Screen header={<ScreenHeader />}>
-        <EmptyState icon="ticket" title="Kampanya sona erdi" body="Bu kampanya artık geçerli değil. Güncel fırsatlar ana sayfada." action="Ana sayfaya dön" onAction={() => router.replace('/')} />
+        {!ready ? (
+          <SkeletonDetail imageHeight={220} />
+        ) : (
+          <EmptyState icon="ticket" title={t('Kampanya sona erdi')} body={t('Bu kampanya artık geçerli değil. Güncel fırsatlar ana sayfada.')} action={t('Ana sayfaya dön')} onAction={() => router.replace('/')} />
+        )}
       </Screen>
     );
   }
   const img = imageSource(c);
-  const info = { figure: c.badge || null, figureLabel: c.text, when: c.eyebrow || 'Kampanya süresince', steps: STEPS };
+  const info = { figure: c.badge || null, figureLabel: c.text, when: c.eyebrow || t('Kampanya süresince'), steps: STEPS };
 
   return (
     <Screen
-      header={<ScreenHeader title="Kampanya" />}
-      footer={<Button title="Kasadaki QR'ı okut" icon="scan-qr-code" onPress={() => router.push('/scan')} accessibilityHint="Kamerayı açar; kasadaki QR'ı okutunca kartına yaprak eklenir" />}
+      header={<ScreenHeader title={t('Kampanya')} />}
+      footer={<Button title={t("Kasadaki QR'ı okut")} icon="scan-qr-code" onPress={() => router.push('/scan')} accessibilityHint={t("Kamerayı açar; kasadaki QR'ı okutunca kartına yaprak eklenir")} />}
     >
       <View style={styles.top}>
         {img ? (
-          <Photo source={img} ratio={isTablet ? 2 : 1.45} rounded="xl" style={elevation.soft} accessibilityLabel={`${c.title} kampanya görseli`}>
+          <Photo source={img} ratio={isTablet ? 2 : 1.45} rounded="xl" style={elevation.soft} accessibilityLabel={t('{title} kampanya görseli', { title: c.title })}>
             {c.personal ? (
               <View style={styles.personal}>
-                <Icon name="sparkle" size={12} color={colors.accentText} strokeWidth={2} />
-                <T v="caption" style={{ color: colors.accentText, fontFamily: fonts.bold }}>Sana özel</T>
+                <Icon name="sparkle" size={12} color={colors.forest} strokeWidth={2} />
+                <T v="caption" style={{ color: colors.forest, fontFamily: fonts.bold }}>{t('Sana özel')}</T>
               </View>
             ) : null}
           </Photo>
@@ -75,10 +81,10 @@ export default function Campaign() {
         {c.detail || c.text}
       </T>
 
-      <SectionHeader title="Nasıl yararlanırım?" style={{ marginTop: space.xxl }} />
+      <SectionHeader title={t('Nasıl yararlanırım?')} style={{ marginTop: space.xxl }} />
       <View accessibilityRole="list">
         {info.steps.map((s, i) => (
-          <View key={s} style={[styles.step, i > 0 && styles.stepBorder]} accessible accessibilityLabel={`Adım ${i + 1}: ${s}`}>
+          <View key={s} style={[styles.step, i > 0 && styles.stepBorder]} accessible accessibilityLabel={t('Adım {n}: {step}', { n: i + 1, step: s })}>
             <View style={styles.stepNum}>
               <T v="subhead" style={{ color: colors.primary }}>
                 {i + 1}
@@ -91,10 +97,10 @@ export default function Campaign() {
         ))}
       </View>
 
-      <ListGroup tint="coffee" title="Koşullar" style={{ marginTop: space.xxl }} footer="Kampanyalar diğer indirimlerle birleştirilemez. Serenity Cafe kampanya koşullarını değiştirme hakkını saklı tutar.">
-        <ListRow icon="clock" title="Geçerlilik" subtitle={info.when} />
-        <ListRow icon="map-pin" title="Şube" subtitle={business.region} />
-        <ListRow icon="id-card" title="Gerekli" subtitle="Uygulamadaki Huzur Kartın" />
+      <ListGroup tint="coffee" title={t('Koşullar')} style={{ marginTop: space.xxl }} footer={t('Kampanyalar diğer indirimlerle birleştirilemez. Serenity Cafe kampanya koşullarını değiştirme hakkını saklı tutar.')}>
+        <ListRow icon="clock" title={t('Geçerlilik')} subtitle={info.when} />
+        <ListRow icon="map-pin" title={t('Şube')} subtitle={business.region} />
+        <ListRow icon="id-card" title={t('Gerekli')} subtitle={t('Uygulamadaki Huzur Kartın')} />
       </ListGroup>
     </Screen>
   );

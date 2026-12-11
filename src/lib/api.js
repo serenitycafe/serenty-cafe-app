@@ -4,15 +4,16 @@
  * sorunları (not_authenticated, account_disabled, forbidden) ve ağ hataları ApiError fırlatır.
  */
 import { isSupabaseConfigured, supabase } from './supabase';
+import { t } from '../i18n';
 
 export const MESSAGES = {
-  network: 'Bağlantı yok. İnternetini kontrol edip tekrar dene.',
-  timeout: 'Sunucu yanıt vermedi. Bağlantını kontrol edip tekrar dene.',
-  not_configured: 'Sunucu bağlantısı yapılandırılmamış.',
-  not_authenticated: 'Oturumun sona erdi. Lütfen yeniden giriş yap.',
-  account_disabled: 'Hesabın devre dışı bırakıldı. Destek için bizimle iletişime geçebilirsin.',
-  forbidden: 'Bu işlem için yetkin yok.',
-  server: 'Bir şeyler ters gitti. Birazdan tekrar dener misin?',
+  network: t('Bağlantı yok. İnternetini kontrol edip tekrar dene.'),
+  timeout: t('Sunucu yanıt vermedi. Bağlantını kontrol edip tekrar dene.'),
+  not_configured: t('Sunucu bağlantısı yapılandırılmamış.'),
+  not_authenticated: t('Oturumun sona erdi. Lütfen yeniden giriş yap.'),
+  account_disabled: t('Hesabın devre dışı bırakıldı. Destek için bizimle iletişime geçebilirsin.'),
+  forbidden: t('Bu işlem için yetkin yok.'),
+  server: t('Bir şeyler ters gitti. Birazdan tekrar dener misin?'),
 };
 
 export class ApiError extends Error {

@@ -660,6 +660,11 @@ Deno.serve(async (req) => {
   if (falType === 'tarot' && (!cards || cards.length !== 3)) return fail(400, 'invalid_cards', 'Üç kart seçmelisin.');
   const focusKey = FOCUS_LABELS[String(body.focus || '')] ? String(body.focus) : null;
   const meta = FAL_META[falType];
+  // Uygulama dili (body.lang: 'tr' | 'en'). İngilizcede yorum İngilizce yazılır; kurallar aynı kalır.
+  const lang = body.lang === 'en' ? 'en' : 'tr';
+  const langLine = lang === 'en'
+    ? `\n\nLANGUAGE OVERRIDE: The client reads in ENGLISH. Write "content" and every text field of "summary" entirely in natural, warm, conversational English, addressing the client as "you". This overrides the "Tamamen Türkçe" rule; ALL other rules (structure, length, bans on dates/letters/lucky numbers, ethics, JSON format) still apply. Card names may be given in Turkish; refer to them by their standard English tarot names.`
+    : '';
 
   // --- Hak ayır ---
   const { data: slot, error: slotErr } = await admin.rpc('fal_reserve', { p_user: userId, p_fal_type: falType });
@@ -761,7 +766,7 @@ Deno.serve(async (req) => {
       max_tokens: 1900,
       response_format: { type: 'json_object' },
       messages: [
-        { role: 'system', content: buildSystemPrompt(meta) + personaLine },
+        { role: 'system', content: buildSystemPrompt(meta) + personaLine + langLine },
         { role: 'user', content: userMessage },
       ],
     });

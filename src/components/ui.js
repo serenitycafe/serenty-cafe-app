@@ -1,8 +1,10 @@
 // Serenity UI kiti — tüm ekranlar yalnızca bu bileşenleri ve theme tokenlarını kullanır.
 import { Children, cloneElement, createContext, isValidElement, useContext, useEffect, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
   ActivityIndicator,
   Animated,
+  Easing,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -19,8 +21,10 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
-import { colors, elevation, fonts, gradients, layout, motion, radius, space, type } from '../theme';
+import { colors, elevation, fonts, gradients, isDark, layout, motion, radius, space, statusBarFor, type } from '../theme';
+import ScreenStatusBar from './ScreenStatusBar';
 import { LUCIDE } from './icons.generated';
+import { LOCALE, t } from '../i18n';
 
 const ND = Platform.OS !== 'web';
 // Dynamic Type desteklenir; aşırı büyütmede yerleşim kırılmasın diye üst sınır
@@ -116,7 +120,7 @@ const LEGACY_T = {
 };
 
 // Türkçe büyük harf: CSS/RN textTransform "i" → "I" yapar; overline için "İ" doğru üretilir
-const trUpper = (c) => (typeof c === 'string' ? c.toLocaleUpperCase('tr-TR') : Array.isArray(c) ? c.map(trUpper) : c);
+const trUpper = (c) => (typeof c === 'string' ? c.toLocaleUpperCase(LOCALE) : Array.isArray(c) ? c.map(trUpper) : c);
 
 export function T({ v = 'body', style, children, ...rest }) {
   if (v === 'overline' || v === 'label') children = trUpper(children);
@@ -187,7 +191,7 @@ const BTN = {
   inverse: { bg: colors.cream, fg: colors.forest, border: colors.cream },
   accent: { bg: colors.accent, fg: colors.forest, border: colors.accent },
   danger: { bg: colors.surface, fg: colors.danger, border: colors.hairlineStrong },
-  destructive: { bg: colors.danger, fg: colors.cream, border: colors.danger }, // onay penceresindeki geri alınamaz eylem
+  destructive: { bg: colors.danger, fg: colors.forest, border: colors.danger }, // onay penceresindeki geri alınamaz eylem
 };
 const BTN_ALIAS = { dark: 'primary', ghost: 'secondary', light: 'inverse', white: 'inverse', gold: 'accent' };
 
@@ -225,9 +229,9 @@ export function IconButton({ name, onPress, label, variant = 'plain', size = 44,
     outline: { bg: colors.surface, border: colors.hairline, fg: colors.text },
     soft: { bg: colors.surfaceMuted, border: colors.surfaceMuted, fg: colors.text },
     inverse: { bg: 'rgba(247,243,234,0.12)', border: 'transparent', fg: colors.cream },
-    primary: { bg: colors.primary, border: colors.primary, fg: colors.cream },
+    primary: { bg: colors.primary, border: colors.primary, fg: colors.textOnPrimary },
     // fotoğraf üzerinde yüzen düğme: krem zemin + yumuşak gölge, her fotoğrafta okunur
-    glass: { bg: 'rgba(247,243,234,0.94)', border: 'transparent', fg: colors.textStrong },
+    glass: { bg: 'rgba(15,23,18,0.62)', border: 'rgba(247,243,234,0.14)', fg: colors.cream },
     // başlık çubuğu düğmesi: beyaz yuvarlak çip + sıcak ince kenar + kâğıt gölgesi
     chip: { bg: colors.surface, border: colors.hairline, fg: colors.textStrong },
     chipInverse: { bg: 'rgba(247,243,234,0.10)', border: 'rgba(247,243,234,0.16)', fg: colors.cream },
@@ -373,9 +377,9 @@ export function Chip({ label, active, onPress, icon, style, count, multi }) {
       containerStyle={style}
       style={[styles.chip, active && styles.chipActive]}
     >
-      {icon ? <Icon name={icon} size={16} color={active ? colors.cream : colors.text} /> : null}
-      <Text maxFontSizeMultiplier={1.3} style={[styles.chipText, active && { color: colors.cream }]}>{label}</Text>
-      {count != null ? <Text maxFontSizeMultiplier={1.3} style={[styles.chipCount, active && { color: colors.textOnInverseSecondary }]}>{count}</Text> : null}
+      {icon ? <Icon name={icon} size={16} color={active ? colors.textOnPrimary : colors.text} /> : null}
+      <Text maxFontSizeMultiplier={1.3} style={[styles.chipText, active && { color: colors.textOnPrimary }]}>{label}</Text>
+      {count != null ? <Text maxFontSizeMultiplier={1.3} style={[styles.chipCount, active && { color: colors.textOnPrimary, opacity: 0.7 }]}>{count}</Text> : null}
     </PressableScale>
   );
 }
@@ -502,7 +506,9 @@ function LargeTitle({ kicker, title, lead, right }) {
 // Ekran iskeleti: güvenli alan, tablet için ortalanmış içerik genişliği, klavye uyumu.
 // title/kicker/lead: içerikte büyük serif başlık; ScreenHeader küçük başlığı ancak bu başlık kayınca gösterir.
 // <Sticky> çocukları kaydırırken üste yapışır.
-export function Screen({ children, header, scroll = true, tabBar, keyboard, contentStyle, bg = colors.bg, refreshControl, scrollRef, footer, topInset = !header, onScroll, title, kicker, lead, titleRight }) {
+// statusBar: durum çubuğu simgeleri ('light' | 'dark'); verilmezse ekranın zeminine göre otomatik
+// (koyu zemin → açık simgeler). Fotoğrafla başlayan ekranlar 'light' verir. Yalnız odaktaki ekran uygular.
+export function Screen({ children, header, scroll = true, tabBar, keyboard, contentStyle, bg = colors.bg, refreshControl, scrollRef, footer, topInset = !header, onScroll, title, kicker, lead, titleRight, statusBar }) {
   const insets = useSafeAreaInsets();
   const scrollY = useRef(new Animated.Value(0)).current;
   const bottom = (tabBar ? layout.tabBarHeight + Math.max(insets.bottom, 8) : insets.bottom) + space.xl;
@@ -561,6 +567,7 @@ export function Screen({ children, header, scroll = true, tabBar, keyboard, cont
   const main = (
     <ScrollCtx.Provider value={scroll ? { scrollY, largeTitle: !!title } : null}>
       <View style={{ flex: 1, backgroundColor: bg }}>
+        <ScreenStatusBar style={statusBar || statusBarFor(bg)} />
         {header}
         {body}
         {footer ? (
@@ -621,7 +628,7 @@ export function ScreenHeader({ title, subtitle, right, dark, onBack, transparent
       {iosSheet ? <View style={[styles.grabber, dark && { backgroundColor: colors.textOnInverseSecondary }]} /> : null}
       <IconButton
         name={close ? 'x' : 'chevron-left'}
-        label={close ? 'Kapat' : 'Geri'}
+        label={close ? t('Kapat') : t('Geri')}
         onPress={back}
         variant={transparent ? 'glass' : dark ? 'chipInverse' : 'chip'}
         size={40}
@@ -663,27 +670,129 @@ export function EmptyState({ icon = 'inbox', title, body, action, onAction, styl
   );
 }
 
-export function Skeleton({ width = '100%', height = 16, radius: r = radius.sm, style }) {
-  const v = useRef(new Animated.Value(0)).current;
+/* ----------------------------------------------------------- iskelet (yükleme) */
+
+// Tüm iskeletler tek bir ortak animasyonla senkron parıldar (her biri ayrı döngü kurmaz).
+// "Hareketi azalt" açıksa parıltı yok, yalnızca sabit ton.
+const shimmer = { value: new Animated.Value(0), loop: null, users: 0, reduce: false };
+AccessibilityInfo.isReduceMotionEnabled?.()
+  .then((r) => {
+    shimmer.reduce = !!r;
+  })
+  .catch(() => {});
+
+function useShimmer() {
   useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(v, { toValue: 1, duration: 700, useNativeDriver: ND }),
-        Animated.timing(v, { toValue: 0, duration: 700, useNativeDriver: ND }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [v]);
-  return <Animated.View accessibilityElementsHidden style={[{ width, height, borderRadius: r, backgroundColor: colors.surfaceMuted, opacity: v.interpolate({ inputRange: [0, 1], outputRange: [1, 0.55] }) }, style]} />;
+    shimmer.users += 1;
+    if (!shimmer.loop && !shimmer.reduce) {
+      shimmer.value.setValue(0);
+      shimmer.loop = Animated.loop(Animated.timing(shimmer.value, { toValue: 1, duration: 1300, easing: Easing.inOut(Easing.ease), useNativeDriver: ND }));
+      shimmer.loop.start();
+    }
+    return () => {
+      shimmer.users -= 1;
+      if (shimmer.users <= 0 && shimmer.loop) {
+        shimmer.loop.stop();
+        shimmer.loop = null;
+      }
+    };
+  }, []);
+  return shimmer.value;
+}
+
+const SHINE = isDark ? ['rgba(255,255,255,0)', 'rgba(255,255,255,0.07)', 'rgba(255,255,255,0)'] : ['rgba(255,255,255,0)', 'rgba(255,255,255,0.65)', 'rgba(255,255,255,0)'];
+
+/** Tek iskelet parçası. `tone="inverse"` koyu (fotoğraf/kart) zemin üstünde kullanılır. */
+export function Skeleton({ width = '100%', height = 16, radius: r = radius.sm, style, tone }) {
+  const v = useShimmer();
+  const [w, setW] = useState(0);
+  const bg = tone === 'inverse' ? 'rgba(255,255,255,0.10)' : colors.surfaceMuted;
+  const band = Math.max(80, w * 0.6);
+  return (
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      onLayout={(e) => setW(e.nativeEvent.layout.width)}
+      style={[{ width, height, borderRadius: r, backgroundColor: bg, overflow: 'hidden' }, style]}
+    >
+      {w > 0 && !shimmer.reduce ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[StyleSheet.absoluteFill, { width: band, transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [-band, w + band] }) }] }]}
+        >
+          <LinearGradient colors={tone === 'inverse' ? ['rgba(255,255,255,0)', 'rgba(255,255,255,0.12)', 'rgba(255,255,255,0)'] : SHINE} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={StyleSheet.absoluteFill} />
+        </Animated.View>
+      ) : null}
+    </View>
+  );
+}
+
+/** Ekran okuyucuya tek seferde "Yükleniyor" der; içindekiler gizlidir. */
+export function SkeletonGroup({ children, style, label }) {
+  return (
+    <View accessible accessibilityRole="progressbar" accessibilityLabel={label || t('Yükleniyor')} accessibilityState={{ busy: true }} style={style}>
+      {children}
+    </View>
+  );
+}
+
+/** Paragraf: son satır kısa. */
+export function SkeletonText({ lines = 3, lineHeight = 14, gap = 10, lastWidth = '60%', style, tone }) {
+  return (
+    <View style={[{ gap }, style]}>
+      {Array.from({ length: lines }, (_, i) => (
+        <Skeleton key={i} tone={tone} height={lineHeight} width={i === lines - 1 && lines > 1 ? lastWidth : '100%'} />
+      ))}
+    </View>
+  );
+}
+
+/** Liste satırı: solda görsel/ikon, iki satır metin, sağda kısa değer. */
+export function SkeletonRow({ media = 44, round = false, trailing = true, style }) {
+  return (
+    <View style={[{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm }, style]}>
+      {media ? <Skeleton width={media} height={media} radius={round ? radius.pill : radius.md} /> : null}
+      <View style={{ flex: 1, gap: 8 }}>
+        <Skeleton width="58%" height={14} />
+        <Skeleton width="36%" height={12} />
+      </View>
+      {trailing ? <Skeleton width={48} height={14} /> : null}
+    </View>
+  );
+}
+
+/** Detay sayfası (ürün, kampanya): büyük görsel + başlık + paragraf + buton. */
+export function SkeletonDetail({ imageHeight = 300 }) {
+  return (
+    <SkeletonGroup>
+      <Skeleton height={imageHeight} radius={radius.xl} />
+      <Skeleton width="40%" height={12} style={{ marginTop: space.lg }} />
+      <Skeleton width="75%" height={28} style={{ marginTop: space.sm }} />
+      <SkeletonText lines={3} style={{ marginTop: space.lg }} />
+      <Skeleton height={54} radius={14} style={{ marginTop: space.xl }} />
+    </SkeletonGroup>
+  );
+}
+
+/** Kart: üstte görsel, altta başlık + açıklama. */
+export function SkeletonCard({ imageHeight = 140, width = '100%', style, lines = 2 }) {
+  return (
+    <View style={[{ width, borderRadius: radius.lg, backgroundColor: colors.surface, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border }, style]}>
+      <Skeleton height={imageHeight} radius={0} />
+      <View style={{ padding: space.md, gap: 8 }}>
+        <Skeleton width="70%" height={16} />
+        {lines > 1 ? <Skeleton width="45%" height={12} /> : null}
+      </View>
+    </View>
+  );
 }
 
 // Demo için kısa yükleme durumu (gerçek API gelince kaldırılır)
 export function useFakeLoading(ms = 650) {
   const [loading, setLoading] = useState(true);
   useEffect(() => {
-    const t = setTimeout(() => setLoading(false), ms);
-    return () => clearTimeout(t);
+    const tm = setTimeout(() => setLoading(false), ms);
+    return () => clearTimeout(tm);
   }, [ms]);
   return loading;
 }
@@ -691,16 +800,16 @@ export function useFakeLoading(ms = 650) {
 /* ----------------------------------------------------------- küçükler */
 
 export function Tag({ label, tone = 'neutral', icon, style }) {
-  const t = {
+  const tc = {
     neutral: { bg: colors.surfaceMuted, fg: colors.textSecondary },
     primary: { bg: colors.primarySoft, fg: colors.primary },
     accent: { bg: colors.accentSoft, fg: colors.accentText },
     inverse: { bg: 'rgba(247,243,234,0.12)', fg: colors.cream },
   }[tone];
   return (
-    <View style={[styles.tag, { backgroundColor: t.bg }, style]}>
-      {icon ? <Icon name={icon} size={12} color={t.fg} strokeWidth={2} /> : null}
-      <Text maxFontSizeMultiplier={1.3} style={[styles.tagText, { color: t.fg }]}>{label}</Text>
+    <View style={[styles.tag, { backgroundColor: tc.bg }, style]}>
+      {icon ? <Icon name={icon} size={12} color={tc.fg} strokeWidth={2} /> : null}
+      <Text maxFontSizeMultiplier={1.3} style={[styles.tagText, { color: tc.fg }]}>{label}</Text>
     </View>
   );
 }
@@ -889,8 +998,8 @@ export function Photo({ source, ratio, style, imageStyle, children, rounded, acc
   };
   // onLoad gelmezse (önbellek / platform farkı) görsel yine de görünür olsun
   useEffect(() => {
-    const t = setTimeout(reveal, 1200);
-    return () => clearTimeout(t);
+    const tm = setTimeout(reveal, 1200);
+    return () => clearTimeout(tm);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
@@ -925,8 +1034,8 @@ export function PageDots({ count, x, step, style, light }) {
 }
 
 const styles = StyleSheet.create({
-  btn: { minHeight: 52, borderRadius: radius.md, borderWidth: 1, paddingHorizontal: space.lg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.xs },
-  btnSmall: { minHeight: 44, paddingHorizontal: space.md },
+  btn: { minHeight: 54, borderRadius: 14, borderWidth: 1, paddingHorizontal: space.lg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.xs },
+  btnSmall: { minHeight: 44, paddingHorizontal: space.lg },
   btnText: { fontFamily: fonts.bold, fontSize: 16, letterSpacing: 0.1 },
   card: { backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.hairline, padding: space.md, ...elevation.card },
   sectionHeader: { flexDirection: 'row', alignItems: 'flex-end', marginBottom: space.sm },
@@ -954,14 +1063,14 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.sm, paddingBottom: space.xs, gap: space.xs, minHeight: 56, zIndex: 2 },
   headerBtn: { minWidth: 40 },
   headerRight: { alignItems: 'flex-end', flexDirection: 'row', justifyContent: 'flex-end', gap: space.xxs },
-  headerShade: { ...StyleSheet.absoluteFillObject, boxShadow: '0px 10px 18px -16px rgba(59,43,32,0.45)' },
+  headerShade: { ...StyleSheet.absoluteFill, boxShadow: '0px 12px 22px -16px rgba(0,0,0,0.7)' },
   headerShadeDark: { boxShadow: '0px 10px 18px -14px rgba(0,0,0,0.6)' },
-  headerSub: { fontFamily: fonts.serifItalic, fontSize: 12, lineHeight: 16, color: colors.accentText, marginTop: 1 },
+  headerSub: { fontFamily: fonts.semibold, fontSize: 12, lineHeight: 16, color: colors.accentText, marginTop: 1 },
   titleRule: { flexDirection: 'row', alignItems: 'center', marginTop: space.sm, gap: 6 },
   titleRuleGold: { width: 28, height: 3, borderRadius: 2 },
   titleRuleTail: { width: 6, height: 3, borderRadius: 2, backgroundColor: colors.gilt },
   grabber: { position: 'absolute', top: 6, left: '50%', marginLeft: -18, width: 36, height: 5, borderRadius: 3, backgroundColor: colors.border },
-  headerTitle: { fontFamily: fonts.serif, fontSize: 18, lineHeight: 24, letterSpacing: 0.1, color: colors.textStrong },
+  headerTitle: { fontFamily: fonts.bold, fontSize: 17, lineHeight: 22, color: colors.textStrong },
   empty: { alignItems: 'center', paddingVertical: space.xxxl, paddingHorizontal: space.xl },
   emptyHalo: { width: 84, height: 84, borderRadius: 42, borderWidth: 1, borderColor: colors.gilt, alignItems: 'center', justifyContent: 'center' },
   emptyIcon: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },

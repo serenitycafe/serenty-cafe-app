@@ -14,6 +14,7 @@ import Celebrate from '../components/Celebrate';
 import { BIRTHDAY_ERRORS, claimBirthdayQr, useBirthdayReward } from '../lib/birthday';
 import { fetchMicroPromo, microPromoLine } from '../lib/smartModules';
 import { useLevelStore } from '../state/level';
+import { t } from '../i18n';
 
 const ND = Platform.OS !== 'web';
 const FRAME = 250;
@@ -28,21 +29,21 @@ function parseQr(data) {
 }
 
 const ERRORS = {
-  invalid: { title: 'Bu bir Serenity kodu değil', text: 'Kasadaki standda duran Serenity QR kodunu okut.' },
-  used: { title: 'Bu kod kullanılmış', text: 'Kasadan yeni bir kod göstermesini iste.' },
-  already_yours: { title: 'Bu kodu zaten okuttun', text: 'Yaprağın kartına işlendi. Yeni sipariş için kasadan yeni kod iste.' },
-  expired: { title: 'Kodun süresi doldu', text: 'Kasadaki kod birkaç dakikada bir yenilenir. Güncel kodu okut.' },
-  no_reward: { title: 'Ücretsiz {urun.poss2} yok', text: 'Kartın dolunca ücretsiz {urun.poss2} hesabına tanımlanır.' },
-  coupon_not_found: { title: 'Kupon bulunamadı', text: 'Bu kupon hesabında görünmüyor.' },
-  coupon_used: { title: 'Kupon kullanılmış', text: 'Bu kupon daha önce kullanılmış.' },
-  coupon_expired: { title: 'Kuponun süresi dolmuş', text: 'Yarın çarkı yeniden çevirip yeni kupon kazanabilirsin.' },
-  daily_limit: { title: 'Günlük sınıra ulaştın', text: 'Bugün daha fazla yaprak işlenemiyor. Yarın görüşmek üzere!' },
-  rate_limited: { title: 'Çok fazla deneme', text: 'Biraz bekleyip tekrar dene.' },
-  invalid_mode: { title: 'İşlem yapılamadı', text: 'Uygulamayı güncelleyip tekrar dene.' },
+  invalid: { title: t('Bu bir Serenity kodu değil'), text: t('Kasadaki standda duran Serenity QR kodunu okut.') },
+  used: { title: t('Bu kod kullanılmış'), text: t('Kasadan yeni bir kod göstermesini iste.') },
+  already_yours: { title: t('Bu kodu zaten okuttun'), text: t('Yaprağın kartına işlendi. Yeni sipariş için kasadan yeni kod iste.') },
+  expired: { title: t('Kodun süresi doldu'), text: t('Kasadaki kod birkaç dakikada bir yenilenir. Güncel kodu okut.') },
+  no_reward: { title: t('Ücretsiz {urun.poss2} yok'), text: t('Kartın dolunca ücretsiz {urun.poss2} hesabına tanımlanır.') },
+  coupon_not_found: { title: t('Kupon bulunamadı'), text: t('Bu kupon hesabında görünmüyor.') },
+  coupon_used: { title: t('Kupon kullanılmış'), text: t('Bu kupon daha önce kullanılmış.') },
+  coupon_expired: { title: t('Kuponun süresi dolmuş'), text: t('Yarın çarkı yeniden çevirip yeni kupon kazanabilirsin.') },
+  daily_limit: { title: t('Günlük sınıra ulaştın'), text: t('Bugün daha fazla yaprak işlenemiyor. Yarın görüşmek üzere!') },
+  rate_limited: { title: t('Çok fazla deneme'), text: t('Biraz bekleyip tekrar dene.') },
+  invalid_mode: { title: t('İşlem yapılamadı'), text: t('Uygulamayı güncelleyip tekrar dene.') },
   ...BIRTHDAY_ERRORS,
 };
 
-const couponPrize = (c) => c?.prize || prizeById(c?.prizeId) || { title: 'İndirim kuponu', value: '%', icon: 'ticket-percent' };
+const couponPrize = (c) => c?.prize || prizeById(c?.prizeId) || { title: t('İndirim kuponu'), value: '%', icon: 'ticket-percent' };
 
 // Kasadaki dönen, tek kullanımlık QR kodu okutulur. Mod müşteride seçilir:
 // stamp: yaprak · redeem: ücretsiz ödül ürünü kullan · coupon: çark kuponu kullan.
@@ -102,7 +103,7 @@ export default function Scan() {
 
   const fail = (code, message) => {
     haptic('error');
-    const raw = ERRORS[code] || { title: 'İşlem yapılamadı', text: message || 'Tekrar dener misin?' };
+    const raw = ERRORS[code] || { title: t('İşlem yapılamadı'), text: message || t('Tekrar dener misin?') };
     const e = { title: fillItem(raw.title, item), text: fillItem(raw.text, item) };
     setError(e);
     setState('error');
@@ -129,16 +130,16 @@ export default function Scan() {
       if (r.mode !== 'birthday' && r.mode !== 'redeem' && r.mode !== 'coupon') fetchMicroPromo(token).then((p) => p && setResult((x) => (x ? { ...x, stamps: x.kind === 'stamp' && p.stamps >= (x.stamps ?? 0) ? p.stamps : x.stamps, text: [x.text, microPromoLine(p)].filter(Boolean).join('\n') } : x)));
       if (r.mode === 'birthday') setResult({ kind: 'birthday' });
       else if (r.mode === 'redeem') setResult({ kind: 'redeem' });
-      else if (r.mode === 'coupon') setResult({ kind: 'coupon', text: `Kuponun kullanıldı: ${r.prize?.title || couponPrize(coupon).title}. Afiyet olsun!` });
-      else if (r.completed) setResult({ kind: 'full', text: r.rewards_earned > 1 ? `${r.rewards_earned} ücretsiz ${item.name} hesabına tanımlandı.` : undefined });
+      else if (r.mode === 'coupon') setResult({ kind: 'coupon', text: t('Kuponun kullanıldı: {title}. Afiyet olsun!', { title: r.prize?.title || couponPrize(coupon).title }) });
+      else if (r.completed) setResult({ kind: 'full', text: r.rewards_earned > 1 ? t('{n} ücretsiz {name} hesabına tanımlandı.', { n: r.rewards_earned, name: item.name, plural: item.plural }) : undefined });
       else {
-        const bonus = r.referral_bonus > 0 ? ` Davet hediyesi olarak +${r.referral_bonus} yaprak da eklendi.` : '';
+        const bonus = r.referral_bonus > 0 ? ` ${t('Davet hediyesi olarak +{n} yaprak da eklendi.', { n: r.referral_bonus })}` : '';
         const goal = r.goal || 8;
         setResult({
           kind: 'stamp',
           stamps: r.stamps,
           added: r.stamps_added + (r.referral_bonus || 0),
-          text: `Kartında ${r.stamps}/${goal} yaprak var.${bonus}${levelNote()}`,
+          text: `${t('Kartında {stamps}/{goal} yaprak var.', { stamps: r.stamps, goal })}${bonus}${levelNote()}`,
         });
       }
     } catch (e) {
@@ -150,8 +151,8 @@ export default function Scan() {
   const levelNote = () => {
     const l = useLevelStore.getState();
     if (!l.loaded || !(l.discount > 0)) return '';
-    const name = getCatalog().tiers?.find((t) => t.id === l.tier)?.name;
-    return ` ${name ? `${name} · ` : ''}%${l.discount} indirimin var.`;
+    const name = getCatalog().tiers?.find((tier) => tier.id === l.tier)?.name;
+    return ` ${name ? `${name} · ` : ''}${t('%{n} indirimin var.', { n: l.discount })}`;
   };
 
   const onScanned = ({ data }) => {
@@ -184,29 +185,29 @@ export default function Scan() {
     claim(token);
   };
 
-  const label = mode === 'birthday' ? 'Doğum günü ikramı' : mode === 'coupon' && coupon ? `${couponPrize(coupon).value} kupon` : mode === 'redeem' ? `Ücretsiz ${item.name}` : 'Yaprak kazan';
+  const label = mode === 'birthday' ? t('Doğum günü ikramı') : mode === 'coupon' && coupon ? t('{value} kupon', { value: couponPrize(coupon).value }) : mode === 'redeem' ? t('Ücretsiz {name}', { name: item.name }) : t('Yaprak kazan');
   const title =
-    state === 'found' ? 'QR kod okundu' : state === 'error' ? error?.title : mode === 'birthday' ? "Pastan için QR'ı okut" : mode === 'coupon' ? "Kuponun için QR'ı okut" : mode === 'redeem' ? `Ücretsiz ${item.poss2} için QR'ı okut` : "Kasadaki QR'ı okut";
+    state === 'found' ? t('QR kod okundu') : state === 'error' ? error?.title : mode === 'birthday' ? t("Pastan için QR'ı okut") : mode === 'coupon' ? t("Kuponun için QR'ı okut") : mode === 'redeem' ? t("Ücretsiz {poss2} için QR'ı okut", { poss2: item.poss2 }) : t("Kasadaki QR'ı okut");
   const sub =
     state === 'sending'
-      ? 'İşleniyor…'
+      ? t('İşleniyor…')
       : state === 'found'
-        ? 'Tamamlandı'
+        ? t('Tamamlandı')
         : state === 'error'
           ? error?.text
           : mode === 'birthday'
-            ? 'İyi ki doğdun! Kasadaki QR okununca pastan ikram edilir'
+            ? t('İyi ki doğdun! Kasadaki QR okununca pastan ikram edilir')
           : mode === 'coupon' && coupon
             ? couponPrize(coupon).title
             : mode === 'redeem'
-              ? `Kasadaki QR okununca ücretsiz ${item.poss2} hesabından düşülür`
-              : 'Kodu çerçevenin içine hizala';
+              ? t('Kasadaki QR okununca ücretsiz {poss2} hesabından düşülür', { poss2: item.poss2 })
+              : t('Kodu çerçevenin içine hizala');
 
   const modes = [
-    { id: 'stamp', label: 'Yaprak', icon: 'leaf', show: true },
-    { id: 'redeem', label: `Ücretsiz ${item.name} (${freeCoffees})`, icon: 'coffee', show: freeCoffees > 0 },
-    { id: 'coupon', label: `Kupon (${active.length})`, icon: 'ticket-percent', show: active.length > 0 },
-    { id: 'birthday', label: 'Doğum günü ikramı', icon: 'cake', show: !!birthday.has_reward },
+    { id: 'stamp', label: t('Yaprak'), icon: 'leaf', show: true },
+    { id: 'redeem', label: t('Ücretsiz {name} ({n})', { name: item.name, n: freeCoffees }), icon: 'coffee', show: freeCoffees > 0 },
+    { id: 'coupon', label: t('Kupon ({n})', { n: active.length }), icon: 'ticket-percent', show: active.length > 0 },
+    { id: 'birthday', label: t('Doğum günü ikramı'), icon: 'cake', show: !!birthday.has_reward },
   ].filter((m) => m.show);
 
   return (
@@ -224,10 +225,10 @@ export default function Scan() {
       {camAllowed ? <View style={[StyleSheet.absoluteFill, styles.shade]} pointerEvents="none" /> : null}
 
       <View style={[styles.top, { paddingTop: insets.top + space.xxs }]}>
-        <IconButton name="x" label="Kapat" variant="inverse" onPress={close} />
+        <IconButton name="x" label={t('Kapat')} variant="inverse" onPress={close} />
         <Tag label={label} icon={mode === 'birthday' ? 'cake' : mode === 'coupon' ? 'ticket-percent' : mode === 'redeem' ? 'gift' : 'leaf'} tone="inverse" style={{ alignSelf: 'center' }} />
         {camAllowed ? (
-          <IconButton name={torch ? 'flashlight' : 'flashlight-off'} label={torch ? 'Feneri kapat' : 'Feneri aç'} variant={torch ? 'primary' : 'inverse'} onPress={() => setTorch((t) => !t)} />
+          <IconButton name={torch ? 'flashlight' : 'flashlight-off'} label={torch ? t('Feneri kapat') : t('Feneri aç')} variant={torch ? 'primary' : 'inverse'} onPress={() => setTorch((on) => !on)} />
         ) : (
           <View style={{ width: 44 }} />
         )}
@@ -265,38 +266,38 @@ export default function Scan() {
           <View style={styles.manual}>
             {!web ? (
               <>
-                <Text style={styles.hintText}>Kamera izni kapalı. QR okutmak için ayarlardan izin ver.</Text>
-                <Button title="Ayarları aç" onPress={() => Linking.openSettings().catch(() => {})} style={{ marginTop: space.md }} />
+                <Text style={styles.hintText}>{t('Kamera izni kapalı. QR okutmak için ayarlardan izin ver.')}</Text>
+                <Button title={t('Ayarları aç')} onPress={() => Linking.openSettings().catch(() => {})} style={{ marginTop: space.md }} />
               </>
             ) : (
               <>
-                <Text style={styles.hintText}>Web sürümünde kamera kullanılamıyor. Kasa ekranında QR'ın altında yazan kodu gir.</Text>
+                <Text style={styles.hintText}>{t("Web sürümünde kamera kullanılamıyor. Kasa ekranında QR'ın altında yazan kodu gir.")}</Text>
                 <TextInput
                   value={manual}
                   onChangeText={setManual}
-                  placeholder="Kasa kodu"
+                  placeholder={t('Kasa kodu')}
                   placeholderTextColor={colors.textOnInverseSecondary}
                   autoCapitalize="none"
                   autoCorrect={false}
                   onSubmitEditing={submitManual}
-                  accessibilityLabel="Kasa kodu"
+                  accessibilityLabel={t('Kasa kodu')}
                   style={styles.input}
                 />
-                <Button title="Gönder" onPress={submitManual} style={{ marginTop: space.md }} disabled={!manual.trim()} />
+                <Button title={t('Gönder')} onPress={submitManual} style={{ marginTop: space.md }} disabled={!manual.trim()} />
               </>
             )}
           </View>
         ) : (
           <View style={styles.manual}>
-            <Text style={styles.hintText}>QR okutmak için kamera iznine ihtiyacımız var. Görüntü kaydedilmez.</Text>
-            <Button title="Kameraya izin ver" onPress={requestPermission} style={{ marginTop: space.md }} />
+            <Text style={styles.hintText}>{t('QR okutmak için kamera iznine ihtiyacımız var. Görüntü kaydedilmez.')}</Text>
+            <Button title={t('Kameraya izin ver')} onPress={requestPermission} style={{ marginTop: space.md }} />
           </View>
         )}
       </View>
 
       <View style={[styles.bottom, { paddingBottom: insets.bottom + space.md }]}>
         {state === 'error' ? (
-          <Button title="Tekrar okut" onPress={retry} style={{ marginBottom: space.sm }} />
+          <Button title={t('Tekrar okut')} onPress={retry} style={{ marginBottom: space.sm }} />
         ) : null}
         {state === 'scanning' && modes.length > 1 ? (
           <View style={styles.modes} accessibilityRole="radiogroup">
@@ -333,9 +334,9 @@ export default function Scan() {
             })}
           </ScrollView>
         ) : null}
-        <View style={styles.hint} accessible accessibilityLabel="QR kod kasanın yanındaki ekranda. Kamerayı koda doğru tut.">
+        <View style={styles.hint} accessible accessibilityLabel={t('QR kod kasanın yanındaki ekranda. Kamerayı koda doğru tut.')}>
           <Icon name="info" size={16} color={colors.textOnInverseSecondary} />
-          <Text maxFontSizeMultiplier={1.5} style={styles.hintText}>QR kod kasanın yanındaki ekranda. Kamerayı koda doğru tut.</Text>
+          <Text maxFontSizeMultiplier={1.5} style={styles.hintText}>{t('QR kod kasanın yanındaki ekranda. Kamerayı koda doğru tut.')}</Text>
         </View>
       </View>
 

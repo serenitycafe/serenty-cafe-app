@@ -14,17 +14,18 @@ import { useDailyRitual } from '../../lib/dailyRitual';
 import { errorMessage } from '../../lib/api';
 import { toast } from '../../lib/toast';
 import { useApp } from '../../state/AppState';
-import { Chip, EmptyState, Icon, ListGroup, ListRow, PressableScale, Screen, ScreenHeader, SectionHeader, Skeleton, T } from '../../components/ui';
+import { Chip, EmptyState, Icon, ListGroup, ListRow, PressableScale, Screen, SectionHeader, Skeleton, T } from '../../components/ui';
 import { CardBack, CardFace, DailyCard, FocusPicker, MoonCard, Stars3 } from '../../components/FalParts';
 import DailyQuests from '../../components/DailyQuests';
 import { useLoyaltyItem } from '../../lib/loyaltyItem';
+import { t, tp } from '../../i18n';
 
 function greeting() {
   const h = new Date().getHours();
-  if (h < 5) return 'İyi geceler';
-  if (h < 12) return 'Günaydın';
-  if (h < 18) return 'Tünaydın';
-  return 'İyi akşamlar';
+  if (h < 5) return t('İyi geceler');
+  if (h < 12) return t('Günaydın');
+  if (h < 18) return t('Tünaydın');
+  return t('İyi akşamlar');
 }
 
 function Pill({ icon, text, strong }) {
@@ -41,7 +42,8 @@ function Hero({ status, firstName, streak }) {
   const free = Number(status?.free_left) || 0;
   const credits = Number(status?.credits) || 0;
   return (
-    <LinearGradient colors={gradients.mystic} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, elevation.soft]}>
+    <View style={styles.hero}>
+      <LinearGradient pointerEvents="none" colors={gradients.mystic} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
       <Stars3 density="high" />
       <View pointerEvents="none" style={styles.heroOrb} />
       <View style={styles.heroFan} pointerEvents="none">
@@ -53,21 +55,21 @@ function Hero({ status, firstName, streak }) {
         </View>
       </View>
       <Text maxFontSizeMultiplier={1.3} style={styles.heroKicker}>{`${greeting()}${firstName ? `, ${firstName}` : ''}`}</Text>
-      <Text maxFontSizeMultiplier={1.3} style={styles.heroTitle}>{`${persona.name} seni bekliyor`}</Text>
+      <Text maxFontSizeMultiplier={1.3} style={styles.heroTitle}>{t('{name} seni bekliyor', { name: persona.name })}</Text>
       <T v="callout" style={styles.heroWelcome}>{persona.welcome}</T>
       <View style={styles.pills}>
-        <Pill icon="sparkles" text={free > 0 ? `${free} ücretsiz fal` : 'Ücretsiz hak yarın'} strong={free > 0} />
-        {credits > 0 ? <Pill icon="gem" text={`${credits} kredi`} /> : null}
-        {streak > 0 ? <Pill icon="flame" text={`${streak} gün seri`} /> : null}
+        <Pill icon="sparkles" text={free > 0 ? tp(free, '{n} ücretsiz fal', '{n} free reading', '{n} free readings') : t('Ücretsiz hak yarın')} strong={free > 0} />
+        {credits > 0 ? <Pill icon="gem" text={tp(credits, '{n} kredi', '{n} credit', '{n} credits')} /> : null}
+        {streak > 0 ? <Pill icon="flame" text={tp(streak, '{n} gün seri', '{n}-day streak', '{n}-day streak')} /> : null}
       </View>
-    </LinearGradient>
+    </View>
   );
 }
 
 /** Büyük fal türü kartı: tarot (açılmış üç kart görseli) / kahve (espresso + fincan). */
-function TypeCard({ t, enabled, onPress }) {
+function TypeCard({ ft, enabled, onPress }) {
   const off = !enabled;
-  const tarot = t.key === 'tarot';
+  const tarot = ft.key === 'tarot';
   return (
     <PressableScale
       onPress={onPress}
@@ -75,8 +77,8 @@ function TypeCard({ t, enabled, onPress }) {
       scaleTo={0.97}
       containerStyle={{ flex: 1 }}
       style={[styles.type, elevation.soft, off && { opacity: 0.5 }]}
-      accessibilityLabel={`${t.title}. ${t.desc}.${off ? ' Şu an kapalı.' : ''}`}
-      accessibilityHint={off ? undefined : 'Falı başlatır'}
+      accessibilityLabel={`${ft.title}. ${ft.desc}.${off ? ` ${t('Şu an kapalı.')}` : ''}`}
+      accessibilityHint={off ? undefined : t('Falı başlatır')}
     >
       <LinearGradient colors={tarot ? gradients.mystic : gradients.espresso} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
       <Stars3 />
@@ -102,10 +104,10 @@ function TypeCard({ t, enabled, onPress }) {
         )}
       </View>
       <View style={styles.typeText}>
-        <Text maxFontSizeMultiplier={1.3} style={styles.typeTitle}>{t.title}</Text>
-        <Text maxFontSizeMultiplier={1.3} numberOfLines={2} style={styles.typeDesc}>{off ? 'Şu an kapalı' : t.desc}</Text>
+        <Text maxFontSizeMultiplier={1.3} style={styles.typeTitle}>{ft.title}</Text>
+        <Text maxFontSizeMultiplier={1.3} numberOfLines={2} style={styles.typeDesc}>{off ? t('Şu an kapalı') : ft.desc}</Text>
         <View style={styles.typeGo}>
-          <Text maxFontSizeMultiplier={1.2} style={styles.typeGoText}>Başla</Text>
+          <Text maxFontSizeMultiplier={1.2} style={styles.typeGoText}>{t('Başla')}</Text>
           <Icon name="arrow-right" size={14} color={colors.forest} strokeWidth={2.2} />
         </View>
       </View>
@@ -126,24 +128,24 @@ function Prefs() {
   };
   return (
     <View style={styles.prefs}>
-      <T v="subhead">İlişki durumun</T>
+      <T v="subhead">{t('İlişki durumun')}</T>
       <View style={styles.chips}>
         {FAL_PREFS.relationship.map((o) => (
           <Chip key={o.key} label={o.label} multi active={prefs.relationship === o.key} onPress={() => set('relationship', o.key)} />
         ))}
       </View>
-      <T v="footnote" style={{ marginTop: space.xs }}>İsteğe bağlı; yalnız bu cihazda saklanır ve falını kişiselleştirir. Doğum tarihin (profil) burcunu belirler.</T>
+      <T v="footnote" style={{ marginTop: space.xs }}>{t('İsteğe bağlı; yalnız bu cihazda saklanır ve falını kişiselleştirir. Doğum tarihin (profil) burcunu belirler.')}</T>
     </View>
   );
 }
 
 /** Geçmiş fal satırı: tarot için üç kartın küçük resmi, kahve için fincan. */
 function HistoryItem({ r }) {
-  const t = FAL_TYPES[r.fal_type] || FAL_TYPES.coffee;
+  const ft = FAL_TYPES[r.fal_type] || FAL_TYPES.coffee;
   const best = SUMMARY_AXES.reduce((a, b) => ((r.summary?.[b.key] || 0) > (r.summary?.[a.key] || 0) ? b : a), SUMMARY_AXES[0]);
   const cards = (Array.isArray(r.cards) ? r.cards : []).slice(0, 3).map((c) => tarotByKey(c?.key) || tarotByName(c?.name)).filter(Boolean);
   return (
-    <PressableScale onPress={() => router.push(`/fal/${r.id}`)} scaleTo={0.98} hapticKind="select" style={styles.hist} accessibilityLabel={`${t.title}, ${falDate(r.created_at)}${cards.length ? `, ${cards.map((c) => c.name).join(', ')}` : ''}`} accessibilityHint="Falı açar">
+    <PressableScale onPress={() => router.push(`/fal/${r.id}`)} scaleTo={0.98} hapticKind="select" style={styles.hist} accessibilityLabel={`${ft.title}, ${falDate(r.created_at)}${cards.length ? `, ${cards.map((c) => c.name).join(', ')}` : ''}`} accessibilityHint={t('Falı açar')}>
       <View style={styles.histArt}>
         {cards.length ? (
           cards.map((c, i) => (
@@ -158,9 +160,9 @@ function HistoryItem({ r }) {
         )}
       </View>
       <View style={{ flex: 1 }}>
-        <T v="callout" style={{ fontFamily: fonts.semibold, color: colors.textStrong }}>{t.title}</T>
+        <T v="callout" style={{ fontFamily: fonts.semibold, color: colors.textStrong }}>{ft.title}</T>
         <T v="footnote" numberOfLines={1} style={{ marginTop: 2 }}>
-          {cards.length ? cards.map((c) => c.name).join(' · ') : r.summary ? `Öne çıkan: ${best.label}` : 'Fincan yorumu'}
+          {cards.length ? cards.map((c) => c.name).join(' · ') : r.summary ? t('Öne çıkan: {label}', { label: best.label }) : t('Fincan yorumu')}
         </T>
         <T v="caption" style={{ marginTop: 2 }}>{falDate(r.created_at)}</T>
       </View>
@@ -182,7 +184,7 @@ function History() {
   }
   if (error && !rows.length) return <T v="footnote">{errorMessage(error)}</T>;
   if (!rows.length) {
-    return <EmptyState icon="history" title="Henüz falın yok" body="İlk falın burada saklanır; istediğin zaman yeniden okuyabilirsin." style={{ paddingVertical: space.lg }} />;
+    return <EmptyState icon="history" title={t('Henüz falın yok')} body={t('İlk falın burada saklanır; istediğin zaman yeniden okuyabilirsin.')} style={{ paddingVertical: space.lg }} />;
   }
   return (
     <View style={{ gap: space.xs }}>
@@ -201,12 +203,12 @@ export default function FalHome() {
   const item = useLoyaltyItem();
   const canRead = (Number(status?.free_left) || 0) > 0 || (Number(status?.credits) || 0) > 0;
 
-  const start = (t) => {
+  const start = (ft) => {
     if (!canRead) {
-      toast.info('Bugünkü fal hakkın bitti', 'Günlük görevi tamamla ya da arkadaşını davet et, yeni hak kazan. Günün kartı her gün ücretsiz.');
+      toast.info(t('Bugünkü fal hakkın bitti'), t('Günlük görevi tamamla ya da arkadaşını davet et, yeni hak kazan. Günün kartı her gün ücretsiz.'));
       return;
     }
-    router.push(t.route);
+    router.push(ft.route);
   };
 
   let body;
@@ -218,9 +220,9 @@ export default function FalHome() {
       </View>
     );
   } else if (!status) {
-    body = <EmptyState icon="wifi-off" title="Fal yüklenemedi" body={errorMessage(error)} action="Tekrar dene" onAction={reload} />;
+    body = <EmptyState icon="wifi-off" title={t('Fal yüklenemedi')} body={errorMessage(error)} action={t('Tekrar dene')} onAction={reload} />;
   } else if (status.enabled === false) {
-    body = <EmptyState icon="moon" title="Falcımız şu an dinleniyor" body="Fal bir süreliğine kapalı. Yakında yeniden buradayız." />;
+    body = <EmptyState icon="moon" title={t('Falcımız şu an dinleniyor')} body={t('Fal bir süreliğine kapalı. Yakında yeniden buradayız.')} />;
   } else {
     body = (
       <>
@@ -230,44 +232,44 @@ export default function FalHome() {
 
         <MoonCard birthDate={user?.birthDate} style={{ marginTop: space.md }} />
 
-        <SectionHeader serif eyebrow="Niyetini seç" title="Bugün neyi merak ediyorsun?" style={styles.section} />
+        <SectionHeader serif eyebrow={t('Niyetini seç')} title={t('Bugün neyi merak ediyorsun?')} style={styles.section} />
         <FocusPicker />
-        <T v="footnote" style={{ marginTop: space.xs }}>Seçtiğin konu falının odağı olur. Seçmezsen fal kendi hikâyesini anlatır.</T>
+        <T v="footnote" style={{ marginTop: space.xs }}>{t('Seçtiğin konu falının odağı olur. Seçmezsen fal kendi hikâyesini anlatır.')}</T>
 
-        <SectionHeader serif eyebrow="Ne baktıralım?" title="Fal türleri" style={styles.section} />
+        <SectionHeader serif eyebrow={t('Ne baktıralım?')} title={t('Fal türleri')} style={styles.section} />
         <View style={styles.types}>
-          {[FAL_TYPES.tarot, FAL_TYPES.coffee].map((t) => (
-            <TypeCard key={t.key} t={t} enabled={status.types?.[t.key] !== false} onPress={() => start(t)} />
+          {[FAL_TYPES.tarot, FAL_TYPES.coffee].map((ft) => (
+            <TypeCard key={ft.key} ft={ft} enabled={status.types?.[ft.key] !== false} onPress={() => start(ft)} />
           ))}
         </View>
         {!canRead ? (
           <View style={styles.rights}>
             <Icon name="hourglass" size={18} color={colors.accentText} />
             <T v="footnote" style={{ flex: 1, color: colors.accentText, fontFamily: fonts.semibold }}>
-              Bugünkü fal hakkını kullandın. Günlük görevi tamamla ya da arkadaşını davet et, yeni hak kazan.
+              {t('Bugünkü fal hakkını kullandın. Günlük görevi tamamla ya da arkadaşını davet et, yeni hak kazan.')}
             </T>
           </View>
         ) : null}
-        {status.busy ? <T v="footnote" style={{ marginTop: space.sm }}>Önceki falın hâlâ hazırlanıyor; birazdan geçmiş fallarında görünecek.</T> : null}
+        {status.busy ? <T v="footnote" style={{ marginTop: space.sm }}>{t('Önceki falın hâlâ hazırlanıyor; birazdan geçmiş fallarında görünecek.')}</T> : null}
 
         <DailyQuests style={styles.section} />
 
-        <PressableScale onPress={() => setPrefsOpen((v) => !v)} scaleTo={1} hapticKind="select" style={styles.prefsHead} accessibilityLabel="Falını kişiselleştir" accessibilityState={{ expanded: prefsOpen }}>
+        <PressableScale onPress={() => setPrefsOpen((v) => !v)} scaleTo={1} hapticKind="select" style={styles.prefsHead} accessibilityLabel={t('Falını kişiselleştir')} accessibilityState={{ expanded: prefsOpen }}>
           <Icon name="pen-line" size={18} color={colors.primary} />
-          <T v="callout" style={{ flex: 1, fontFamily: fonts.semibold }}>Falını kişiselleştir</T>
+          <T v="callout" style={{ flex: 1, fontFamily: fonts.semibold }}>{t('Falını kişiselleştir')}</T>
           <Icon name={prefsOpen ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textTertiary} />
         </PressableScale>
         {prefsOpen ? <Prefs /> : null}
 
         <ListGroup style={{ marginTop: space.md }}>
-          <ListRow icon="user-plus" tint="gold" title="Arkadaşını davet et" subtitle={`Arkadaşın ilk ${item.acc} alınca ikinize de ${Number(status.referral_credit) || 0} fal kredisi`} onPress={() => router.push('/invite')} />
+          <ListRow icon="user-plus" tint="gold" title={t('Arkadaşını davet et')} subtitle={tp(Number(status.referral_credit) || 0, 'Arkadaşın ilk {acc} alınca ikinize de {n} fal kredisi', 'When your friend gets their first {acc}, you both get {n} fortune credit', 'When your friend gets their first {acc}, you both get {n} fortune credits').replace('{acc}', item.acc)} onPress={() => router.push('/invite')} />
         </ListGroup>
 
-        <SectionHeader serif eyebrow="Saklanan yorumlar" title="Geçmiş falların" style={styles.section} />
+        <SectionHeader serif eyebrow={t('Saklanan yorumlar')} title={t('Geçmiş falların')} style={styles.section} />
         <History />
 
         <T v="footnote" style={{ marginTop: space.xl, textAlign: 'center' }}>
-          Fal yorumları eğlence amaçlıdır; kesin bilgi ya da tavsiye değildir. Fincan fotoğrafın cihazından çıkmaz.
+          {t('Fal yorumları eğlence amaçlıdır; kesin bilgi ya da tavsiye değildir. Fincan fotoğrafın cihazından çıkmaz.')}
         </T>
       </>
     );
@@ -275,7 +277,9 @@ export default function FalHome() {
 
   return (
     <Screen
-      header={<ScreenHeader title="Fal" subtitle={status?.persona?.title || DEFAULT_PERSONA.title} />}
+      tabBar
+      kicker={status?.persona?.title || DEFAULT_PERSONA.title}
+      title={t('Fal')}
       refreshControl={<RefreshControl refreshing={false} onRefresh={reload} tintColor={colors.primary} />}
     >
       {body}
@@ -287,7 +291,7 @@ const styles = StyleSheet.create({
   hero: { borderRadius: radius.xl, padding: space.xl, overflow: 'hidden', marginTop: space.xs },
   heroOrb: { position: 'absolute', width: 240, height: 240, borderRadius: 120, top: -120, right: -90, backgroundColor: 'rgba(197,164,109,0.12)' },
   heroFan: { position: 'absolute', right: space.lg, top: space.lg, flexDirection: 'row', alignItems: 'flex-end' },
-  heroKicker: { fontFamily: fonts.serifItalic, fontSize: 15, lineHeight: 20, color: colors.accentOnInverse },
+  heroKicker: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20, color: colors.accentOnInverse },
   heroTitle: { fontFamily: fonts.serif, fontSize: 28, lineHeight: 34, color: colors.cream, marginTop: space.xxs, maxWidth: '70%' },
   heroWelcome: { color: colors.textOnInverseSecondary, marginTop: space.xs, maxWidth: '82%' },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, marginTop: space.lg },

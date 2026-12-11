@@ -8,6 +8,7 @@ import { errorMessage } from '../lib/api';
 import { toast } from '../lib/toast';
 import { updateProfile, useApp } from '../state/AppState';
 import { colors, space } from '../theme';
+import { t } from '../i18n';
 
 const PHONE_RE = /^\+?[0-9 ]{10,16}$/;
 
@@ -25,14 +26,14 @@ export default function EditProfile() {
 
   const phoneNorm = phone.replace(/[^\d+ ]/g, '').trim();
   const birthIso = trToIso(birth);
-  const nameError = first.trim().length < 2 ? 'Adını en az 2 harf olacak şekilde yaz.' : '';
-  const phoneError = phoneNorm && !PHONE_RE.test(phoneNorm) ? 'Geçerli bir telefon numarası gir (ör. 0532 123 45 67).' : '';
-  const birthError = birth && !birthIso ? 'GG.AA.YYYY biçiminde geçerli bir tarih gir (en az 13 yaş).' : '';
+  const nameError = first.trim().length < 2 ? t('Adını en az 2 harf olacak şekilde yaz.') : '';
+  const phoneError = phoneNorm && !PHONE_RE.test(phoneNorm) ? t('Geçerli bir telefon numarası gir (ör. 0532 123 45 67).') : '';
+  const birthError = birth && !birthIso ? t('GG.AA.YYYY biçiminde geçerli bir tarih gir (en az 13 yaş).') : '';
 
   const submit = async () => {
     if (nameError || phoneError || birthError) {
       haptic('error');
-      setError('Lütfen işaretli alanları kontrol et.');
+      setError(t('Lütfen işaretli alanları kontrol et.'));
       return;
     }
     setError('');
@@ -45,7 +46,7 @@ export default function EditProfile() {
         ...(birthLocked ? null : { birth_date: birthIso || null }),
       });
       haptic('success');
-      toast.success('Kaydedildi', 'Profil bilgilerin güncellendi.');
+      toast.success(t('Kaydedildi'), t('Profil bilgilerin güncellendi.'));
       if (router.canGoBack()) router.back();
     } catch (e) {
       haptic('error');
@@ -56,14 +57,14 @@ export default function EditProfile() {
   };
 
   return (
-    <Screen keyboard title="Profil bilgileri" kicker="Seni tanıyalım" header={<ScreenHeader title="Profil bilgileri" />} footer={<Button title="Kaydet" onPress={submit} loading={busy} />}>
+    <Screen keyboard title={t('Profil bilgileri')} kicker={t('Seni tanıyalım')} header={<ScreenHeader title={t('Profil bilgileri')} />} footer={<Button title={t('Kaydet')} onPress={submit} loading={busy} />}>
       <View style={styles.row}>
-        <TextField label="Ad" value={first} onChangeText={setFirst} autoComplete="given-name" textContentType="givenName" maxLength={40} error={first ? nameError : ''} style={{ flex: 1 }} />
-        <TextField label="Soyad" value={last} onChangeText={setLast} autoComplete="family-name" textContentType="familyName" maxLength={40} style={{ flex: 1 }} />
+        <TextField label={t('Ad')} value={first} onChangeText={setFirst} autoComplete="given-name" textContentType="givenName" maxLength={40} error={first ? nameError : ''} style={{ flex: 1 }} />
+        <TextField label={t('Soyad')} value={last} onChangeText={setLast} autoComplete="family-name" textContentType="familyName" maxLength={40} style={{ flex: 1 }} />
       </View>
-      <TextField label="E-posta" icon="mail" value={user.email} editable={false} helper="E-posta adresin giriş için kullanılır ve buradan değiştirilemez." style={styles.field} inputStyle={{ color: colors.textSecondary }} />
+      <TextField label={t('E-posta')} icon="mail" value={user.email} editable={false} helper={t('E-posta adresin giriş için kullanılır ve buradan değiştirilemez.')} style={styles.field} inputStyle={{ color: colors.textSecondary }} />
       <TextField
-        label="Telefon (isteğe bağlı)"
+        label={t('Telefon (isteğe bağlı)')}
         icon="phone"
         value={phone}
         onChangeText={setPhone}
@@ -73,26 +74,26 @@ export default function EditProfile() {
         maxLength={16}
         placeholder="0532 123 45 67"
         error={phoneError}
-        helper="Görüşlerine telefonla dönüş istediğinde kullanılır."
+        helper={t('Görüşlerine telefonla dönüş istediğinde kullanılır.')}
         style={styles.field}
       />
       <TextField
-        label="Doğum tarihi (isteğe bağlı)"
+        label={t('Doğum tarihi (isteğe bağlı)')}
         icon="cake"
         value={birth}
-        onChangeText={(t) => setBirth(maskDate(t))}
+        onChangeText={(v) => setBirth(maskDate(v))}
         editable={!birthLocked}
         inputStyle={birthLocked ? { color: colors.textSecondary } : undefined}
-        placeholder="GG.AA.YYYY"
+        placeholder={t('GG.AA.YYYY')}
         keyboardType="number-pad"
         maxLength={10}
         error={birthError}
-        helper={birthLocked ? 'Doğum tarihin kayıtlı; değiştirmek için kasada bize ulaş.' : 'Doğum gününde sana küçük bir sürprizimiz olacak. Kaydettikten sonra değiştirilemez.'}
+        helper={birthLocked ? t('Doğum tarihin kayıtlı; değiştirmek için kasada bize ulaş.') : t('Doğum gününde sana küçük bir sürprizimiz olacak. Kaydettikten sonra değiştirilemez.')}
         style={styles.field}
       />
       <ErrorNote>{error}</ErrorNote>
       <T v="footnote" style={styles.note}>
-        Üye numaran: {user.memberCode || '—'}
+        {t('Üye numaran: {code}', { code: user.memberCode || '—' })}
       </T>
     </Screen>
   );

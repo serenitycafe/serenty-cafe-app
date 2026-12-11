@@ -8,6 +8,7 @@ import { track } from '../lib/analytics';
 import { MESSAGES } from '../lib/api';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { getTermsVersion } from '../state/catalog';
+import { t } from '../i18n';
 
 export class AuthError extends Error {
   constructor(code, message) {
@@ -36,17 +37,17 @@ function mapError(error) {
   const code = error?.code;
   if (/network|fetch|timed out/i.test(msg) && !status) return new AuthError('network', MESSAGES.network);
   if (status === 429 || code === 'over_request_rate_limit' || /rate limit|too many|security purposes/i.test(msg)) {
-    return new AuthError('rate_limited', 'Çok fazla deneme yapıldı. Lütfen birkaç dakika sonra tekrar dene.');
+    return new AuthError('rate_limited', t('Çok fazla deneme yapıldı. Lütfen birkaç dakika sonra tekrar dene.'));
   }
-  if (code === 'invalid_credentials' || /invalid login credentials/i.test(msg)) return new AuthError('invalid_credentials', 'E-posta ya da şifre hatalı.');
+  if (code === 'invalid_credentials' || /invalid login credentials/i.test(msg)) return new AuthError('invalid_credentials', t('E-posta ya da şifre hatalı.'));
   if (code === 'user_already_exists' || code === 'email_exists' || /already registered|already been registered|already exists/i.test(msg)) {
-    return new AuthError('email_exists', 'Bu e-postayla zaten bir hesap var. Giriş yapabilirsin.');
+    return new AuthError('email_exists', t('Bu e-postayla zaten bir hesap var. Giriş yapabilirsin.'));
   }
-  if (code === 'weak_password' || /password/i.test(msg)) return new AuthError('weak_password', `Şifren en az ${PASSWORD_MIN} karakter olmalı ve harf ile rakam içermeli.`);
+  if (code === 'weak_password' || /password/i.test(msg)) return new AuthError('weak_password', t('Şifren en az {n} karakter olmalı ve harf ile rakam içermeli.', { n: PASSWORD_MIN }));
   if (/banned|disabled/i.test(msg) || code === 'user_banned') return new AuthError('account_disabled', MESSAGES.account_disabled);
-  if (/email.*invalid|invalid.*email/i.test(msg) || code === 'email_address_invalid') return new AuthError('invalid_email', 'Geçerli bir e-posta adresi gir.');
-  if (code === 'signup_disabled' || /signups not allowed/i.test(msg)) return new AuthError('signup_disabled', 'Yeni üyelik şu an kapalı. Daha sonra tekrar dene.');
-  return new AuthError('server', 'Şu an işlem yapılamadı. Birazdan tekrar dener misin?');
+  if (/email.*invalid|invalid.*email/i.test(msg) || code === 'email_address_invalid') return new AuthError('invalid_email', t('Geçerli bir e-posta adresi gir.'));
+  if (code === 'signup_disabled' || /signups not allowed/i.test(msg)) return new AuthError('signup_disabled', t('Yeni üyelik şu an kapalı. Daha sonra tekrar dene.'));
+  return new AuthError('server', t('Şu an işlem yapılamadı. Birazdan tekrar dener misin?'));
 }
 
 const ensure = () => {
@@ -58,7 +59,7 @@ const normEmail = (email) => String(email ?? '').trim().toLowerCase();
 export async function signInWithPassword(email, password) {
   ensure();
   const e = normEmail(email);
-  if (!EMAIL_RE.test(e) || !password) throw new AuthError('invalid_credentials', 'E-posta ve şifreni gir.');
+  if (!EMAIL_RE.test(e) || !password) throw new AuthError('invalid_credentials', t('E-posta ve şifreni gir.'));
   const { data, error } = await supabase.auth.signInWithPassword({ email: e, password });
   if (error) throw mapError(error);
   track('password_login');
@@ -72,8 +73,8 @@ export async function signInWithPassword(email, password) {
 export async function signUpWithPassword({ email, password, firstName, lastName, birthDate, marketingConsent, inviteCode }) {
   ensure();
   const e = normEmail(email);
-  if (!EMAIL_RE.test(e)) throw new AuthError('invalid_email', 'Geçerli bir e-posta adresi gir.');
-  if (!isPasswordValid(password)) throw new AuthError('weak_password', `Şifren en az ${PASSWORD_MIN} karakter olmalı ve harf ile rakam içermeli.`);
+  if (!EMAIL_RE.test(e)) throw new AuthError('invalid_email', t('Geçerli bir e-posta adresi gir.'));
+  if (!isPasswordValid(password)) throw new AuthError('weak_password', t('Şifren en az {n} karakter olmalı ve harf ile rakam içermeli.', { n: PASSWORD_MIN }));
   const { data, error } = await supabase.auth.signUp({
     email: e,
     password,
@@ -91,9 +92,9 @@ export async function signUpWithPassword({ email, password, firstName, lastName,
   if (error) throw mapError(error);
   // E-posta zaten kayıtlıysa Supabase hata yerine kimliksiz (identities: []) bir kullanıcı döndürebilir.
   if (!data?.session && Array.isArray(data?.user?.identities) && data.user.identities.length === 0) {
-    throw new AuthError('email_exists', 'Bu e-postayla zaten bir hesap var. Giriş yapabilirsin.');
+    throw new AuthError('email_exists', t('Bu e-postayla zaten bir hesap var. Giriş yapabilirsin.'));
   }
-  if (!data?.session) throw new AuthError('server', 'Hesabın oluşturuldu ama oturum açılamadı. Giriş yapmayı dener misin?');
+  if (!data?.session) throw new AuthError('server', t('Hesabın oluşturuldu ama oturum açılamadı. Giriş yapmayı dener misin?'));
   track('signup');
   return data.session;
 }
@@ -108,11 +109,11 @@ export async function signUpWithPassword({ email, password, firstName, lastName,
 export async function requestPasswordReset(email) {
   ensure();
   const e = normEmail(email);
-  if (!EMAIL_RE.test(e)) throw new AuthError('invalid_email', 'Geçerli bir e-posta adresi gir.');
+  if (!EMAIL_RE.test(e)) throw new AuthError('invalid_email', t('Geçerli bir e-posta adresi gir.'));
   const { error } = await supabase.auth.resetPasswordForEmail(e);
   if (error) {
     if (error.code === 'email_address_not_authorized' || /not authorized|error sending/i.test(String(error.message))) {
-      throw new AuthError('email_unavailable', 'Şifre sıfırlama e-postası şu an gönderilemiyor. Lütfen daha sonra tekrar dene ya da bize yaz.');
+      throw new AuthError('email_unavailable', t('Şifre sıfırlama e-postası şu an gönderilemiyor. Lütfen daha sonra tekrar dene ya da bize yaz.'));
     }
     throw mapError(error);
   }
@@ -123,14 +124,14 @@ export async function requestPasswordReset(email) {
 export async function verifyResetCode(email, code) {
   ensure();
   const token = String(code ?? '').replace(/\D/g, '');
-  if (token.length < 6 || token.length > 8) throw new AuthError('invalid_code', 'Kod 6 haneli olmalı.');
+  if (token.length < 6 || token.length > 8) throw new AuthError('invalid_code', t('Kod 6 haneli olmalı.'));
   const { useSession } = require('../lib/session');
   useSession.setState({ recovering: true });
   const { error } = await supabase.auth.verifyOtp({ email: normEmail(email), token, type: 'recovery' });
   if (error) {
     useSession.setState({ recovering: false });
     if (error.code === 'otp_expired' || /expired|invalid/i.test(String(error.message))) {
-      throw new AuthError('invalid_code', 'Kod hatalı ya da süresi dolmuş. Yeni kod isteyebilirsin.');
+      throw new AuthError('invalid_code', t('Kod hatalı ya da süresi dolmuş. Yeni kod isteyebilirsin.'));
     }
     throw mapError(error);
   }
@@ -138,11 +139,11 @@ export async function verifyResetCode(email, code) {
 
 export async function completePasswordReset(password) {
   ensure();
-  if (!isPasswordValid(password)) throw new AuthError('weak_password', `Şifren en az ${PASSWORD_MIN} karakter olmalı ve harf ile rakam içermeli.`);
+  if (!isPasswordValid(password)) throw new AuthError('weak_password', t('Şifren en az {n} karakter olmalı ve harf ile rakam içermeli.', { n: PASSWORD_MIN }));
   const { error } = await supabase.auth.updateUser({ password });
   if (error) {
     if (error.code === 'same_password' || /different from the old/i.test(String(error.message))) {
-      throw new AuthError('same_password', 'Yeni şifren eskisinden farklı olmalı.');
+      throw new AuthError('same_password', t('Yeni şifren eskisinden farklı olmalı.'));
     }
     throw mapError(error);
   }

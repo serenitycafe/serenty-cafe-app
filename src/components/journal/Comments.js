@@ -13,6 +13,7 @@ import { track } from '../../lib/analytics';
 import { COMMENT_MAX, EVT, addComment, deleteComment, fetchComments, timeAgo, updateComment } from '../../lib/journal';
 import { Avatar, Icon, Skeleton, T, haptic } from '../ui';
 import { confirm } from '../../lib/confirm';
+import { t, tp } from '../../i18n';
 
 const PAGE = 30;
 const REPLIES_PREVIEW = 3;
@@ -67,7 +68,7 @@ function Composer({ placeholder, initial = '', autoFocus, small, onSend }) {
           maxFontSizeMultiplier={1.4}
           style={[styles.input, { minHeight: h, fontSize: small ? 15 : 16, paddingVertical: small ? 10 : 11 }]}
         />
-        <Pressable onPress={send} disabled={!canSend} accessibilityRole="button" accessibilityLabel="Gönder" hitSlop={8} style={[styles.send, { height: h }]}>
+        <Pressable onPress={send} disabled={!canSend} accessibilityRole="button" accessibilityLabel={t('Gönder')} hitSlop={8} style={[styles.send, { height: h }]}>
           {sending ? (
             <ActivityIndicator color={colors.primary} size="small" />
           ) : (
@@ -101,13 +102,13 @@ function InlineEdit({ c, onCancel, onSave }) {
         multiline
         autoFocus
         maxLength={COMMENT_MAX}
-        accessibilityLabel="Yorumu düzenle"
+        accessibilityLabel={t('Yorumu düzenle')}
         maxFontSizeMultiplier={1.4}
         style={[styles.input, styles.editInput]}
       />
       <View style={styles.actions}>
-        <TextAction label="Vazgeç" onPress={onCancel} disabled={saving} />
-        {saving ? <ActivityIndicator size="small" color={colors.primary} /> : <TextAction label="Kaydet" onPress={save} strong disabled={!draft.trim()} />}
+        <TextAction label={t('Vazgeç')} onPress={onCancel} disabled={saving} />
+        {saving ? <ActivityIndicator size="small" color={colors.primary} /> : <TextAction label={t('Kaydet')} onPress={save} strong disabled={!draft.trim()} />}
       </View>
     </View>
   );
@@ -123,7 +124,7 @@ const CommentBody = memo(function CommentBody({ c, reply, editing, actions }) {
           <Text style={styles.time}>
             {'  '}
             {timeAgo(c.created_at)}
-            {c.edited ? ' · düzenlendi' : ''}
+            {c.edited ? ` · ${t('düzenlendi')}` : ''}
           </Text>
         </Text>
         {editing ? (
@@ -132,9 +133,9 @@ const CommentBody = memo(function CommentBody({ c, reply, editing, actions }) {
           <>
             <Text maxFontSizeMultiplier={1.4} selectable style={styles.body}>{c.body}</Text>
             <View style={styles.actions}>
-              <TextAction label="Yanıtla" onPress={() => actions.onReply(c)} />
-              {c.mine ? <TextAction label="Düzenle" onPress={() => actions.onEdit(c.id)} /> : null}
-              {c.mine ? <TextAction label="Sil" onPress={() => actions.onDelete(c)} /> : null}
+              <TextAction label={t('Yanıtla')} onPress={() => actions.onReply(c)} />
+              {c.mine ? <TextAction label={t('Düzenle')} onPress={() => actions.onEdit(c.id)} /> : null}
+              {c.mine ? <TextAction label={t('Sil')} onPress={() => actions.onDelete(c)} /> : null}
             </View>
           </>
         )}
@@ -157,7 +158,7 @@ const CommentThread = memo(function CommentThread({ c, editingId, replyTo, actio
           {hidden > 0 ? (
             <Pressable onPress={() => setExpanded(true)} hitSlop={6} accessibilityRole="button" style={styles.more}>
               <View style={styles.moreLine} />
-              <Text style={styles.action}>{hidden} yanıtı gör</Text>
+              <Text style={styles.action}>{tp(hidden, '{n} yanıtı gör', 'View {n} reply', 'View {n} replies')}</Text>
             </Pressable>
           ) : null}
           {shown.map((r) => (
@@ -166,10 +167,10 @@ const CommentThread = memo(function CommentThread({ c, editingId, replyTo, actio
           {replying ? (
             <View style={{ paddingTop: space.xs }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
-                <T v="caption" numberOfLines={1} style={{ flex: 1 }}>{replyTo.mention || c.author} kişisine yanıt veriyorsun</T>
-                <TextAction label="Vazgeç" onPress={actions.onCancelReply} />
+                <T v="caption" numberOfLines={1} style={{ flex: 1 }}>{t('{name} kişisine yanıt veriyorsun', { name: replyTo.mention || c.author })}</T>
+                <TextAction label={t('Vazgeç')} onPress={actions.onCancelReply} />
               </View>
-              <Composer key={replyTo.key} small autoFocus initial={replyTo.mention ? `@${replyTo.mention} ` : ''} placeholder="Yanıtını yaz…" onSend={(body) => actions.onSendReply(c.id, body)} />
+              <Composer key={replyTo.key} small autoFocus initial={replyTo.mention ? `@${replyTo.mention} ` : ''} placeholder={t('Yanıtını yaz…')} onSend={(body) => actions.onSendReply(c.id, body)} />
             </View>
           ) : null}
         </View>
@@ -268,15 +269,15 @@ export default function Comments({ postId, question }) {
   actions.onDelete = async (c) => {
     const replyCount = c.replies?.length || 0;
     const ok = await confirm({
-      title: c.parent_id ? 'Yanıt silinsin mi?' : 'Yorum silinsin mi?',
-      message: !c.parent_id && replyCount ? `Yorumun ve altındaki ${replyCount} yanıt kalıcı olarak silinecek.` : 'Kalıcı olarak silinecek.',
-      confirmText: 'Sil',
+      title: c.parent_id ? t('Yanıt silinsin mi?') : t('Yorum silinsin mi?'),
+      message: !c.parent_id && replyCount ? tp(replyCount, 'Yorumun ve altındaki {n} yanıt kalıcı olarak silinecek.', 'Your comment and its {n} reply will be permanently deleted.', 'Your comment and its {n} replies will be permanently deleted.') : t('Kalıcı olarak silinecek.'),
+      confirmText: t('Sil'),
       destructive: true,
       icon: 'trash-2',
     });
     if (!ok) return;
-    if (!(await deleteComment(c.id))) return toast.error('Silinemedi', 'İnternet bağlantını kontrol edip tekrar dene.');
-    toast.success(c.parent_id ? 'Yanıt silindi' : 'Yorum silindi');
+    if (!(await deleteComment(c.id))) return toast.error(t('Silinemedi'), t('İnternet bağlantını kontrol edip tekrar dene.'));
+    toast.success(c.parent_id ? t('Yanıt silindi') : t('Yorum silindi'));
     setComments((list) =>
       c.parent_id
         ? (list || []).map((x) => (x.id === c.parent_id ? { ...x, replies: x.replies.filter((r) => r.id !== c.id) } : x))
@@ -288,14 +289,14 @@ export default function Comments({ postId, question }) {
   return (
     <View>
       <T v="title" accessibilityRole="header">{question}</T>
-      <T v="footnote" style={{ marginTop: space.xxs }}>Düşünceni yaz — yorumlar herkese açık.</T>
+      <T v="footnote" style={{ marginTop: space.xxs }}>{t('Düşünceni yaz — yorumlar herkese açık.')}</T>
       <View style={{ marginTop: space.md }}>
-        <Composer placeholder="Yorumunu yaz…" onSend={sendComment} />
+        <Composer placeholder={t('Yorumunu yaz…')} onSend={sendComment} />
       </View>
 
-      <T v="overline" style={{ marginTop: space.xl }}>{count > 0 ? `Yorumlar (${count})` : 'Yorumlar'}</T>
+      <T v="overline" style={{ marginTop: space.xl }}>{count > 0 ? t('Yorumlar ({n})', { n: count }) : t('Yorumlar')}</T>
       {comments === null ? (
-        <View accessibilityLabel="Yorumlar yükleniyor">
+        <View accessibilityLabel={t('Yorumlar yükleniyor')}>
           {[0, 1].map((i) => (
             <View key={i} style={{ flexDirection: 'row', paddingTop: space.md, gap: GAP }}>
               <Skeleton width={AVATAR} height={AVATAR} radius={AVATAR / 2} />
@@ -308,19 +309,19 @@ export default function Comments({ postId, question }) {
         </View>
       ) : !comments.length ? (
         <T v="callout" style={{ marginTop: space.xs, color: colors.textSecondary }}>
-          {failed ? 'Yorumlar yüklenemedi.' : 'Henüz yorum yok — ilk yorumu sen yaz.'}
+          {failed ? t('Yorumlar yüklenemedi.') : t('Henüz yorum yok — ilk yorumu sen yaz.')}
         </T>
       ) : (
         comments.map((c) => <CommentThread key={c.id} c={c} editingId={editingId} replyTo={replyTo} actions={actions} />)
       )}
       {failed ? (
         <Pressable onPress={load} accessibilityRole="button" hitSlop={8} style={{ marginTop: space.xs }}>
-          <Text style={styles.link}>Tekrar dene</Text>
+          <Text style={styles.link}>{t('Tekrar dene')}</Text>
         </Pressable>
       ) : null}
       {hasMore ? (
         <Pressable onPress={loadMore} accessibilityRole="button" hitSlop={8} style={{ marginTop: space.sm, alignSelf: 'center' }}>
-          <Text style={styles.link}>{loadingMore ? 'Yükleniyor…' : 'Daha fazla yorum'}</Text>
+          <Text style={styles.link}>{loadingMore ? t('Yükleniyor…') : t('Daha fazla yorum')}</Text>
         </Pressable>
       ) : null}
     </View>

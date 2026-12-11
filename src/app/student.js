@@ -8,8 +8,9 @@ import { errorMessage } from '../lib/api';
 import { toast } from '../lib/toast';
 import { useCatalog } from '../state/catalog';
 import { MAX_DOC_BYTES, refreshLevel, uploadStudentDocument, useLevel, withdrawStudentDocument } from '../state/level';
-import { Button, Icon, IconBadge, Screen, ScreenHeader, SectionHeader, T, haptic } from '../components/ui';
+import { Button, Icon, IconBadge, Screen, ScreenHeader, SectionHeader, Skeleton, SkeletonGroup, SkeletonText, T, haptic } from '../components/ui';
 import { confirm } from '../lib/confirm';
+import { LOCALE, t } from '../i18n';
 
 // Öğrenci doğrulama (Koordinat'tan): kullanıcı öğrenci belgesini (fotoğraf ya da e-Devlet PDF'i)
 // yükler, panelde "Öğrenci Doğrulama" sayfasında incelenir. Onayda hesap öğrenci olarak işaretlenir ve
@@ -17,7 +18,7 @@ import { confirm } from '../lib/confirm';
 
 const fmtDate = (iso) => {
   const d = iso ? new Date(iso) : null;
-  return d && !Number.isNaN(d.getTime()) ? d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+  return d && !Number.isNaN(d.getTime()) ? d.toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' }) : '';
 };
 
 // Bitişe bu kadar gün kala güncel belgeyle yenileme açılır (sunucu: student-verification RENEW_DAYS).
@@ -29,15 +30,15 @@ const daysLeft = (until) => {
 };
 
 const STEPS = [
-  { title: 'Belgeni yükle', body: 'Güncel öğrenci belgeni fotoğrafla ya da e-Devlet PDF’ini seç. Adın ve okulun okunur olsun.' },
-  { title: 'Ekibimiz incelesin', body: 'Belgen genellikle 1 iş günü içinde incelenir; sonucu bildirimle haber veririz.' },
-  { title: 'Öğrenci ayrıcalığın başlasın', body: 'Onaylanınca kasada QR okuttuğunda öğrenci indirimin otomatik görünür.' },
+  { title: t('Belgeni yükle'), body: t('Güncel öğrenci belgeni fotoğrafla ya da e-Devlet PDF’ini seç. Adın ve okulun okunur olsun.') },
+  { title: t('Ekibimiz incelesin'), body: t('Belgen genellikle 1 iş günü içinde incelenir; sonucu bildirimle haber veririz.') },
+  { title: t('Öğrenci ayrıcalığın başlasın'), body: t('Onaylanınca kasada QR okuttuğunda öğrenci indirimin otomatik görünür.') },
 ];
 
 export default function Student() {
   const level = useLevel();
   const { tiers } = useCatalog();
-  const studentTier = tiers.find((t) => t.student) || null;
+  const studentTier = tiers.find((tr) => tr.student) || null;
   const v = level.verification;
   const pending = v?.status === 'pending';
   const rejected = !level.isStudent && v?.status === 'rejected';
@@ -50,13 +51,20 @@ export default function Student() {
   useEffect(() => {
     refreshLevel();
   }, []);
+  // Sunucudan durum gelene kadar iskelet (ağ yoksa en geç 6 sn sonra form gösterilir).
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    const tm = setTimeout(() => setWaited(true), 6000);
+    return () => clearTimeout(tm);
+  }, []);
+  const levelReady = level.loaded || waited;
 
   const pickImage = async (camera) => {
     try {
       if (camera) {
         const perm = await ImagePicker.requestCameraPermissionsAsync();
         if (!perm.granted) {
-          toast.error('Kamera izni gerekli', 'Ayarlar’dan Serenity Cafe için kamerayı açabilirsin.');
+          toast.error(t('Kamera izni gerekli'), t('Ayarlar’dan Serenity Cafe için kamerayı açabilirsin.'));
           return;
         }
       }
@@ -65,12 +73,12 @@ export default function Student() {
       if (r.canceled || !r.assets?.[0]) return;
       const a = r.assets[0];
       if (a.fileSize && a.fileSize > MAX_DOC_BYTES) {
-        toast.error('Dosya çok büyük', 'Belge en fazla 8 MB olabilir.');
+        toast.error(t('Dosya çok büyük'), t('Belge en fazla 8 MB olabilir.'));
         return;
       }
       setFile({ uri: a.uri, mimeType: a.mimeType || 'image/jpeg', size: a.fileSize, name: a.fileName || 'belge.jpg', isPdf: false });
     } catch (e) {
-      toast.error('Görsel seçilemedi', errorMessage(e));
+      toast.error(t('Görsel seçilemedi'), errorMessage(e));
     }
   };
 
@@ -80,12 +88,12 @@ export default function Student() {
       if (r.canceled || !r.assets?.[0]) return;
       const a = r.assets[0];
       if (a.size && a.size > MAX_DOC_BYTES) {
-        toast.error('Dosya çok büyük', 'Belge en fazla 8 MB olabilir.');
+        toast.error(t('Dosya çok büyük'), t('Belge en fazla 8 MB olabilir.'));
         return;
       }
       setFile({ uri: a.uri, mimeType: 'application/pdf', size: a.size, name: a.name || 'belge.pdf', isPdf: true });
     } catch (e) {
-      toast.error('Dosya seçilemedi', errorMessage(e));
+      toast.error(t('Dosya seçilemedi'), errorMessage(e));
     }
   };
 
@@ -96,10 +104,10 @@ export default function Student() {
       await uploadStudentDocument(file);
       haptic('success');
       setFile(null);
-      toast.success('Belgen gönderildi', 'İnceleme sonucunu bildirimle haber vereceğiz.');
+      toast.success(t('Belgen gönderildi'), t('İnceleme sonucunu bildirimle haber vereceğiz.'));
     } catch (e) {
       haptic('error');
-      toast.error('Belge gönderilemedi', errorMessage(e));
+      toast.error(t('Belge gönderilemedi'), errorMessage(e));
     } finally {
       setBusy(false);
     }
@@ -107,9 +115,9 @@ export default function Student() {
 
   const withdraw = async () => {
     const ok = await confirm({
-      title: 'Başvuru geri çekilsin mi?',
-      message: 'Belgen sunucumuzdan silinir. Dilediğin zaman yeniden yükleyebilirsin.',
-      confirmText: 'Geri çek',
+      title: t('Başvuru geri çekilsin mi?'),
+      message: t('Belgen sunucumuzdan silinir. Dilediğin zaman yeniden yükleyebilirsin.'),
+      confirmText: t('Geri çek'),
       destructive: true,
       icon: 'file-text',
     });
@@ -117,9 +125,9 @@ export default function Student() {
     setBusy(true);
     try {
       await withdrawStudentDocument();
-      toast.success('Başvurun geri çekildi', 'Belgen silindi.');
+      toast.success(t('Başvurun geri çekildi'), t('Belgen silindi.'));
     } catch (e) {
-      toast.error('Geri çekilemedi', errorMessage(e));
+      toast.error(t('Geri çekilemedi'), errorMessage(e));
     } finally {
       setBusy(false);
     }
@@ -131,9 +139,11 @@ export default function Student() {
     setRefreshing(false);
   };
 
-  const perk = studentTier
-    ? `${studentTier.name} seviyesi${studentTier.discount > 0 ? ` ve her siparişte %${studentTier.discount} indirim` : ''}`
-    : 'öğrenci ayrıcalıkları';
+  const lead = studentTier
+    ? studentTier.discount > 0
+      ? t('Öğrenci belgeni doğrula; {tier} seviyesi ve her siparişte %{n} indirim hesabına tanımlansın.', { tier: studentTier.name, n: studentTier.discount })
+      : t('Öğrenci belgeni doğrula; {tier} seviyesi hesabına tanımlansın.', { tier: studentTier.name })
+    : t('Öğrenci belgeni doğrula; öğrenci ayrıcalıkları hesabına tanımlansın.');
 
   // ---- Durum kartı
   let status;
@@ -141,34 +151,34 @@ export default function Student() {
     status = {
       icon: 'clock',
       tone: 'wait',
-      title: 'Yenileme belgen inceleniyor',
-      body: `${fmtDate(v.created_at)} tarihinde gönderdin. ${level.studentUntil ? `Mevcut indirimin ${fmtDate(level.studentUntil)} tarihine kadar sürüyor.` : ''}`.trim(),
+      title: t('Yenileme belgen inceleniyor'),
+      body: `${t('{date} tarihinde gönderdin.', { date: fmtDate(v.created_at) })} ${level.studentUntil ? t('Mevcut indirimin {date} tarihine kadar sürüyor.', { date: fmtDate(level.studentUntil) }) : ''}`.trim(),
     };
   } else if (level.isStudent) {
     status = {
       icon: 'badge-check',
       tone: 'ok',
-      title: 'Öğrenci olarak doğrulandın',
+      title: t('Öğrenci olarak doğrulandın'),
       body: [
-        level.studentVerifiedAt ? `${fmtDate(level.studentVerifiedAt)} tarihinde onaylandı.` : null,
-        level.studentUntil ? `İndirimin ${fmtDate(level.studentUntil)} tarihine kadar geçerli.` : null,
-        renew && !pending ? 'Süren dolmak üzere; öğrenciliğin sürüyorsa güncel belgeni yükleyerek uzat.' : null,
-        level.discount > 0 ? `Kasada QR okuttuğunda %${level.discount} indirimin otomatik görünür.` : null,
+        level.studentVerifiedAt ? t('{date} tarihinde onaylandı.', { date: fmtDate(level.studentVerifiedAt) }) : null,
+        level.studentUntil ? t('İndirimin {date} tarihine kadar geçerli.', { date: fmtDate(level.studentUntil) }) : null,
+        renew && !pending ? t('Süren dolmak üzere; öğrenciliğin sürüyorsa güncel belgeni yükleyerek uzat.') : null,
+        level.discount > 0 ? t('Kasada QR okuttuğunda %{n} indirimin otomatik görünür.', { n: level.discount }) : null,
       ].filter(Boolean).join(' '),
     };
   } else if (pending) {
     status = {
       icon: 'clock',
       tone: 'wait',
-      title: 'Belgen inceleniyor',
-      body: `${fmtDate(v.created_at)} tarihinde gönderdin. Sonucu bildirimle haber vereceğiz.`,
+      title: t('Belgen inceleniyor'),
+      body: t('{date} tarihinde gönderdin. Sonucu bildirimle haber vereceğiz.', { date: fmtDate(v.created_at) }),
     };
   } else if (rejected) {
     status = {
       icon: 'circle-x',
       tone: 'bad',
-      title: 'Belgen onaylanmadı',
-      body: `${v.reject_reason ? `Sebep: ${v.reject_reason}. ` : ''}Belgen sunucumuzdan silindi; güncel bir belgeyle yeniden başvurabilirsin.`,
+      title: t('Belgen onaylanmadı'),
+      body: `${v.reject_reason ? `${t('Sebep: {reason}.', { reason: v.reject_reason })} ` : ''}${t('Belgen sunucumuzdan silindi; güncel bir belgeyle yeniden başvurabilirsin.')}`,
     };
   }
 
@@ -182,13 +192,23 @@ export default function Student() {
 
   return (
     <Screen
-      header={<ScreenHeader title="Öğrenci doğrulama" />}
+      header={<ScreenHeader title={t('Öğrenci doğrulama')} />}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
     >
-      <T v="title" accessibilityRole="header" style={styles.title}>Öğrenci misin?</T>
+      <T v="title" accessibilityRole="header" style={styles.title}>{t('Öğrenci misin?')}</T>
       <T v="callout" style={styles.lead}>
-        Öğrenci belgeni doğrula; {perk} hesabına tanımlansın.
+        {lead}
       </T>
+
+      {!levelReady ? (
+        <SkeletonGroup style={{ marginTop: space.lg, gap: space.md }}>
+          <Skeleton height={84} radius={radius.lg} />
+          <Skeleton width="45%" height={18} style={{ marginTop: space.md }} />
+          <SkeletonText lines={2} />
+          <Skeleton height={54} radius={14} style={{ marginTop: space.sm }} />
+        </SkeletonGroup>
+      ) : (
+      <>
 
       {status ? (
         <View style={[styles.status, { backgroundColor: tone[status.tone].bg }]} accessible accessibilityLabel={`${status.title}. ${status.body}`}>
@@ -200,11 +220,11 @@ export default function Student() {
         </View>
       ) : null}
 
-      {pending ? <Button title="Başvuruyu geri çek" variant="danger" icon="trash-2" onPress={withdraw} loading={busy} style={styles.gap} /> : null}
+      {pending ? <Button title={t('Başvuruyu geri çek')} variant="danger" icon="trash-2" onPress={withdraw} loading={busy} style={styles.gap} /> : null}
 
       {rejected ? (
         <Button
-          title="İşletmeyle iletişime geç"
+          title={t('İşletmeyle iletişime geç')}
           variant="secondary"
           icon="message-circle"
           onPress={() => router.push({ pathname: '/feedback', params: { topic: 'Öğrenci Doğrulama' } })}
@@ -214,7 +234,7 @@ export default function Student() {
 
       {canUpload ? (
         <>
-          <SectionHeader title={renew ? 'Güncel belgeni yükle' : rejected ? 'Yeni belge yükle' : 'Belgeni yükle'} style={styles.section} />
+          <SectionHeader title={renew ? t('Güncel belgeni yükle') : rejected ? t('Yeni belge yükle') : t('Belgeni yükle')} style={styles.section} />
           {file ? (
             <View style={styles.preview}>
               {file.isPdf ? (
@@ -223,27 +243,26 @@ export default function Student() {
                   <T v="callout" numberOfLines={2} style={styles.strong}>{file.name}</T>
                 </View>
               ) : (
-                <Image source={{ uri: file.uri }} style={styles.image} resizeMode="cover" accessibilityLabel="Seçilen belge fotoğrafı" />
+                <Image source={{ uri: file.uri }} style={styles.image} resizeMode="cover" accessibilityLabel={t('Seçilen belge fotoğrafı')} />
               )}
               <View style={styles.row}>
-                <Button title="Değiştir" variant="secondary" small onPress={() => setFile(null)} disabled={busy} style={{ flex: 1 }} />
-                <Button title="Gönder" icon="send" small onPress={send} loading={busy} style={{ flex: 1 }} />
+                <Button title={t('Değiştir')} variant="secondary" small onPress={() => setFile(null)} disabled={busy} style={{ flex: 1 }} />
+                <Button title={t('Gönder')} icon="send" small onPress={send} loading={busy} style={{ flex: 1 }} />
               </View>
             </View>
           ) : (
             <View style={styles.pickers}>
-              <Button title="Fotoğraf çek" icon="camera" onPress={() => pickImage(true)} />
+              <Button title={t('Fotoğraf çek')} icon="camera" onPress={() => pickImage(true)} />
               <View style={styles.row}>
-                <Button title="Galeriden seç" variant="secondary" icon="layout-grid" small onPress={() => pickImage(false)} style={{ flex: 1 }} />
-                <Button title="PDF seç" variant="secondary" icon="file-text" small onPress={pickPdf} style={{ flex: 1 }} />
+                <Button title={t('Galeriden seç')} variant="secondary" icon="layout-grid" small onPress={() => pickImage(false)} style={{ flex: 1 }} />
+                <Button title={t('PDF seç')} variant="secondary" icon="file-text" small onPress={pickPdf} style={{ flex: 1 }} />
               </View>
             </View>
           )}
           <View style={styles.note}>
             <Icon name="shield-check" size={18} color={colors.textSecondary} />
             <T v="footnote" style={{ flex: 1 }}>
-              Belgen yalnız ekibimizin incelemesi için gizli olarak saklanır; onay ya da red kararı verildiği anda
-              sunucumuzdan kalıcı olarak silinir. En fazla 8 MB.
+              {t('Belgen yalnız ekibimizin incelemesi için gizli olarak saklanır; onay ya da red kararı verildiği anda sunucumuzdan kalıcı olarak silinir. En fazla 8 MB.')}
             </T>
           </View>
         </>
@@ -251,10 +270,10 @@ export default function Student() {
 
       {!level.isStudent ? (
         <>
-          <SectionHeader title="Nasıl çalışır?" style={styles.section} />
+          <SectionHeader title={t('Nasıl çalışır?')} style={styles.section} />
           <View accessibilityRole="list">
             {STEPS.map((s, i) => (
-              <View key={s.title} style={styles.step} accessible accessibilityLabel={`Adım ${i + 1}: ${s.title}. ${s.body}`}>
+              <View key={s.title} style={styles.step} accessible accessibilityLabel={`${t('Adım {n}', { n: i + 1 })}: ${s.title}. ${s.body}`}>
                 <View style={styles.rail}>
                   <View style={styles.num}>
                     <T v="subhead" style={{ color: colors.primary }}>{i + 1}</T>
@@ -270,6 +289,8 @@ export default function Student() {
           </View>
         </>
       ) : null}
+      </>
+      )}
     </Screen>
   );
 }

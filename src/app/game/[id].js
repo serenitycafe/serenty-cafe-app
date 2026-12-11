@@ -13,6 +13,7 @@ import { flushScoreQueue, submitScore, useApp, useAppStore } from '../../state/A
 import { useCatalog } from '../../state/catalog';
 import { colors, fonts, space } from '../../theme';
 import { Button, Ornament, T, haptic } from '../../components/ui';
+import { t } from '../../i18n';
 
 const ND = Platform.OS !== 'web';
 
@@ -27,9 +28,9 @@ function LoadingCover({ title, visible }) {
   }, [visible, op]);
   if (gone) return null;
   return (
-    <Animated.View pointerEvents={visible ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, styles.cover, { opacity: op }]} accessibilityLabel={`${title || 'Oyun'} yükleniyor`} accessibilityLiveRegion="polite">
+    <Animated.View pointerEvents={visible ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, styles.cover, { opacity: op }]} accessibilityLabel={t('{title} yükleniyor', { title: title || t('Oyun') })} accessibilityLiveRegion="polite">
       <T v="caption" style={styles.coverEyebrow}>SERENITY ARCADE</T>
-      <T v="title" style={styles.coverTitle} numberOfLines={2}>{title || 'Oyun'}</T>
+      <T v="title" style={styles.coverTitle} numberOfLines={2}>{title || t('Oyun')}</T>
       <Ornament light style={{ marginVertical: space.md }} />
       <ActivityIndicator color={colors.gilt} />
     </Animated.View>
@@ -101,16 +102,16 @@ export default function GameScreen() {
     try {
       const r = await submitScore(id, n);
       if (r?.code === 'queued') {
-        toast.info('Skorun kaydedildi', 'Bağlantı gelince liderlik tablosuna işlenecek.');
+        toast.info(t('Skorun kaydedildi'), t('Bağlantı gelince liderlik tablosuna işlenecek.'));
       } else if (r?.ok) {
-        if (r.improved) toast.success('Yeni ay rekorun!', r.rank ? `Bu ay ${r.rank}. sıradasın.` : 'Skorun tabloya işlendi.');
+        if (r.improved) toast.success(t('Yeni ay rekorun!'), r.rank ? t('Bu ay {rank}. sıradasın.', { rank: r.rank }) : t('Skorun tabloya işlendi.'));
       } else if (r?.code === 'rate_limited') {
-        toast.info('Biraz mola', 'Kısa sürede çok fazla skor gönderildi. Birazdan tekrar oyna.');
+        toast.info(t('Biraz mola'), t('Kısa sürede çok fazla skor gönderildi. Birazdan tekrar oyna.'));
       } else if (r?.code === 'invalid_score') {
-        toast.error('Skor kaydedilmedi', 'Bu skor geçerli sayılmadı.');
+        toast.error(t('Skor kaydedilmedi'), t('Bu skor geçerli sayılmadı.'));
       }
     } catch {
-      toast.error('Skor kaydedilemedi', 'İnternet bağlantını kontrol et.');
+      toast.error(t('Skor kaydedilemedi'), t('İnternet bağlantını kontrol et.'));
     }
   };
 
@@ -147,9 +148,9 @@ export default function GameScreen() {
   if (!html) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl, backgroundColor: colors.surfaceInverse }}>
-        <T v="title" accessibilityRole="header" style={{ color: colors.textOnInverse }}>Oyun bulunamadı</T>
-        <T v="footnote" style={{ color: colors.textOnInverseSecondary, marginTop: space.xs, textAlign: 'center' }}>Bu oyun şu an kullanılamıyor.</T>
-        <Button title="Oyunlara dön" variant="inverse" small onPress={() => router.replace('/games')} style={{ marginTop: space.lg }} />
+        <T v="title" accessibilityRole="header" style={{ color: colors.textOnInverse }}>{t('Oyun bulunamadı')}</T>
+        <T v="footnote" style={{ color: colors.textOnInverseSecondary, marginTop: space.xs, textAlign: 'center' }}>{t('Bu oyun şu an kullanılamıyor.')}</T>
+        <Button title={t('Oyunlara dön')} variant="inverse" small onPress={() => router.replace('/games')} style={{ marginTop: space.lg }} />
       </View>
     );
   }

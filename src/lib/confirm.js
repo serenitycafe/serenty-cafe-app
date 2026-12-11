@@ -5,6 +5,7 @@
  *   const ok = await confirm({ title: 'Çıkış yap', message: '…', confirmText: 'Çıkış yap', destructive: true });
  */
 import { create } from 'zustand';
+import { t } from '../i18n';
 
 export const useConfirm = create(() => ({ current: null }));
 
@@ -19,7 +20,7 @@ export function confirm(opts) {
   if (resolver) resolver(false);
   return new Promise((resolve) => {
     resolver = resolve;
-    useConfirm.setState({ current: { id: Date.now(), confirmText: 'Onayla', cancelText: 'Vazgeç', ...opts } });
+    useConfirm.setState({ current: { id: Date.now(), confirmText: t('Onayla'), cancelText: t('Vazgeç'), ...opts } });
   });
 }
 

@@ -9,12 +9,13 @@ import { useLeaderboard } from '../state/AppState';
 import { useCatalog } from '../state/catalog';
 import { Avatar, Button, Chip, EmptyState, Icon, ListGroup, Screen, ScreenHeader, Skeleton, Sticky, T } from '../components/ui';
 import Podium, { RankRow } from '../components/Podium';
+import { LOCALE, t, tp } from '../i18n';
 
-const fmt = (n) => n.toLocaleString('tr-TR');
+const fmt = (n) => n.toLocaleString(LOCALE);
 
 function LoadingBoard() {
   return (
-    <View accessibilityRole="progressbar" accessibilityLabel="Sıralama yükleniyor">
+    <View accessibilityRole="progressbar" accessibilityLabel={t('Sıralama yükleniyor')}>
       <View style={styles.podiumSkel}>
         {[48, 60, 48].map((s, i) => (
           <View key={i} style={{ flex: 1, maxWidth: 140, alignItems: 'center', gap: space.xs }}>
@@ -69,8 +70,8 @@ export default function Leaderboard() {
 
   if (!g) {
     return (
-      <Screen header={<ScreenHeader title="Liderlik tablosu" />}>
-        <EmptyState icon="gamepad-2" title="Oyun bulunamadı" body="Şu an aktif oyun yok." />
+      <Screen header={<ScreenHeader title={t('Liderlik tablosu')} />}>
+        <EmptyState icon="gamepad-2" title={t('Oyun bulunamadı')} body={t('Şu an aktif oyun yok.')} />
       </Screen>
     );
   }
@@ -79,23 +80,23 @@ export default function Leaderboard() {
   const footer = me ? (
     <View style={styles.mine}>
       <Avatar name={me.name} size={40} tone="dark" />
-      <View style={{ flex: 1 }} accessible accessibilityLabel={`Senin sıran ${me.rank}. ${me.rank === 1 ? 'Zirvedesin' : `Birinciye ${fmt(leaderGap)} puan`}`}>
+      <View style={{ flex: 1 }} accessible accessibilityLabel={`${t('Senin sıran {rank}.', { rank: me.rank })} ${me.rank === 1 ? t('Zirvedesin') : t('Birinciye {n} puan', { n: fmt(leaderGap) })}`}>
         <T v="callout" style={{ color: colors.textStrong, fontFamily: fonts.semibold }}>
-          Senin sıran: {me.rank}.
+          {t('Senin sıran: {rank}.', { rank: me.rank })}
         </T>
-        <T v="footnote">{me.rank === 1 ? 'Zirvedesin, yerini koru' : `Birinciye ${fmt(leaderGap)} puan`}</T>
+        <T v="footnote">{me.rank === 1 ? t('Zirvedesin, yerini koru') : t('Birinciye {n} puan', { n: fmt(leaderGap) })}</T>
       </View>
-      <Button title="Oyna" icon="play" small onPress={() => router.push(`/game/${gid}`)} accessibilityLabel={`${g.name} oyna`} />
+      <Button title={t('Oyna')} icon="play" small onPress={() => router.push(`/game/${gid}`)} accessibilityLabel={t('{name} oyna', { name: g.name })} />
     </View>
   ) : (
-    <Button title={`${g.name} oyna, tabloya gir`} icon="play" onPress={() => router.push(`/game/${gid}`)} />
+    <Button title={t('{name} oyna, tabloya gir', { name: g.name })} icon="play" onPress={() => router.push(`/game/${gid}`)} />
   );
 
   return (
     <Screen
-      title="Liderlik tablosu"
-      kicker={`Bu ay · ${daysLeft} gün kaldı`}
-      header={<ScreenHeader title="Liderlik tablosu" subtitle={`Bu ay · ${daysLeft} gün kaldı`} />}
+      title={t('Liderlik tablosu')}
+      kicker={tp(daysLeft, 'Bu ay · {n} gün kaldı', 'This month · {n} day left', 'This month · {n} days left')}
+      header={<ScreenHeader title={t('Liderlik tablosu')} subtitle={tp(daysLeft, 'Bu ay · {n} gün kaldı', 'This month · {n} day left', 'This month · {n} days left')} />}
       footer={footer}
       refreshControl={
         <RefreshControl
@@ -138,9 +139,9 @@ export default function Leaderboard() {
       {loading && !rows.length ? (
         <LoadingBoard />
       ) : error && !rows.length ? (
-        <EmptyState icon="wifi-off" title="Sıralama yüklenemedi" body="İnternet bağlantını kontrol edip tekrar dene." action="Tekrar dene" onAction={() => reload()} />
+        <EmptyState icon="wifi-off" title={t('Sıralama yüklenemedi')} body={t('İnternet bağlantını kontrol edip tekrar dene.')} action={t('Tekrar dene')} onAction={() => reload()} />
       ) : rows.length === 0 ? (
-        <EmptyState icon="trophy" title="Henüz skor yok" body="Bu ay ilk oynayan sen ol, tablonun zirvesine yerleş." action="Oyna" onAction={() => router.push(`/game/${gid}`)} />
+        <EmptyState icon="trophy" title={t('Henüz skor yok')} body={t('Bu ay ilk oynayan sen ol, tablonun zirvesine yerleş.')} action={t('Oyna')} onAction={() => router.push(`/game/${gid}`)} />
       ) : (
         <>
           <View style={styles.podium}>
@@ -155,7 +156,7 @@ export default function Leaderboard() {
             </ListGroup>
           ) : null}
           <T v="footnote" style={styles.note}>
-            Tablo her ayın ilk günü sıfırlanır. Ödül, kazananın Huzur Kartına tanımlanır.
+            {t('Tablo her ayın ilk günü sıfırlanır. Ödül, kazananın Huzur Kartına tanımlanır.')}
           </T>
         </>
       )}

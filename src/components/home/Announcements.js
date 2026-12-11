@@ -10,16 +10,17 @@ import { useLoyaltyItem } from '../../lib/loyaltyItem';
 import { liveAnnouncements, useHomeContentStore } from '../../state/homeContent';
 import { Icon, SectionHeader, T } from '../ui';
 import { withStampGoal } from './HowItWorks';
+import { t } from '../../i18n';
 
 // Panel ikon anahtarı (Koordinat Ionicons adları) → Lucide.
 const ICONS = { cafe: 'coffee', ribbon: 'award', gift: 'gift', star: 'star', megaphone: 'megaphone', sparkles: 'sparkles' };
 
 // bg: kart zemini · icon: ikon kutusu · fg: ikon + başlık (WCAG AA üzerinde).
 const TINTS = [
-  { bg: colors.greenSoft, icon: '#D3E1CE', fg: colors.forest },
-  { bg: colors.goldSoft, icon: '#EADBB9', fg: colors.accentText },
-  { bg: colors.sageSoft, icon: '#DCE5D5', fg: colors.green },
-  { bg: '#F6EFE3', icon: colors.surfaceOat, fg: colors.textEspresso },
+  { bg: colors.greenSoft, icon: 'rgba(147,203,112,0.18)', fg: colors.primary },
+  { bg: colors.goldSoft, icon: 'rgba(255,203,81,0.18)', fg: colors.accentText },
+  { bg: colors.surface, icon: colors.surfaceRaised, fg: colors.tintSage },
+  { bg: colors.tintCoffeeBg, icon: 'rgba(233,172,169,0.2)', fg: colors.blush },
 ];
 
 function Announcements({ stampGoal, freePerCard, style }) {
@@ -38,7 +39,7 @@ function Announcements({ stampGoal, freePerCard, style }) {
 
   return (
     <View style={style}>
-      <SectionHeader serif eyebrow="Kafeden haberler" title="Duyurular" />
+      <SectionHeader serif eyebrow={t('Kafeden haberler')} title={t('Duyurular')} />
       {list.map((a, i) => {
         const tint = TINTS[i % TINTS.length];
         const title = withStampGoal(a.title, stampGoal, freePerCard, item);

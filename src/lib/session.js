@@ -16,6 +16,7 @@ import { rpc, setAuthErrorHandler } from './api';
 import { registerPush, unregisterPush } from './push';
 import { ChunkedSecureStore, isSupabaseConfigured, supabase } from './supabase';
 import { toast } from './toast';
+import { t } from '../i18n';
 
 export const useSession = create(() => ({
   status: 'loading', // loading | signedOut | signedIn
@@ -59,7 +60,7 @@ function subscribe(uid) {
       later();
     })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'feedback_threads', filter: `user_id=eq.${uid}` }, (p) => {
-      if (p.new?.unread_user && !p.old?.unread_user) toast.info('Yeni yanıt', 'Görüşüne Serenity ekibinden yanıt geldi.');
+      if (p.new?.unread_user && !p.old?.unread_user) toast.info(t('Yeni yanıt'), t('Görüşüne Serenity ekibinden yanıt geldi.'));
       emit('feedback_threads', p.new);
       later();
     })

@@ -16,6 +16,7 @@ import { useBirthdayReward } from '../lib/birthday';
 import { fillItem, useLoyaltyItem } from '../lib/loyaltyItem';
 import { useSession } from '../lib/session';
 import { colors, fonts, radius, space } from '../theme';
+import { LOCALE, t, tp } from '../i18n';
 
 export default function HomeSettingsCards() {
   return (
@@ -33,16 +34,16 @@ function TimedCampaignCard() {
   const item = useLoyaltyItem();
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 60_000);
-    return () => clearInterval(t);
+    const iv = setInterval(() => setNow(new Date()), 60_000);
+    return () => clearInterval(iv);
   }, []);
   if (!isCampaignLive(campaign, now)) return null;
   const range = `${hourLabel(Number(campaign.startHour))}–${hourLabel(Number(campaign.endHour))}`;
   // Panel metinlerindeki {urun…} yer tutucuları sadakat ödül ürünüyle doldurulur.
-  const title = fillItem(campaign.title, item) || 'Şu an kampanya var';
-  const text = fillItem(campaign.text, item) || `${range} arası geçerli.`;
+  const title = fillItem(campaign.title, item) || t('Şu an kampanya var');
+  const text = fillItem(campaign.text, item) || t('{range} arası geçerli.', { range });
   return (
-    <View style={[styles.row, styles.campaign]} accessible accessibilityLabel={`${title}. ${text}. ${range} arası.`}>
+    <View style={[styles.row, styles.campaign]} accessible accessibilityLabel={`${title}. ${text}. ${t('{range} arası.', { range })}`}>
       <View style={[styles.badge, { backgroundColor: colors.surface }]}>
         <T v="headline" style={styles.emoji}>{fillItem(campaign.emoji, item) || item.emoji}</T>
       </View>
@@ -63,11 +64,11 @@ function BirthdayCard() {
   const name = b.first_name ? `, ${b.first_name}` : '';
   if (!b.has_reward) {
     return (
-      <View style={[styles.row, styles.birthday]} accessible accessibilityLabel={`İyi ki doğdun${name}. Pastanı aldın, afiyet olsun.`}>
+      <View style={[styles.row, styles.birthday]} accessible accessibilityLabel={t('İyi ki doğdun{name}. Pastanı aldın, afiyet olsun.', { name })}>
         <Icon name="cake" size={20} color={colors.accentText} />
         <View style={{ flex: 1 }}>
-          <T v="subhead">İyi ki doğdun{name}! 🎂</T>
-          <T v="footnote">Pastanı aldın — afiyet olsun!</T>
+          <T v="subhead">{t('İyi ki doğdun{name}! 🎂', { name })}</T>
+          <T v="footnote">{t('Pastanı aldın — afiyet olsun!')}</T>
         </View>
       </View>
     );
@@ -75,14 +76,14 @@ function BirthdayCard() {
   return (
     <PressableScale
       onPress={() => router.push({ pathname: '/scan', params: { mode: 'birthday' } })}
-      accessibilityLabel={`İyi ki doğdun${name}. Doğum günü pastan bizden. Kasadaki QR'ı okutmak için dokun`}
+      accessibilityLabel={t("İyi ki doğdun{name}. Doğum günü pastan bizden. Kasadaki QR'ı okutmak için dokun", { name })}
       scaleTo={0.98}
       style={[styles.row, styles.birthday]}
     >
       <Icon name="cake" size={20} color={colors.accentText} />
       <View style={{ flex: 1 }}>
-        <T v="subhead">İyi ki doğdun{name}! 🎂</T>
-        <T v="footnote">Pastan bizden — kasada QR&apos;ı okut, “Doğum günü ikramı”nı seç. Yalnız bugün geçerli.</T>
+        <T v="subhead">{t('İyi ki doğdun{name}! 🎂', { name })}</T>
+        <T v="footnote">{t("Pastan bizden — kasada QR'ı okut, “Doğum günü ikramı”nı seç. Yalnız bugün geçerli.")}</T>
       </View>
       <Icon name="chevron-right" size={18} color={colors.accentText} />
     </PressableScale>
@@ -91,7 +92,7 @@ function BirthdayCard() {
 
 const timeOf = (iso) => {
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
 };
 
 // Son N dakikada kasada QR okutanlar "mekânda" sayılır (N panelden). Adlar maskeli gelir.
@@ -124,10 +125,10 @@ function PresenceCard() {
   const others = Math.max(0, count - (me?.active ? 1 : 0));
   const title = me?.active
     ? others > 0
-      ? `Mekândasın · seninle birlikte ${count} kişi`
-      : 'Mekândasın'
-    : `Şu an mekânda ${count} kişi var`;
-  const sub = me?.active && me?.expires_at ? `Listede ${timeOf(me.expires_at)}'e kadar görünürsün` : 'Kasada QR okutanlar burada görünür';
+      ? tp(count, 'Mekândasın · seninle birlikte {n} kişi', "You're here · {n} person including you", "You're here · {n} people including you")
+      : t('Mekândasın')
+    : tp(count, 'Şu an mekânda {n} kişi var', '{n} person here right now', '{n} people here right now');
+  const sub = me?.active && me?.expires_at ? t("Listede {time}'e kadar görünürsün", { time: timeOf(me.expires_at) }) : t('Kasada QR okutanlar burada görünür');
 
   return (
     <PressableScale onPress={toggle} accessibilityLabel={`${title}. ${sub}`} accessibilityState={{ expanded: open }} scaleTo={0.99} style={[styles.row, styles.presence, open && { flexWrap: 'wrap' }]}>
@@ -142,7 +143,7 @@ function PresenceCard() {
           {(people || []).slice(0, 30).map((p, i) => (
             <View key={i} style={[styles.person, p.is_me && styles.personMe]}>
               <T v="caption" style={{ color: p.is_me ? colors.textOnPrimary : colors.text }}>
-                {p.is_me ? 'Sen' : p.initials}
+                {p.is_me ? t('Sen') : p.initials}
               </T>
             </View>
           ))}

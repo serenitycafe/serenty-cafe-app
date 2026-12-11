@@ -9,6 +9,7 @@ import { Image, StyleSheet, Text, View } from 'react-native';
 import { fillItem, getLoyaltyItem, useLoyaltyItem } from '../../lib/loyaltyItem';
 import { colors, fonts, radius, space } from '../../theme';
 import { Icon } from '../ui';
+import { t, upper } from '../../i18n';
 
 const ART = [
   require('../../../assets/how-it-works/step-1.webp'),
@@ -20,13 +21,13 @@ const ARROW_GAP = 14;
 const FONT_SCALE = 1.15;
 
 export const DEFAULT_HOW_IT_WORKS = {
-  eyebrow: 'Kolay ve keyifli',
-  title: 'Huzur Kartı Nasıl Çalışır?',
-  subtitle: 'Daha fazla {urun}, daha fazla ödül. Sadece 3 adımda hemen başla.',
+  eyebrow: t('Kolay ve keyifli'),
+  title: t('Huzur Kartı Nasıl Çalışır?'),
+  subtitle: t('Daha fazla {urun}, daha fazla ödül. Sadece 3 adımda hemen başla.'),
   steps: [
-    { title: 'Kasadaki QR kodu okut', text: 'Ödemeden önce kasadaki QR kodu uygulamayla okut, yaprağını al.' },
-    { title: 'Her {urun.loc} bir yaprak kazan', text: 'Her alışverişte yaprak biriktir, seviyeni yükselt.' },
-    { title: '{damga} yaprak, {bedava} {urun} bedava!', text: '{damga} yaprak biriktirdiğinde {bedava} {urun.poss2} bizden.' },
+    { title: t('Kasadaki QR kodu okut'), text: t('Ödemeden önce kasadaki QR kodu uygulamayla okut, yaprağını al.') },
+    { title: t('Her {urun.loc} bir yaprak kazan'), text: t('Her alışverişte yaprak biriktir, seviyeni yükselt.') },
+    { title: t('{damga} yaprak, {bedava} {urun} bedava!'), text: t('{damga} yaprak biriktirdiğinde {bedava} {urun.poss2} bizden.') },
   ],
 };
 
@@ -41,10 +42,9 @@ export function withStampGoal(text, goal, free, item = getLoyaltyItem()) {
     .replace(/\{bedava\}/gi, String(f));
 }
 
-const trUpper = (s) => s.replace(/i/g, 'İ').replace(/ı/g, 'I').toUpperCase();
 // Başlığın "Nasıl Çalışır?" kısmı vurgulu; kalıp yoksa tamamı tek renk.
 function splitTitle(title) {
-  const i = title.search(/nasıl\s+çalışır/i);
+  const i = title.search(/nasıl\s+çalışır|how\s+it\s+works/i);
   return i > 0 ? [title.slice(0, i), title.slice(i)] : [title, ''];
 }
 
@@ -71,7 +71,7 @@ function HowItWorks({ config, stampGoal, freePerCard, width, style }) {
       accessibilityLabel={`${lead}${accent}. ${goal(subtitle) || ''} ${steps.map((s, i) => `${i + 1}. ${goal(s.title)}. ${goal(s.text) || ''}`).join(' ')}`}
     >
       <View style={{ paddingHorizontal: space.xxs }}>
-        {eyebrow ? <Text maxFontSizeMultiplier={FONT_SCALE} style={styles.eyebrow}>{trUpper(goal(eyebrow))}</Text> : null}
+        {eyebrow ? <Text maxFontSizeMultiplier={FONT_SCALE} style={styles.eyebrow}>{upper(goal(eyebrow))}</Text> : null}
         <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} maxFontSizeMultiplier={FONT_SCALE} style={styles.title}>
           {lead}
           {accent ? <Text style={{ color: colors.accentText }}>{accent}</Text> : null}
@@ -111,16 +111,16 @@ export default memo(HowItWorks);
 
 const BADGES = [
   { bg: colors.goldSoft, fg: colors.accentText },
-  { bg: colors.forest, fg: colors.white },
-  { bg: colors.accent, fg: colors.white },
+  { bg: colors.primary, fg: colors.textOnPrimary },
+  { bg: colors.accent, fg: colors.textOnPrimary },
 ];
 
 const styles = StyleSheet.create({
-  panel: { backgroundColor: '#FCFAF4', borderRadius: radius.xl, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, paddingHorizontal: space.sm, paddingTop: space.lg, paddingBottom: space.sm },
+  panel: { backgroundColor: colors.surfaceOat, borderRadius: radius.xl, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, paddingHorizontal: space.sm, paddingTop: space.lg, paddingBottom: space.sm },
   eyebrow: { fontFamily: fonts.bold, fontSize: 11, lineHeight: 14, letterSpacing: 2, color: colors.accentText },
   title: { marginTop: space.xxs, fontFamily: fonts.serif, fontSize: 23, lineHeight: 30, letterSpacing: -0.4, color: colors.textStrong },
   subtitle: { marginTop: 2, fontFamily: fonts.medium, fontSize: 13, lineHeight: 18, color: colors.textSecondary },
-  card: { flex: 1, backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, paddingHorizontal: 6, paddingTop: 6, paddingBottom: space.sm, alignItems: 'center' },
+  card: { flex: 1, backgroundColor: colors.surfaceRaised, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, paddingHorizontal: 6, paddingTop: 6, paddingBottom: space.sm, alignItems: 'center' },
   badge: { position: 'absolute', top: 6, left: 6, width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   badgeText: { fontFamily: fonts.bold, fontSize: 11, lineHeight: 14 },
   stepTitle: { marginTop: space.xxs, textAlign: 'center', fontFamily: fonts.bold, fontSize: 12, lineHeight: 15, letterSpacing: -0.2, color: colors.textStrong },

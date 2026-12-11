@@ -6,8 +6,9 @@
  * birlikte gelir (ağ gerekmez, ilk açılışta da anında görünür).
  *
  * Günlük içerik: her kart için kısa aşk / iş / öneri satırı ve günün olumlaması. Yapay zekâ çağırmaz,
- * hak harcamaz: "Günün Kartı" her gün ücretsiz ve anında açılır.
+ * hak harcamaz: "Günün Kartı" her gün ücretsiz ve anında açılır. İngilizce metinler DAILY_TEXT_EN'de (etkin dile göre).
  */
+import { isEN } from '../i18n';
 
 export const TAROT_IMAGES = {
   fool: require('../../assets/tarot/fool.webp'),
@@ -40,7 +41,7 @@ export const TAROT_RATIO = 1.72;
 export const tarotImage = (key) => TAROT_IMAGES[key] || null;
 
 // Günün Kartı içerikleri: love (aşk), work (iş & para), advice (günün tavsiyesi), affirmation (olumlama)
-export const DAILY_TEXT = {
+const DAILY_TEXT_TR = {
   fool: {
     love: 'Kalbin bugün hafif; plansız bir sohbet, beklemediğin bir kapıyı aralayabilir.',
     work: 'Yeni bir fikri denemek için mükemmeli bekleme; küçük bir ilk adım yeter.',
@@ -174,3 +175,140 @@ export const DAILY_TEXT = {
     affirmation: 'Tamamım, yeterliyim ve hayat bana gülümsüyor.',
   },
 };
+
+const DAILY_TEXT_EN = {
+  fool: {
+    love: 'Your heart feels light today; an unplanned chat could open a door you never expected.',
+    work: 'Don’t wait for perfect to try a new idea; one small first step is enough.',
+    advice: 'Today, ask “what if it works?” instead of “what if it doesn’t?”',
+    affirmation: 'I am open to new beginnings; the path appears as I walk it.',
+  },
+  magician: {
+    love: 'When you say clearly what you want, the other person hears you better.',
+    work: 'Everything you have is enough; gather your scattered tasks around a single goal.',
+    advice: 'Write your intention in one sentence and come back to it once during the day.',
+    affirmation: 'I already have everything I need to build the life I want.',
+  },
+  'high-priestess': {
+    love: 'You sense what’s left unsaid; don’t rush, your intuition is in the right place.',
+    work: 'Gather information today; the decision can wait another day.',
+    advice: 'Give yourself ten minutes of silence; the answer will come from there.',
+    affirmation: 'I trust my inner voice; it has never led me astray.',
+  },
+  empress: {
+    love: 'Let yourself receive as much tenderness as you give.',
+    work: 'Something you’ve nurtured is starting to bear fruit; your patience is paying off.',
+    advice: 'Treat yourself: a favourite coffee, a lovely song, a little sunshine.',
+    affirmation: 'Abundance and beauty flow easily into my life.',
+  },
+  emperor: {
+    love: 'Draw your boundaries gently but clearly; love grows where there is trust.',
+    work: 'Today is for creating order: make a list and own your calendar.',
+    advice: 'Make the one decision you keep putting off, today.',
+    affirmation: 'I am in charge of my life; I trust my decisions.',
+  },
+  hierophant: {
+    love: 'Your bond with someone who shares your values is deepening.',
+    work: 'Advice from someone experienced will shorten your path today.',
+    advice: 'Restart a small ritual that does you good, today.',
+    affirmation: 'I am open to learning; I grow a little wiser every day.',
+  },
+  lovers: {
+    love: 'Your heart and mind are saying the same thing; savour the harmony.',
+    work: 'Torn between two options? Choose the one that excites you more.',
+    advice: 'Tell someone today how much they mean to you.',
+    affirmation: 'I am ready to give love and to receive it.',
+  },
+  chariot: {
+    love: 'You know what you want; stay decisive, indecision only wears you down.',
+    work: 'The wind is at your back; lock onto your goal and keep moving.',
+    advice: 'Switch off one distraction today and focus.',
+    affirmation: 'I move towards my goal with confident steps.',
+  },
+  strength: {
+    love: 'Softness isn’t weakness; your calm softens those around you too.',
+    work: 'You have the strength to handle a tough conversation with a smile.',
+    advice: 'Be kind to yourself today; let your inner voice speak gently too.',
+    affirmation: 'My strength comes from my calm and my compassion.',
+  },
+  hermit: {
+    love: 'Turning inwards for a while doesn’t weaken your bond; it refreshes it.',
+    work: 'Step away from the noise; your best idea will come in the quiet.',
+    advice: 'Take a phone-free walk or a solo coffee break today.',
+    affirmation: 'Time alone with myself does me good.',
+  },
+  'wheel-of-fortune': {
+    love: 'An unexpected message or encounter may come your way.',
+    work: 'Luck is knocking; be ready and don’t let the chance slip by.',
+    advice: 'Don’t resist change; the wheel is turning in your favour.',
+    affirmation: 'I trust the flow of life; good things are on their way.',
+  },
+  justice: {
+    love: 'A balanced relationship needs both voices heard; don’t forget your own.',
+    work: 'A good day to stand up for what you’re owed; the facts and figures are on your side.',
+    advice: 'Keep every promise you make today, however small.',
+    affirmation: 'Everything I deserve comes to me fairly.',
+  },
+  'hanged-man': {
+    love: 'Looking at things from another angle will soften your frustration.',
+    work: 'Waiting isn’t losing; this time, timing is your friend.',
+    advice: 'Let go of something you’ve been trying to control and go with the flow.',
+    affirmation: 'When I surrender, the right path reveals itself.',
+  },
+  death: {
+    love: 'As one chapter closes, room opens for a new one; don’t cling to the past.',
+    work: 'Time to let go of a habit that no longer serves you.',
+    advice: 'Clear out something today: your wardrobe, your phone or your mind.',
+    affirmation: 'Endings bring me new beginnings.',
+  },
+  temperance: {
+    love: 'When you find the middle ground, peace settles into your relationship.',
+    work: 'Don’t rush; work that moves at a steady pace lasts.',
+    advice: 'Drink plenty of water today, slow your breath and find your rhythm.',
+    affirmation: 'I find balance in every area of my life.',
+  },
+  devil: {
+    love: 'Notice any attachment that drains you; awareness is the first freedom.',
+    work: 'Watch out for needless spending and “just one more”s.',
+    advice: 'Say “no” today to a small habit that holds you captive.',
+    affirmation: 'I free myself from everything that holds me back.',
+  },
+  tower: {
+    love: 'A sudden honest moment may shake things up, but it will bring relief.',
+    work: 'Plans may change; stay flexible, the new ones will be sturdier.',
+    advice: 'Smile at the unexpected today; what falls away makes room.',
+    affirmation: 'I don’t fear change; every shake-up makes me stronger.',
+  },
+  star: {
+    love: 'There’s a hopeful energy around you; open your heart to healing.',
+    work: 'Inspiration is coming for your dream project; jot it down.',
+    advice: 'Look up at the sky this evening and make a wish.',
+    affirmation: 'The universe supports me; my hope grows every day.',
+  },
+  moon: {
+    love: 'Not everything is as it seems; ask before you assume.',
+    work: 'Trust your instincts in uncertain times, but double-check the paperwork.',
+    advice: 'Pay attention to your dreams; write down what you remember when you wake.',
+    affirmation: 'Even in uncertainty, my intuition shows me the way.',
+  },
+  sun: {
+    love: 'A warm, joyful, radiant day; show your love without holding back.',
+    work: 'Your success is being noticed; own your hard work.',
+    advice: 'Find a small reason to celebrate yourself today.',
+    affirmation: 'My light is shining; my joy spreads to everyone around me.',
+  },
+  judgement: {
+    love: 'An old matter is coming to a close; you’re ready to forgive yourself.',
+    work: 'Listen to your inner calling; return to the goal you keep postponing.',
+    advice: 'Ask yourself today: “What do I truly want?”',
+    affirmation: 'I embrace my past and awaken to my new self.',
+  },
+  world: {
+    love: 'A cycle is completing; there’s a peaceful sense of wholeness within.',
+    work: 'You’re reaping the rewards of your efforts; congratulations, you’ve earned it.',
+    advice: 'List what you’ve completed today and be proud of yourself.',
+    affirmation: 'I am whole, I am enough, and life is smiling at me.',
+  },
+};
+
+export const DAILY_TEXT = isEN ? DAILY_TEXT_EN : DAILY_TEXT_TR;

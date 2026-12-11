@@ -4,6 +4,7 @@ import { colors, elevation, radius, space } from '../theme';
 import { useCatalogStore } from '../state/catalog';
 import { useLoyaltyItem } from '../lib/loyaltyItem';
 import { Button, Icon, T } from './ui';
+import { t, tp } from '../i18n';
 
 const ND = Platform.OS !== 'web';
 
@@ -62,12 +63,12 @@ export default function Celebrate({ visible, kind, stamps, added = 1, onClose, t
   const max = useCatalogStore((c) => c.stampGoal) || 8;
   const item = useLoyaltyItem();
   const base = {
-    stamp: { icon: 'leaf', title: `+${added} yaprak`, text: `Kartında ${stamps}/${max} yaprak var. ${Math.max(0, max - stamps)} ${item.name} sonra bir ${item.name} bizden.` },
-    full: { icon: 'gift', title: 'Kartın doldu', text: `Ücretsiz ${item.poss2} hesabına tanımlandı. Bir sonraki siparişinde kullanabilirsin.` },
-    redeem: { icon: 'coffee', title: 'Afiyet olsun', text: `Ücretsiz ${item.poss2} kullanıldı. Bu ikram Serenity'den sana.` },
-    gift: { icon: 'hand-heart', title: 'Hediye gönderildi', text: `Arkadaşın ücretsiz ${item.name} hediyesini bir sonraki ziyaretinde kullanabilir.` },
-    coupon: { icon: 'ticket-percent', title: 'İndirimin uygulandı', text: 'Çark kuponun hesabına işlendi. Afiyet olsun!' },
-    birthday: { icon: 'cake', title: 'İyi ki doğdun!', text: 'Pastan bizden, afiyet olsun. Doğum gününü Serenity’de kutladığın için teşekkür ederiz.' },
+    stamp: { icon: 'leaf', title: tp(added, '+{n} yaprak', '+{n} leaf', '+{n} leaves'), text: t('Kartında {stamps}/{max} yaprak var. {left} {name} sonra bir {name} bizden.', { stamps, max, left: Math.max(0, max - stamps), name: item.name, items: Math.max(0, max - stamps) === 1 ? item.name : item.plural }) },
+    full: { icon: 'gift', title: t('Kartın doldu'), text: t('Ücretsiz {poss2} hesabına tanımlandı. Bir sonraki siparişinde kullanabilirsin.', { poss2: item.poss2 }) },
+    redeem: { icon: 'coffee', title: t('Afiyet olsun'), text: t("Ücretsiz {poss2} kullanıldı. Bu ikram Serenity'den sana.", { poss2: item.poss2 }) },
+    gift: { icon: 'hand-heart', title: t('Hediye gönderildi'), text: t('Arkadaşın ücretsiz {name} hediyesini bir sonraki ziyaretinde kullanabilir.', { name: item.name }) },
+    coupon: { icon: 'ticket-percent', title: t('İndirimin uygulandı'), text: t('Çark kuponun hesabına işlendi. Afiyet olsun!') },
+    birthday: { icon: 'cake', title: t('İyi ki doğdun!'), text: t('Pastan bizden, afiyet olsun. Doğum gününü Serenity’de kutladığın için teşekkür ederiz.') },
   }[kind || 'stamp'] || { icon: 'check', title: '', text: '' };
   const content = { ...base, title: title || base.title, text: text || base.text };
   useEffect(() => {
@@ -106,14 +107,14 @@ export default function Celebrate({ visible, kind, stamps, added = 1, onClose, t
             ))}
           </View>
         ) : null}
-        <Button title="Tamam" onPress={onClose} style={{ alignSelf: 'stretch', marginTop: space.xl }} />
+        <Button title={t('Tamam')} onPress={onClose} style={{ alignSelf: 'stretch', marginTop: space.xl }} />
       </Animated.View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  back: { ...StyleSheet.absoluteFillObject, zIndex: 50, elevation: 50, backgroundColor: colors.overlay, alignItems: 'center', justifyContent: 'center' },
+  back: { ...StyleSheet.absoluteFill, zIndex: 50, elevation: 50, backgroundColor: colors.overlay, alignItems: 'center', justifyContent: 'center' },
   card: { backgroundColor: colors.surface, borderRadius: radius.xl, padding: space.xl, alignItems: 'center', ...elevation.float },
   icon: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
   text: { color: colors.textSecondary, textAlign: 'center', marginTop: space.xs },
