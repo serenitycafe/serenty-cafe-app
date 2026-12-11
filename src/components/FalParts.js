@@ -5,10 +5,11 @@ import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Image, Platform, Share, StyleSheet, Switch as RNSwitch, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useKeepAwake } from 'expo-keep-awake';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { colors, elevation, fonts, gradients, radius, space } from '../theme';
-import { DEFAULT_PERSONA, FOCUS_OPTIONS, useFalStatus } from '../lib/fal';
+import { DEFAULT_PERSONA, FAL_WAIT_MS, FOCUS_OPTIONS, useFalStatus } from '../lib/fal';
 import { TAROT_RATIO, tarotImage } from '../lib/tarotDeck';
 import { cardOfDay, moonPhase, useDailyRitual, useRitualStore, zodiacOf } from '../lib/dailyRitual';
 import { toast } from '../lib/toast';
@@ -310,17 +311,36 @@ export function Stars({ value = 3, size = 14, color = colors.accent }) {
   );
 }
 
-const STEPS = {
-  coffee: [t('Fincanın soğuyor…'), t('Telveler yerine oturuyor…'), t('Semboller beliriyor…'), t('Hikâyen yazılıyor…')],
-  tarot: [t('Kartlar karıştırılıyor…'), t('Açılım hazırlanıyor…'), t('Kartlar konuşuyor…'), t('Hikâyen yazılıyor…')],
+// Geri sayım boyunca gösterilen durumlar: [başlangıç oranı, metin]. Son durum ("Falın hazır!") yalnız yorum gelince.
+const PHASES = {
+  coffee: [
+    [0, t('Fincanına bakılıyor…')],
+    [0.35, t('Fincanındaki semboller yorumlanıyor…')],
+    [0.7, t('Fal yorumun hazırlanıyor…')],
+  ],
+  tarot: [
+    [0, t('Kartların açılıyor…')],
+    [0.35, t('Kartlarındaki semboller yorumlanıyor…')],
+    [0.7, t('Fal yorumun hazırlanıyor…')],
+  ],
 };
 
-/** Yorum beklenirken: nefes alan halka + dönen adımlar. */
-export function FalAnalyzing({ type = 'coffee', persona }) {
+const mmss = (ms) => {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
+
+/**
+ * Yorum beklenirken: nefes alan halka + geri sayım + durum metni. readyAt: geri sayımın bittiği an (ms),
+ * ready: yorum geldi ve süre doldu → "Falın hazır!". Bekleme boyunca ekran kapanmaz.
+ */
+export function FalAnalyzing({ type = 'coffee', persona, readyAt, ready = false }) {
+  useKeepAwake();
   const pulse = useRef(new Animated.Value(0)).current;
   const spin = useRef(new Animated.Value(0)).current;
-  const [step, setStep] = useState(0);
-  const steps = STEPS[type] || STEPS.coffee;
+  const [now, setNow] = useState(Date.now());
+  const [startedAt] = useState(Date.now());
+  const phases = PHASES[type] || PHASES.coffee;
   useEffect(() => {
     const loop = Animated.loop(
       Animated.sequence([
@@ -331,14 +351,22 @@ export function FalAnalyzing({ type = 'coffee', persona }) {
     const rot = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 16000, easing: Easing.linear, useNativeDriver: ND }));
     loop.start();
     rot.start();
-    const id = setInterval(() => setStep((s) => Math.min(s + 1, steps.length - 1)), 4500);
-    AccessibilityInfo.announceForAccessibility?.(t('Falın hazırlanıyor, bu biraz sürebilir.'));
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    AccessibilityInfo.announceForAccessibility?.(t('Falın hazırlanıyor. Yaklaşık {n} dakika sürecek.', { n: Math.round(FAL_WAIT_MS / 60000) }));
     return () => {
       loop.stop();
       rot.stop();
       clearInterval(id);
     };
-  }, [pulse, spin, steps.length]);
+  }, [pulse, spin]);
+  useEffect(() => {
+    if (ready) AccessibilityInfo.announceForAccessibility?.(t('Falın hazır!'));
+  }, [ready]);
+  const end = readyAt || startedAt + FAL_WAIT_MS;
+  const total = Math.max(1, end - startedAt);
+  const left = Math.max(0, end - now);
+  const frac = ready ? 1 : Math.min(1, (now - startedAt) / total);
+  const label = ready ? t('Falın hazır!') : [...phases].reverse().find(([at]) => frac >= at)[1];
   const name = persona?.name || DEFAULT_PERSONA.name;
   return (
     <View style={styles.anWrap} accessibilityLiveRegion="polite">
@@ -360,9 +388,18 @@ export function FalAnalyzing({ type = 'coffee', persona }) {
         </View>
       </View>
       <T v="overline" style={{ color: colors.accentOnInverse, marginTop: space.xxl }}>{t('{name} bakıyor', { name })}</T>
-      <T v="title" style={styles.anTitle}>{steps[step]}</T>
-      <T v="footnote" style={{ color: colors.textOnInverseSecondary, textAlign: 'center', marginTop: space.xs, maxWidth: 280 }}>
-        {t('Bu birkaç saniye sürebilir. Ekrandan ayrılma.')}
+      <T v="title" style={styles.anTitle}>{label}</T>
+      <Text
+        style={styles.anCount}
+        accessibilityLabel={ready ? t('Falın hazır!') : t('Kalan süre {t}', { t: mmss(left) })}
+      >
+        {ready ? '0:00' : mmss(left)}
+      </Text>
+      <View style={styles.anBar}>
+        <View style={[styles.anBarFill, { width: `${Math.round(frac * 100)}%` }]} />
+      </View>
+      <T v="footnote" style={{ color: colors.textOnInverseSecondary, textAlign: 'center', marginTop: space.md, maxWidth: 280 }}>
+        {ready ? t('Falın açılıyor…') : t('Ekrandan ayrılma; falın hazır olunca kendiliğinden açılacak.')}
       </T>
     </View>
   );
@@ -473,6 +510,9 @@ const styles = StyleSheet.create({
   anStar: { width: 8, height: 8, borderRadius: 4, marginTop: -4, backgroundColor: colors.accentOnInverse, boxShadow: '0px 0px 10px rgba(227,203,154,0.9)' },
   anCore: { width: 116, height: 116, borderRadius: 58, backgroundColor: 'rgba(247,243,234,0.08)', alignItems: 'center', justifyContent: 'center' },
   anTitle: { color: colors.textOnInverse, textAlign: 'center', marginTop: space.xs },
+  anCount: { color: colors.textOnInverse, fontFamily: fonts.serif, fontSize: 44, lineHeight: 52, marginTop: space.lg, fontVariant: ['tabular-nums'] },
+  anBar: { width: 220, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.14)', marginTop: space.sm, overflow: 'hidden' },
+  anBarFill: { height: '100%', borderRadius: 2, backgroundColor: colors.accentOnInverse },
 
   // giriş
   promo: { flexDirection: 'row', alignItems: 'center', gap: space.md, borderRadius: radius.xl, padding: space.md, paddingLeft: space.lg, overflow: 'hidden' },

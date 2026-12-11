@@ -150,7 +150,23 @@ export const FOCUS_OPTIONS = [
   { key: 'general', label: t('Genel'), icon: 'sparkles' },
 ];
 
-export async function analyzeFal({ falType, cards, prefs, focus }) {
+/** Falcı "bakıyormuş" hissi: yorum erken gelse de bu süre (geri sayım) dolmadan açılmaz. Hatalar beklemez. */
+export const FAL_WAIT_MS = 6 * 60 * 1000;
+
+/** Duvar saatine göre bekler: uygulama arka plana atılıp dönülse de readyAt'te biter (setTimeout askıya alınabilir). */
+export function waitUntil(readyAt) {
+  if (!readyAt || Date.now() >= readyAt) return Promise.resolve();
+  return new Promise((resolve) => {
+    const id = setInterval(() => {
+      if (Date.now() >= readyAt) {
+        clearInterval(id);
+        resolve();
+      }
+    }, 500);
+  });
+}
+
+export async function analyzeFal({ falType, cards, prefs, focus, readyAt }) {
   if (!isSupabaseConfigured) throw new ApiError('not_configured', MESSAGES.not_configured);
   const call = supabase.functions.invoke('fal-analyze', { body: { falType, cards: cards || undefined, prefs: prefs || undefined, focus: focus || undefined, lang: LANG } });
   let timer;
@@ -173,6 +189,8 @@ export async function analyzeFal({ falType, cards, prefs, focus }) {
       throw new ApiError('server', body?.message || MESSAGES.server);
     }
     if (!data?.ok || !data.reading) throw new ApiError(data?.code || 'server', FAL_ERRORS[data?.code] || data?.message || MESSAGES.server);
+    clearTimeout(timer);
+    await waitUntil(readyAt);
     return data.reading;
   } catch (e) {
     throw e instanceof ApiError ? e : toApiError(e);

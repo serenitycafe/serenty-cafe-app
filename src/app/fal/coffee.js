@@ -10,7 +10,7 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors, fonts, gradients, radius, space } from '../../theme';
-import { DEFAULT_PERSONA, analyzeFal, loadFalPrefs, useFalStatus } from '../../lib/fal';
+import { DEFAULT_PERSONA, FAL_WAIT_MS, analyzeFal, loadFalPrefs, useFalStatus } from '../../lib/fal';
 import { useRitualStore } from '../../lib/dailyRitual';
 import { errorMessage } from '../../lib/api';
 import { toast } from '../../lib/toast';
@@ -33,6 +33,8 @@ export default function CoffeeFal() {
   const [permission, requestPermission] = useCameraPermissions();
   const [step, setStep] = useState('intro'); // intro | camera | preview | analyzing
   const [photo, setPhoto] = useState(null);
+  const [readyAt, setReadyAt] = useState(0);
+  const [ready, setReady] = useState(false);
   const [shooting, setShooting] = useState(false);
   const cam = useRef(null);
   const focus = useRitualStore((s) => s.focus);
@@ -66,11 +68,16 @@ export default function CoffeeFal() {
   }
 
   async function read() {
+    const until = Date.now() + FAL_WAIT_MS;
+    setReadyAt(until);
+    setReady(false);
     setStep('analyzing');
     try {
       const prefs = await loadFalPrefs();
-      const reading = await analyzeFal({ falType: 'coffee', prefs, focus });
+      const reading = await analyzeFal({ falType: 'coffee', prefs, focus, readyAt: until });
       haptic('success');
+      setReady(true);
+      await new Promise((r) => setTimeout(r, 1400));
       router.replace(`/fal/${reading.id}`);
     } catch (e) {
       toast.error(t('Falına bakılamadı'), errorMessage(e));
@@ -84,7 +91,7 @@ export default function CoffeeFal() {
         <ScreenStatusBar style="light" />
         <LinearGradient colors={gradients.espresso} style={StyleSheet.absoluteFill} />
         <Stars3 />
-        <FalAnalyzing type="coffee" persona={persona} />
+        <FalAnalyzing type="coffee" persona={persona} readyAt={readyAt} ready={ready} />
       </View>
     );
   }

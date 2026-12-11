@@ -8,7 +8,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors, gradients, space } from '../../theme';
-import { DEFAULT_PERSONA, TAROT_POSITIONS, analyzeFal, loadFalPrefs, shuffledDeck, useFalStatus } from '../../lib/fal';
+import { DEFAULT_PERSONA, FAL_WAIT_MS, TAROT_POSITIONS, analyzeFal, loadFalPrefs, shuffledDeck, useFalStatus } from '../../lib/fal';
 import { TAROT_RATIO } from '../../lib/tarotDeck';
 import { useRitualStore } from '../../lib/dailyRitual';
 import { errorMessage } from '../../lib/api';
@@ -25,6 +25,8 @@ export default function TarotFal() {
   const [deck, setDeck] = useState(shuffledDeck);
   const [picked, setPicked] = useState([]); // kart key'leri, seçim sırasıyla
   const [analyzing, setAnalyzing] = useState(false);
+  const [readyAt, setReadyAt] = useState(0);
+  const [ready, setReady] = useState(false);
   const focus = useRitualStore((s) => s.focus);
 
   const inner = Math.min(width, 600) - space.lg * 2;
@@ -52,12 +54,17 @@ export default function TarotFal() {
   }
 
   async function read() {
+    const until = Date.now() + FAL_WAIT_MS;
+    setReadyAt(until);
+    setReady(false);
     setAnalyzing(true);
     try {
       const prefs = await loadFalPrefs();
       const cards = chosen.map((c, i) => ({ position: TAROT_POSITIONS[i].trLabel, name: c.trName, meaning: c.trMeaning, key: c.key }));
-      const reading = await analyzeFal({ falType: 'tarot', cards, prefs, focus });
+      const reading = await analyzeFal({ falType: 'tarot', cards, prefs, focus, readyAt: until });
       haptic('success');
+      setReady(true);
+      await new Promise((r) => setTimeout(r, 1400));
       router.replace(`/fal/${reading.id}`);
     } catch (e) {
       toast.error(t('Kartların yorumlanamadı'), errorMessage(e));
@@ -71,7 +78,7 @@ export default function TarotFal() {
         <ScreenStatusBar style="light" />
         <LinearGradient colors={gradients.mystic} style={StyleSheet.absoluteFill} />
         <Stars3 density="high" />
-        <FalAnalyzing type="tarot" persona={persona} />
+        <FalAnalyzing type="tarot" persona={persona} readyAt={readyAt} ready={ready} />
       </View>
     );
   }
