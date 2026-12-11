@@ -14,6 +14,7 @@ import { installCrashReporting } from '../lib/health/telemetry';
 import { enqueueMetric } from '../lib/health/crashLog';
 import { useScreenTracking } from '../lib/health/useScreenTracking';
 import Toast from '../components/Toast';
+import ConfirmHost from '../components/ConfirmHost';
 import SplashOverlay from '../components/SplashOverlay';
 import { useOtaUpdates } from '../lib/ota';
 import { configureNotifications } from '../lib/notify';
@@ -190,6 +191,7 @@ export default function RootLayout() {
         <Stack.Screen name="legal/[slug]" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       </Stack>
       <Toast />
+      <ConfirmHost />
       {/* Panelden yönetilen açılış görseli (Ayarlar → Açılış & Karşılama) */}
       <SplashOverlay />
     </SafeAreaProvider>

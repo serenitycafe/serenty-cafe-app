@@ -56,7 +56,7 @@ export default function EditProfile() {
   };
 
   return (
-    <Screen keyboard header={<ScreenHeader title="Profil bilgileri" />} footer={<Button title="Kaydet" onPress={submit} loading={busy} />}>
+    <Screen keyboard title="Profil bilgileri" kicker="Seni tanıyalım" header={<ScreenHeader title="Profil bilgileri" />} footer={<Button title="Kaydet" onPress={submit} loading={busy} />}>
       <View style={styles.row}>
         <TextField label="Ad" value={first} onChangeText={setFirst} autoComplete="given-name" textContentType="givenName" maxLength={40} error={first ? nameError : ''} style={{ flex: 1 }} />
         <TextField label="Soyad" value={last} onChangeText={setLast} autoComplete="family-name" textContentType="familyName" maxLength={40} style={{ flex: 1 }} />

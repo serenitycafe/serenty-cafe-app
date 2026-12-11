@@ -120,7 +120,7 @@ export default function History() {
   });
 
   return (
-    <Screen header={<ScreenHeader title={`${capTr(product.name)} geçmişi`} />} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}>
+    <Screen title={`${capTr(product.name)} geçmişi`} kicker="Ziyaretlerin" header={<ScreenHeader title={`${capTr(product.name)} geçmişi`} />} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}>
       {loading ? (
         <>
           <Skeleton width="80%" height={16} style={{ marginTop: space.xs }} />

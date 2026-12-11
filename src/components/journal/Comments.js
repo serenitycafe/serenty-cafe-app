@@ -6,12 +6,13 @@
 // • Kişi kendi yorumunu yerinde düzenler ("düzenlendi" etiketi) ve onaylı siler.
 // • İsim "Ad S." biçiminde gelir (sunucu maskeler). Hız sınırı sunucuda; mesajı aynen gösterilir.
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { colors, fonts, radius, space } from '../../theme';
 import { toast } from '../../lib/toast';
 import { track } from '../../lib/analytics';
 import { COMMENT_MAX, EVT, addComment, deleteComment, fetchComments, timeAgo, updateComment } from '../../lib/journal';
 import { Avatar, Icon, Skeleton, T, haptic } from '../ui';
+import { confirm } from '../../lib/confirm';
 
 const PAGE = 30;
 const REPLIES_PREVIEW = 3;
@@ -264,29 +265,24 @@ export default function Comments({ postId, question }) {
     track(EVT.COMMENTED, { post_id: postId, length: body.length, reply: true });
     return true;
   };
-  actions.onDelete = (c) => {
+  actions.onDelete = async (c) => {
     const replyCount = c.replies?.length || 0;
-    Alert.alert(
-      c.parent_id ? 'Yanıt silinsin mi?' : 'Yorum silinsin mi?',
-      !c.parent_id && replyCount ? `Yorumun ve altındaki ${replyCount} yanıt kalıcı olarak silinecek.` : 'Kalıcı olarak silinecek.',
-      [
-        { text: 'Vazgeç', style: 'cancel' },
-        {
-          text: 'Sil',
-          style: 'destructive',
-          onPress: async () => {
-            if (!(await deleteComment(c.id))) return toast.error('Silinemedi.');
-            toast.success('Yorum silindi');
-            setComments((list) =>
-              c.parent_id
-                ? (list || []).map((x) => (x.id === c.parent_id ? { ...x, replies: x.replies.filter((r) => r.id !== c.id) } : x))
-                : (list || []).filter((x) => x.id !== c.id),
-            );
-            setCount((n) => Math.max(0, n - 1 - (c.parent_id ? 0 : replyCount)));
-          },
-        },
-      ],
+    const ok = await confirm({
+      title: c.parent_id ? 'Yanıt silinsin mi?' : 'Yorum silinsin mi?',
+      message: !c.parent_id && replyCount ? `Yorumun ve altındaki ${replyCount} yanıt kalıcı olarak silinecek.` : 'Kalıcı olarak silinecek.',
+      confirmText: 'Sil',
+      destructive: true,
+      icon: 'trash-2',
+    });
+    if (!ok) return;
+    if (!(await deleteComment(c.id))) return toast.error('Silinemedi', 'İnternet bağlantını kontrol edip tekrar dene.');
+    toast.success(c.parent_id ? 'Yanıt silindi' : 'Yorum silindi');
+    setComments((list) =>
+      c.parent_id
+        ? (list || []).map((x) => (x.id === c.parent_id ? { ...x, replies: x.replies.filter((r) => r.id !== c.id) } : x))
+        : (list || []).filter((x) => x.id !== c.id),
     );
+    setCount((n) => Math.max(0, n - 1 - (c.parent_id ? 0 : replyCount)));
   };
 
   return (

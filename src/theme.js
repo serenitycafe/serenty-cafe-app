@@ -1,7 +1,9 @@
-// Serenity Cafe tasarım sistemi — "Organic Minimalism"
+// Serenity Cafe tasarım sistemi — Organic UI · Luxury Minimalism · Soft Geometry (+ hafif Mystical Editorial)
 // Kurallar: sınırlı ve sıcak palet, görsel öncelikli yüzeyler, tek seviye yumuşak
-// derinlik (elevation.soft), 4pt boşluk ızgarası, tutarlı radius ölçeği,
+// derinlik (elevation.soft), 4pt boşluk ızgarası, yumuşak ve cömert radius ölçeği,
 // serif (Playfair) marka, başlık ve rakam vurgusunda.
+// Editoryal katman: italik serif "kicker" (altın), altın tonlu ince çizgi (gilt) ve ✦ süsü
+// yalnız bölüm girişlerinde ve boş durumlarda; gövde metni her zaman sade Manrope.
 // Kontrast oranları yorumlarda (WCAG AA: normal metin ≥ 4.5, büyük metin ≥ 3).
 
 // Marka paleti (müşteriden gelen, değiştirilmez)
@@ -58,6 +60,9 @@ export const colors = {
   hairline: '#DDE5D8', // Soft Border
   hairlineStrong: '#C9D4C3',
   hairlineInverse: 'rgba(247,243,234,0.14)',
+  gilt: 'rgba(197,164,109,0.55)', // altın ince çizgi: editoryal ayraç, süs
+  giltSoft: 'rgba(197,164,109,0.22)',
+  veil: 'rgba(247,243,234,0.94)', // sabitlenen başlık / yapışkan bölüm zemini (cream, hafif saydam)
 
   // durum
   danger: '#A8432F', // 6.0:1 beyaz üzerinde
@@ -101,6 +106,8 @@ export const type = {
   footnote: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 18, color: colors.textSecondary },
   caption: { fontFamily: fonts.semibold, fontSize: 12, lineHeight: 16, color: colors.textSecondary },
   overline: { fontFamily: fonts.bold, fontSize: 11, lineHeight: 14, letterSpacing: 1.2, textTransform: 'uppercase', color: colors.textSecondary },
+  // editoryal giriş: bölüm başlığının üstündeki italik serif satır (altın tonlu metin, 5.6:1)
+  kicker: { fontFamily: fonts.serifItalic, fontSize: 15, lineHeight: 20, color: colors.accentText },
   // editoryal: blog gövdesi ve alıntı
   article: { fontFamily: fonts.regular, fontSize: 17, lineHeight: 28, color: colors.textEspresso },
   quote: { fontFamily: fonts.serifItalic, fontSize: 21, lineHeight: 30, color: colors.textStrong },
@@ -114,7 +121,8 @@ export const space = { xxs: 4, xs: 8, sm: 12, md: 16, lg: 20, xl: 24, xxl: 32, x
 export const layout = { gutter: 20, section: 32, maxWidth: 640, tabBarHeight: 64, hit: 44 };
 
 // Radius ölçeği: küçük öğeler küçük, büyük yüzeyler büyük — başka değer kullanılmaz
-export const radius = { xs: 6, sm: 10, md: 14, lg: 18, xl: 24, pill: 999 };
+// Soft Geometry: büyük yüzeyler belirgin yuvarlak, küçük öğeler orantılı.
+export const radius = { xs: 6, sm: 10, md: 16, lg: 22, xl: 28, pill: 999 };
 
 // Derinlik: liste ve metin yüzeylerinde gölge yok. İki seviye:
 //  soft  → fotoğraflı kartlar, Huzur Kartı, foto üstünde yüzen düğmeler (sıcak, düşük opaklık)
@@ -122,7 +130,9 @@ export const radius = { xs: 6, sm: 10, md: 14, lg: 18, xl: 24, pill: 999 };
 // boxShadow RN 0.76+ (yeni mimari) ve web'de aynı sonucu verir.
 export const elevation = {
   none: {},
-  soft: { boxShadow: '0px 10px 24px -8px rgba(59,43,32,0.22)' },
+  soft: { boxShadow: '0px 12px 28px -12px rgba(59,43,32,0.26)' },
+  // liste kartı: neredeyse görünmez, kâğıt üstü kâğıt hissi
+  card: { boxShadow: '0px 1px 0px rgba(59,43,32,0.04), 0px 10px 24px -18px rgba(59,43,32,0.28)' },
   float: {
     shadowColor: '#193B24',
     shadowOpacity: 0.08,

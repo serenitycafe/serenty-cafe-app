@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Image, RefreshControl, StyleSheet, View } from 'react-native';
+import { Image, RefreshControl, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
@@ -9,6 +9,7 @@ import { toast } from '../lib/toast';
 import { useCatalog } from '../state/catalog';
 import { MAX_DOC_BYTES, refreshLevel, uploadStudentDocument, useLevel, withdrawStudentDocument } from '../state/level';
 import { Button, Icon, IconBadge, Screen, ScreenHeader, SectionHeader, T, haptic } from '../components/ui';
+import { confirm } from '../lib/confirm';
 
 // Öğrenci doğrulama (Koordinat'tan): kullanıcı öğrenci belgesini (fotoğraf ya da e-Devlet PDF'i)
 // yükler, panelde "Öğrenci Doğrulama" sayfasında incelenir. Onayda hesap öğrenci olarak işaretlenir ve
@@ -104,25 +105,24 @@ export default function Student() {
     }
   };
 
-  const withdraw = () => {
-    Alert.alert('Başvuru geri çekilsin mi?', 'Belgen sunucumuzdan silinir. Dilediğin zaman yeniden yükleyebilirsin.', [
-      { text: 'Vazgeç', style: 'cancel' },
-      {
-        text: 'Geri çek',
-        style: 'destructive',
-        onPress: async () => {
-          setBusy(true);
-          try {
-            await withdrawStudentDocument();
-            toast.success('Başvurun geri çekildi', 'Belgen silindi.');
-          } catch (e) {
-            toast.error('Geri çekilemedi', errorMessage(e));
-          } finally {
-            setBusy(false);
-          }
-        },
-      },
-    ]);
+  const withdraw = async () => {
+    const ok = await confirm({
+      title: 'Başvuru geri çekilsin mi?',
+      message: 'Belgen sunucumuzdan silinir. Dilediğin zaman yeniden yükleyebilirsin.',
+      confirmText: 'Geri çek',
+      destructive: true,
+      icon: 'file-text',
+    });
+    if (!ok) return;
+    setBusy(true);
+    try {
+      await withdrawStudentDocument();
+      toast.success('Başvurun geri çekildi', 'Belgen silindi.');
+    } catch (e) {
+      toast.error('Geri çekilemedi', errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
   };
 
   const onRefresh = async () => {

@@ -174,7 +174,7 @@ export default function FalHome() {
           </T>
         </View>
 
-        <SectionHeader eyebrow="Ne baktıralım?" title="Fal türleri" style={styles.section} />
+        <SectionHeader serif eyebrow="Ne baktıralım?" title="Fal türleri" style={styles.section} />
         <View style={styles.types}>
           {Object.values(FAL_TYPES).map((t) => (
             <TypeCard key={t.key} t={t} enabled={status.types?.[t.key] !== false} canRead={canRead} onPress={() => start(t)} />
@@ -197,7 +197,7 @@ export default function FalHome() {
           <ListRow icon="user-plus" title="Arkadaşını davet et" subtitle={`Arkadaşın ilk ${item.acc} alınca ikinize de ${Number(status.referral_credit) || 0} fal kredisi`} onPress={() => router.push('/invite')} />
         </ListGroup>
 
-        <SectionHeader eyebrow="Saklanan yorumlar" title="Geçmiş falların" style={styles.section} />
+        <SectionHeader serif eyebrow="Saklanan yorumlar" title="Geçmiş falların" style={styles.section} />
         <History />
 
         <T v="footnote" style={{ marginTop: space.xl, textAlign: 'center' }}>
@@ -209,6 +209,8 @@ export default function FalHome() {
 
   return (
     <Screen
+      title="Fal"
+      kicker={status?.persona?.title || DEFAULT_PERSONA.title}
       header={<ScreenHeader title="Fal" subtitle={status?.persona?.title || DEFAULT_PERSONA.title} />}
       refreshControl={<RefreshControl refreshing={false} onRefresh={reload} tintColor={colors.primary} />}
     >

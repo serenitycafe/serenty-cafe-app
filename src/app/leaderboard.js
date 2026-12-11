@@ -7,7 +7,7 @@ import { colors, fonts, layout, radius, space } from '../theme';
 import { syncUser } from '../lib/session';
 import { useLeaderboard } from '../state/AppState';
 import { useCatalog } from '../state/catalog';
-import { Avatar, Button, Chip, EmptyState, Icon, ListGroup, Screen, ScreenHeader, Skeleton, T } from '../components/ui';
+import { Avatar, Button, Chip, EmptyState, Icon, ListGroup, Screen, ScreenHeader, Skeleton, Sticky, T } from '../components/ui';
 import Podium, { RankRow } from '../components/Podium';
 
 const fmt = (n) => n.toLocaleString('tr-TR');
@@ -93,6 +93,8 @@ export default function Leaderboard() {
 
   return (
     <Screen
+      title="Liderlik tablosu"
+      kicker={`Bu ay · ${daysLeft} gün kaldı`}
       header={<ScreenHeader title="Liderlik tablosu" subtitle={`Bu ay · ${daysLeft} gün kaldı`} />}
       footer={footer}
       refreshControl={
@@ -108,20 +110,23 @@ export default function Leaderboard() {
         />
       }
     >
-      <ScrollView
-        ref={chipsRef}
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        accessibilityRole="tablist"
-        style={styles.chips}
-        contentContainerStyle={styles.chipsInner}
-      >
-        {games.map((x) => (
-          <View key={x.id} onLayout={(e) => onChipLayout(x.id, e.nativeEvent.layout.x)}>
-            <Chip label={x.name} icon={x.icon} active={gid === x.id} onPress={() => setGid(x.id)} />
-          </View>
-        ))}
-      </ScrollView>
+      {/* Oyun seçici aşağı kaydırınca başlığın altına yapışır */}
+      <Sticky line style={styles.chipsDock}>
+        <ScrollView
+          ref={chipsRef}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          accessibilityRole="tablist"
+          style={styles.chips}
+          contentContainerStyle={styles.chipsInner}
+        >
+          {games.map((x) => (
+            <View key={x.id} onLayout={(e) => onChipLayout(x.id, e.nativeEvent.layout.x)}>
+              <Chip label={x.name} icon={x.icon} active={gid === x.id} onPress={() => setGid(x.id)} />
+            </View>
+          ))}
+        </ScrollView>
+      </Sticky>
 
       <View style={styles.prize}>
         <Icon name="gift" size={16} color={colors.accentText} />
@@ -159,7 +164,8 @@ export default function Leaderboard() {
 }
 
 const styles = StyleSheet.create({
-  chips: { marginHorizontal: -layout.gutter, marginTop: space.xs, flexGrow: 0 },
+  chipsDock: { paddingVertical: space.xs },
+  chips: { marginHorizontal: -layout.gutter, flexGrow: 0 },
   chipsInner: { paddingHorizontal: layout.gutter, gap: space.xs, paddingVertical: space.xxs },
   prize: { flexDirection: 'row', alignItems: 'center', gap: space.xs, marginTop: space.md, paddingHorizontal: space.xxs },
   podium: { marginTop: space.xl, marginBottom: space.xl },

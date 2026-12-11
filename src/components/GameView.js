@@ -1,5 +1,17 @@
+import { memo } from 'react';
+import { View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { colors } from '../theme';
+
+// İlk WebView örneği pahalıdır (Android'de Chromium, iOS'ta WebKit süreci ayağa kalkar).
+// Oyunlar sekmesinde görünmez, boş bir WebView açık tutulur; oyuna girince motor zaten sıcaktır.
+export const WebViewWarmup = memo(function WebViewWarmup() {
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', width: 1, height: 1, opacity: 0, overflow: 'hidden' }} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+      <WebView source={{ html: '<html><body></body></html>' }} style={{ width: 1, height: 1 }} javaScriptEnabled={false} />
+    </View>
+  );
+});
 
 // Native: oyun HTML'i WebView içinde çalışır; oyun ↔ uygulama iletişimi postMessage ile.
 export default function GameView({ html, onMessage, onLoad, onLoadError }) {
@@ -32,6 +44,10 @@ export default function GameView({ html, onMessage, onLoad, onLoadError }) {
       setSupportMultipleWindows={false}
       allowsBackForwardNavigationGestures={false}
       textZoom={100}
+      // Canvas oyunları GPU katmanında çizilsin (Android); sayfa önbelleğe gerek yok
+      androidLayerType="hardware"
+      cacheEnabled={false}
+      incognito={false}
       style={{ flex: 1, backgroundColor: colors.forest }}
       containerStyle={{ backgroundColor: colors.forest }}
     />

@@ -16,6 +16,7 @@ import { GAME_POSTER_ART, GAME_POSTER_ART_WIDE } from '../../games/posters';
 import { useGameLobby } from '../../lib/gameLobby';
 import { FalPromo } from '../../components/FalParts';
 import DailyQuests from '../../components/DailyQuests';
+import { WebViewWarmup } from '../../components/GameView';
 
 const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 const fmt = (n) => n.toLocaleString('tr-TR');
@@ -255,9 +256,12 @@ export default function Games() {
   const tileW = Math.floor((contentWidth - GAP * (cols - 1)) / cols);
 
   return (
-    <Screen tabBar>
+    <>
+      {/* Oyun motorunu önceden ısıt: oyuna girişte yeşil ekran beklemesi kısalır */}
+      <WebViewWarmup />
+      <Screen tabBar>
       <PageTitle
-        overline="Oyna · Kazan"
+        kicker="Oyna, kazan, keyfini çıkar"
         title="Serenity Arcade"
         right={<IconButton name="trophy" label="Liderlik tablosu" variant="outline" onPress={() => router.push('/leaderboard')} />}
       />
@@ -289,7 +293,8 @@ export default function Games() {
           Skorların dönem tablosuna otomatik işlenir. Ödül zamanı geldiğinde tablo sıfırlanır, ödül kazananın kartına tanımlanır.
         </T>
       </View>
-    </Screen>
+      </Screen>
+    </>
   );
 }
 

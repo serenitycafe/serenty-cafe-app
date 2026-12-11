@@ -19,7 +19,7 @@ fs.mkdirSync(DIST, { recursive: true });
 // Playfair Display 800 alt kümesi (hizalı rakamlar kalıcı): Georgia'nın eski stil rakamlarına düşmesin
 const fontFile = path.join(SRC, 'fonts', 'playfair-800.woff2');
 const fontFace = fs.existsSync(fontFile)
-  ? `@font-face{font-family:"Playfair Display";font-style:normal;font-weight:100 900;font-display:block;src:url(data:font/woff2;base64,${fs.readFileSync(fontFile).toString('base64')}) format("woff2")}\n`
+  ? `@font-face{font-family:"Playfair Display";font-style:normal;font-weight:100 900;font-display:swap;src:url(data:font/woff2;base64,${fs.readFileSync(fontFile).toString('base64')}) format("woff2")}\n`
   : '';
 const css = fontFace + fs.readFileSync(path.join(SRC, 'shell.css'), 'utf8');
 const shell = fs.readFileSync(path.join(SRC, 'shell.js'), 'utf8');

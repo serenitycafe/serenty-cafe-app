@@ -11,7 +11,7 @@ const SEP = 2 * StyleSheet.hairlineWidth;
 
 // Kampanya metinleri panelden yönetilir (campaigns: eyebrow, title, text, detail, badge, görsel).
 // İndirim kasada uygulanır; uygulama yalnız bilgilendirir ve yaprak için QR okutmayı hatırlatır.
-const STEPS = ['Siparişini verirken kasada kampanyayı belirt', 'İndirim kasada uygulanır', "Kasadaki QR'ı okut, kartına yaprağın eklensin"];
+const STEPS = ['Ödeme sırasında kasada kampanyayı belirt', 'İndirim kasada uygulanır', "Kasadaki QR'ı okut, kartına yaprağın eklensin"];
 
 export default function Campaign() {
   const { id } = useLocalSearchParams();

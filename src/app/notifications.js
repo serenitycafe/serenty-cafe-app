@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Image, Linking, Platform, RefreshControl, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { colors, fonts, motion, radius, space } from '../theme';
+import { colors, fonts, layout, motion, radius, space } from '../theme';
 import { rpc } from '../lib/api';
 import { toast } from '../lib/toast';
 import { fillItem } from '../lib/loyaltyItem';
 import { relTime, serverNow, useAppStore } from '../state/AppState';
-import { Button, EmptyState, Icon, IconButton, PressableScale, Screen, ScreenHeader, Skeleton, T } from '../components/ui';
+import { Button, EmptyState, Icon, IconButton, PressableScale, Screen, ScreenHeader, Skeleton, Sticky, T } from '../components/ui';
 
 const ND = Platform.OS !== 'web';
 
@@ -91,18 +91,19 @@ function NotificationRow({ n, onOpen, onRemove, last, expanded }) {
   );
 }
 
-function Group({ title, items, onOpen, onRemove, expandedId }) {
-  if (!items.length) return null;
-  return (
-    <View style={styles.group}>
-      <T v="overline" accessibilityRole="header" style={styles.groupTitle}>{title}</T>
-      <View style={styles.list}>
-        {items.map((n, i) => (
-          <NotificationRow key={n.id} n={n} last={i === items.length - 1} onOpen={onOpen} onRemove={onRemove} expanded={expandedId === n.id} />
-        ))}
-      </View>
-    </View>
-  );
+// Grup = yapışkan başlık + liste. Screen'in doğrudan çocukları olsun diye dizi döner (Fragment Sticky'yi gizler).
+function groupNodes({ key, title, items, onOpen, onRemove, expandedId }) {
+  if (!items.length) return [];
+  return [
+    <Sticky key={`${key}-h`} style={styles.groupHead}>
+      <T v="overline" accessibilityRole="header">{title}</T>
+    </Sticky>,
+    <View key={`${key}-l`} style={styles.list}>
+      {items.map((n, i) => (
+        <NotificationRow key={n.id} n={n} last={i === items.length - 1} onOpen={onOpen} onRemove={onRemove} expanded={expandedId === n.id} />
+      ))}
+    </View>,
+  ];
 }
 
 function LoadingList() {
@@ -206,6 +207,8 @@ export default function Notifications() {
 
   return (
     <Screen
+      title="Bildirimler"
+      kicker={unread > 0 ? `${unread} okunmamış` : 'Haberler ve hatırlatmalar'}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
       header={
         <ScreenHeader
@@ -229,16 +232,16 @@ export default function Notifications() {
           style={styles.empty}
         />
       ) : (
-        <>
-          <Group title="Bugün" items={today} onOpen={open} onRemove={remove} expandedId={expandedId} />
-          <Group title="Daha önce" items={earlier} onOpen={open} onRemove={remove} expandedId={expandedId} />
-          {unread === 0 ? (
-            <View style={styles.allRead} accessibilityLiveRegion="polite">
+        [
+          ...groupNodes({ key: 'today', title: 'Bugün', items: today, onOpen: open, onRemove: remove, expandedId }),
+          ...groupNodes({ key: 'earlier', title: 'Daha önce', items: earlier, onOpen: open, onRemove: remove, expandedId }),
+          unread === 0 ? (
+            <View key="all-read" style={styles.allRead} accessibilityLiveRegion="polite">
               <Icon name="circle-check" size={16} color={colors.primary} />
               <T v="footnote">Hepsini okudun</T>
             </View>
-          ) : null}
-        </>
+          ) : null,
+        ]
       )}
     </Screen>
   );
@@ -247,6 +250,7 @@ export default function Notifications() {
 const styles = StyleSheet.create({
   group: { marginTop: space.md },
   groupTitle: { marginBottom: space.xs, marginLeft: space.xxs },
+  groupHead: { paddingTop: space.md, paddingBottom: space.xs, paddingLeft: layout.gutter + space.xxs },
   list: { backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.hairline, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'flex-start' },
   rowMain: { flex: 1 },

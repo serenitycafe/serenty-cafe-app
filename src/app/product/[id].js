@@ -1,40 +1,21 @@
-// Ürün detayı (modal). Uygulama sipariş almaz: "Kasada sipariş ver" kasaya ne
-// söyleneceğini özetler ve kartı göstermeye yönlendirir.
-import { useEffect, useRef, useState } from 'react';
+// Ürün detayı (modal). Uygulama sipariş almaz; sayfa yalnız ürünü tanıtır ve
+// kasadaki QR'ı okutarak yaprak kazanmaya yönlendirir.
+import { useRef } from 'react';
 import { AccessibilityInfo, Animated, Platform, StyleSheet, View } from 'react-native';
 import ScreenStatusBar from '../../components/ScreenStatusBar';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, elevation, fonts, layout, motion, radius, space } from '../../theme';
+import { colors, elevation, layout, radius, space } from '../../theme';
 import { imageSource } from '../../lib/images';
 import { toggleFavorite, useApp } from '../../state/AppState';
 import { useCatalog } from '../../state/catalog';
-import { Button, EmptyState, Icon, IconButton, Photo, PressableScale, Screen, ScreenHeader, Scrim, SegmentedControl, T, haptic, useResponsive } from '../../components/ui';
+import { Button, EmptyState, Icon, IconButton, Photo, PressableScale, Screen, ScreenHeader, Scrim, T, haptic, useResponsive } from '../../components/ui';
 import ProductArt from '../../components/ProductArt';
 import ProductImage from '../../components/ProductImage';
 
 const ND = Platform.OS !== 'web';
 const SEP = StyleSheet.hairlineWidth * 2;
 const tl = (n) => `₺${Number(n).toLocaleString('tr-TR', { maximumFractionDigits: 2 })}`;
-
-// Boy seçenekleri. Menü fiyatı orta boy içindir; boy farkı kasada uygulanır (uygulama fiyat uydurmaz).
-const SIZES = [
-  { value: 's', label: 'Küçük', ml: 236 },
-  { value: 'm', label: 'Orta', ml: 354 },
-  { value: 'l', label: 'Büyük', ml: 473 },
-];
-// Türk kahvesi için boy yerine şeker tercihi
-const SUGAR = [
-  { value: 'sade', label: 'Sade', phrase: 'sade' },
-  { value: 'orta', label: 'Orta', phrase: 'orta şekerli' },
-  { value: 'sekerli', label: 'Şekerli', phrase: 'şekerli' },
-];
-
-function optionKind(p) {
-  if (p.art === 'turkish') return 'sugar';
-  if (p.cat === 'hot' || p.cat === 'cold') return 'size';
-  return null;
-}
 
 function Fact({ label, value, icon }) {
   return (
@@ -86,82 +67,33 @@ function ProductDetail({ p }) {
   const hasPhoto = !!photoSrc;
   const available = p.available !== false;
   const heroH = isTablet ? 440 : Math.round(Math.min(width * 1.0, 460));
-  const kind = optionKind(p);
-  const [size, setSize] = useState('m');
-  const [sugar, setSugar] = useState('orta');
-  const [confirmed, setConfirmed] = useState(false);
   const category = categories.find((c) => c.id === p.cat);
   const similar = products.filter((x) => x.cat === p.cat && x.id !== p.id && x.available !== false).slice(0, 3);
   const isDrink = ['hot', 'cold', 'tea'].includes(p.cat);
 
-  const s = SIZES.find((x) => x.value === size);
   const price = p.price;
-  const phrase =
-    kind === 'size' ? `${s.label} boy ${p.name}` : kind === 'sugar' ? `${p.name}, ${SUGAR.find((x) => x.value === sugar).phrase}` : p.name;
 
-  // Seçim değişirse onay kartı eski kalmasın
-  useEffect(() => setConfirmed(false), [size, sugar]);
-
-  // Onay durumu kısa bir yükselme + belirme ile gelir
-  const reveal = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    reveal.setValue(0);
-    Animated.timing(reveal, { toValue: 1, duration: motion.base, useNativeDriver: ND }).start();
-  }, [confirmed, reveal]);
-  const revealStyle = {
-    opacity: reveal,
-    transform: [{ translateY: reveal.interpolate({ inputRange: [0, 1], outputRange: [space.xs, 0] }) }],
-  };
-
-  const footer = (
-    <Animated.View style={revealStyle}>
-      {confirmed ? (
-        <View accessibilityLiveRegion="polite">
-          <View style={styles.confirm} accessible accessibilityLabel={`Kasaya söyle: ${phrase}, ${price} lira`}>
-            <View style={styles.confirmIcon}>
-              <Icon name="check" size={18} color={colors.textOnPrimary} strokeWidth={2.25} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <T v="caption">Kasaya söyle</T>
-              <T v="callout" style={{ fontFamily: fonts.semibold, color: colors.textStrong }}>
-                {phrase}
-              </T>
-            </View>
-            <T v="subhead" style={styles.price}>
-              {tl(price)}
-            </T>
-          </View>
-          <View style={styles.footRow}>
-            <Button title="Tamam" variant="secondary" onPress={() => setConfirmed(false)} style={{ flex: 1 }} />
-            <Button title="QR okut" icon="scan-qr-code" onPress={() => router.push('/scan')} style={{ flex: 2 }} accessibilityHint="Kamerayı açar; kasadaki QR'ı okutunca kartına yaprak eklenir" />
-          </View>
-        </View>
-      ) : !available ? (
-        <View style={styles.info} accessibilityLiveRegion="polite">
-          <Icon name="info" size={18} color={colors.textSecondary} />
-          <T v="footnote" style={{ flex: 1 }}>Bu ürün şu an servis edilmiyor. Kasadan güncel durumu sorabilirsin.</T>
-        </View>
-      ) : (
-        <View style={styles.footRow}>
-          <View style={styles.total} accessible accessibilityLabel={`Toplam ${price} lira`}>
-            <T v="caption">Toplam</T>
-            <T v="headline" style={{ color: colors.textStrong, fontVariant: ['tabular-nums'] }}>
-              {tl(price)}
-            </T>
-          </View>
-          <Button
-            title="Kasada sipariş ver"
-            icon="store"
-            onPress={() => {
-              haptic('success');
-              setConfirmed(true);
-            }}
-            accessibilityHint="Sipariş kasada alınır; kasaya ne söyleyeceğini gösterir"
-            style={{ flex: 1 }}
-          />
-        </View>
-      )}
-    </Animated.View>
+  const footer = !available ? (
+    <View style={styles.info} accessibilityLiveRegion="polite">
+      <Icon name="info" size={18} color={colors.textSecondary} />
+      <T v="footnote" style={{ flex: 1 }}>Bu ürün şu an servis edilmiyor. Kasadan güncel durumu sorabilirsin.</T>
+    </View>
+  ) : (
+    <View style={styles.footRow}>
+      <View style={styles.total} accessible accessibilityLabel={`Fiyat ${price} lira`}>
+        <T v="caption">Fiyat</T>
+        <T v="headline" style={{ color: colors.textStrong, fontVariant: ['tabular-nums'] }}>
+          {tl(price)}
+        </T>
+      </View>
+      <Button
+        title="QR okut, yaprak kazan"
+        icon="scan-qr-code"
+        onPress={() => router.push('/scan')}
+        accessibilityHint="Kamerayı açar; kasadaki QR'ı okutunca kartına yaprak eklenir"
+        style={{ flex: 1 }}
+      />
+    </View>
   );
 
   return (
@@ -213,32 +145,10 @@ function ProductDetail({ p }) {
         ) : null}
       </View>
 
-      {kind === 'size' ? (
-        <View style={styles.block}>
-          <View style={styles.blockHead}>
-            <T v="headline" accessibilityRole="header" style={{ color: colors.textStrong, flex: 1 }}>
-              Boy
-            </T>
-            <T v="footnote">{s.ml} ml · fiyat orta boy içindir</T>
-          </View>
-          <SegmentedControl options={SIZES.map((x) => ({ value: x.value, label: x.label }))} value={size} onChange={setSize} />
-        </View>
-      ) : kind === 'sugar' ? (
-        <View style={styles.block}>
-          <View style={styles.blockHead}>
-            <T v="headline" accessibilityRole="header" style={{ color: colors.textStrong, flex: 1 }}>
-              Şeker
-            </T>
-            <T v="footnote">Közde, tek fincan</T>
-          </View>
-          <SegmentedControl options={SUGAR} value={sugar} onChange={setSugar} />
-        </View>
-      ) : null}
-
       <View style={styles.info}>
         <Icon name="info" size={18} color={colors.textSecondary} />
         <T v="footnote" style={{ flex: 1 }}>
-          Sipariş ve ödeme kasada alınır. Kasadaki QR'ı okutmayı unutma{isDrink ? ', kartına 1 yaprak eklensin.' : '.'}
+          Ödemeni kasada yaptıktan sonra kasadaki QR'ı okutmayı unutma{isDrink ? ', kartına 1 yaprak eklensin.' : '.'}
         </T>
       </View>
 
@@ -320,6 +230,4 @@ const styles = StyleSheet.create({
   price: { color: colors.primary, fontVariant: ['tabular-nums'] },
   footRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   total: { minWidth: 72 },
-  confirm: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.sm, marginBottom: space.sm, borderRadius: radius.md, backgroundColor: colors.primarySoft },
-  confirmIcon: { width: 32, height: 32, borderRadius: radius.pill, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
 });

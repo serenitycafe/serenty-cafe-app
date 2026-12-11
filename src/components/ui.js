@@ -1,12 +1,11 @@
 // Serenity UI kiti — tüm ekranlar yalnızca bu bileşenleri ve theme tokenlarını kullanır.
-import { useEffect, useRef, useState } from 'react';
+import { Children, createContext, isValidElement, useContext, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Switch as RNSwitch,
   Text,
@@ -188,6 +187,7 @@ const BTN = {
   inverse: { bg: colors.cream, fg: colors.forest, border: colors.cream },
   accent: { bg: colors.accent, fg: colors.forest, border: colors.accent },
   danger: { bg: colors.surface, fg: colors.danger, border: colors.hairlineStrong },
+  destructive: { bg: colors.danger, fg: colors.cream, border: colors.danger }, // onay penceresindeki geri alınamaz eylem
 };
 const BTN_ALIAS = { dark: 'primary', ghost: 'secondary', light: 'inverse', white: 'inverse', gold: 'accent' };
 
@@ -261,7 +261,13 @@ export function SectionHeader({ title, eyebrow, action, onAction, style, light, 
   return (
     <View style={[styles.sectionHeader, style]}>
       <View style={{ flex: 1 }}>
-        {eyebrow ? <T v="overline" style={[{ marginBottom: serif ? 4 : 2 }, light && { color: colors.textOnInverseSecondary }]}>{eyebrow}</T> : null}
+        {eyebrow ? (
+          serif ? (
+            <Kicker light={light}>{eyebrow}</Kicker>
+          ) : (
+            <T v="overline" style={[{ marginBottom: 2 }, light && { color: colors.textOnInverseSecondary }]}>{eyebrow}</T>
+          )
+        ) : null}
         <T v={serif ? 'title' : 'headline'} accessibilityRole="header" style={[serif ? { fontSize: 24, lineHeight: 30 } : { fontSize: 18, lineHeight: 24, color: colors.textStrong }, light && { color: colors.cream }]}>
           {title}
         </T>
@@ -439,37 +445,104 @@ export function useResponsive() {
   return { width, height, isTablet, contentWidth, gutter: layout.gutter };
 }
 
+/* ------------------------------------------------- ekran iskeleti */
+
+// Screen → ScreenHeader: kaydırma konumu ve büyük başlık bilgisi (sabitlenen başlık için)
+const ScrollCtx = createContext(null);
+
+/**
+ * Yapışkan bölüm: Screen'in doğrudan çocuğu olarak kullanılır; kaydırırken başlığın altına yapışır
+ * (menü kategori şeridi, "Bugün / Önceki" gibi bölüm başlıkları). Zemini yarı saydam cream.
+ */
+export function Sticky({ children, style, line }) {
+  return <View style={[styles.sticky, line && styles.stickyLine, style]}>{children}</View>;
+}
+
+// Büyük editoryal başlık (pinned mod): kaydırınca ScreenHeader'daki küçük başlığa devreder.
+function LargeTitle({ kicker, title, lead, right }) {
+  return (
+    <View style={styles.largeTitle}>
+      <View style={{ flex: 1 }}>
+        {kicker ? <Kicker>{kicker}</Kicker> : null}
+        <T v="largeTitle" accessibilityRole="header">{title}</T>
+        {lead ? <T v="callout" style={{ color: colors.textSecondary, marginTop: 6 }}>{lead}</T> : null}
+      </View>
+      {right ? <View style={{ marginTop: 4 }}>{right}</View> : null}
+    </View>
+  );
+}
+
 // Ekran iskeleti: güvenli alan, tablet için ortalanmış içerik genişliği, klavye uyumu.
-export function Screen({ children, header, scroll = true, tabBar, keyboard, contentStyle, bg = colors.bg, refreshControl, scrollRef, footer, topInset = !header, onScroll }) {
+// title/kicker/lead: içerikte büyük serif başlık; ScreenHeader küçük başlığı ancak bu başlık kayınca gösterir.
+// <Sticky> çocukları kaydırırken üste yapışır.
+export function Screen({ children, header, scroll = true, tabBar, keyboard, contentStyle, bg = colors.bg, refreshControl, scrollRef, footer, topInset = !header, onScroll, title, kicker, lead, titleRight }) {
   const insets = useSafeAreaInsets();
+  const scrollY = useRef(new Animated.Value(0)).current;
   const bottom = (tabBar ? layout.tabBarHeight + Math.max(insets.bottom, 8) : insets.bottom) + space.xl;
   const inner = [{ width: '100%', maxWidth: layout.maxWidth + layout.gutter * 2, alignSelf: 'center', paddingHorizontal: layout.gutter }, contentStyle];
+  const items = Children.toArray(children);
+  const hasSticky = items.some((c) => isValidElement(c) && c.type === Sticky);
+  const head = title ? <LargeTitle key="__title" kicker={kicker} title={title} lead={lead} right={titleRight} /> : null;
+  const onScrollEvt = Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: ND, listener: onScroll });
+
+  let content;
+  let stickyHeaderIndices;
+  if (hasSticky) {
+    // Yapışkan bölüm için çocuklar ScrollView'un doğrudan çocukları olmalı: her biri kendi kenar boşluğuyla sarılır.
+    const list = head ? [head, ...items] : items;
+    stickyHeaderIndices = [];
+    content = list.map((c, i) => {
+      const sticky = isValidElement(c) && c.type === Sticky;
+      if (sticky) stickyHeaderIndices.push(i);
+      return (
+        <View key={(isValidElement(c) && c.key) || i} style={sticky ? { backgroundColor: 'transparent' } : null}>
+          <View style={inner}>{c}</View>
+        </View>
+      );
+    });
+  } else {
+    content = (
+      <View style={inner}>
+        {head}
+        {children}
+      </View>
+    );
+  }
+
   const body = scroll ? (
-    <ScrollView
+    <Animated.ScrollView
       ref={scrollRef}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="interactive"
       showsVerticalScrollIndicator={false}
       refreshControl={refreshControl}
-      onScroll={onScroll}
-      scrollEventThrottle={onScroll ? 100 : undefined}
-      contentContainerStyle={{ paddingTop: topInset ? insets.top + space.xs : space.xs, paddingBottom: footer ? space.xl : bottom }}
+      onScroll={onScrollEvt}
+      scrollEventThrottle={16}
+      stickyHeaderIndices={stickyHeaderIndices}
+      // Yapışkan bölüm varken kaydırma alanı durum çubuğunun ALTINDAN başlar: yapışan şerit saatin altına kaçmaz.
+      style={hasSticky && topInset ? { marginTop: insets.top } : null}
+      contentContainerStyle={{ paddingTop: topInset && !hasSticky ? insets.top + space.xs : space.xs, paddingBottom: footer ? space.xl : bottom }}
     >
-      <View style={inner}>{children}</View>
-    </ScrollView>
+      {content}
+    </Animated.ScrollView>
   ) : (
-    <View style={[{ flex: 1, paddingTop: topInset ? insets.top : 0 }, inner]}>{children}</View>
+    <View style={[{ flex: 1, paddingTop: topInset ? insets.top : 0 }, inner]}>
+      {head}
+      {children}
+    </View>
   );
   const main = (
-    <View style={{ flex: 1, backgroundColor: bg }}>
-      {header}
-      {body}
-      {footer ? (
-        <View style={[styles.footer, { paddingBottom: insets.bottom + space.sm }]}>
-          <View style={{ width: '100%', maxWidth: layout.maxWidth, alignSelf: 'center' }}>{footer}</View>
-        </View>
-      ) : null}
-    </View>
+    <ScrollCtx.Provider value={scroll ? { scrollY, largeTitle: !!title } : null}>
+      <View style={{ flex: 1, backgroundColor: bg }}>
+        {header}
+        {body}
+        {footer ? (
+          <View style={[styles.footer, { paddingBottom: insets.bottom + space.sm }]}>
+            <View style={{ width: '100%', maxWidth: layout.maxWidth, alignSelf: 'center' }}>{footer}</View>
+          </View>
+        ) : null}
+      </View>
+    </ScrollCtx.Provider>
   );
   if (!keyboard) return main;
   return (
@@ -480,10 +553,11 @@ export function Screen({ children, header, scroll = true, tabBar, keyboard, cont
 }
 
 // Sekme ekranlarının büyük başlığı
-export function PageTitle({ overline, title, subtitle, right, style }) {
+export function PageTitle({ overline, kicker, title, subtitle, right, style }) {
   return (
     <View style={[styles.pageTitle, style]}>
       <View style={{ flex: 1 }}>
+        {kicker ? <Kicker>{kicker}</Kicker> : null}
         {overline ? <T v="overline" style={{ marginBottom: 4 }}>{overline}</T> : null}
         <T v="largeTitle" accessibilityRole="header">{title}</T>
         {subtitle ? <T v="callout" style={{ color: colors.textSecondary, marginTop: 4 }}>{subtitle}</T> : null}
@@ -501,20 +575,25 @@ export function PageTitle({ overline, title, subtitle, right, style }) {
  */
 export function ScreenHeader({ title, subtitle, right, dark, onBack, transparent, close, sheet }) {
   const insets = useSafeAreaInsets();
+  const ctx = useContext(ScrollCtx);
   const back = onBack || (() => (router.canGoBack() ? router.back() : router.replace('/')));
   const iosSheet = sheet && Platform.OS === 'ios';
+  // Pinned mod: içerik kayınca alt çizgi belirir; ekranın büyük başlığı varsa küçük başlık ancak o kayınca görünür.
+  const line = ctx ? ctx.scrollY.interpolate({ inputRange: [0, 14], outputRange: [0, 1], extrapolate: 'clamp' }) : 0;
+  const titleOpacity = ctx?.largeTitle ? ctx.scrollY.interpolate({ inputRange: [28, 64], outputRange: [0, 1], extrapolate: 'clamp' }) : 1;
   return (
     <View style={[styles.header, { paddingTop: iosSheet ? space.sm : insets.top + 4 }, transparent ? null : { backgroundColor: dark ? colors.forest : colors.bg }]}>
+      {!transparent ? <Animated.View pointerEvents="none" style={[styles.headerLine, dark && { backgroundColor: colors.hairlineInverse }, { opacity: line }]} /> : null}
       {iosSheet ? <View style={[styles.grabber, dark && { backgroundColor: colors.textOnInverseSecondary }]} /> : null}
       <IconButton name={close ? 'x' : 'chevron-left'} label={close ? 'Kapat' : 'Geri'} onPress={back} variant={dark ? 'inverse' : 'plain'} iconSize={close ? 22 : 26} color={dark ? colors.cream : colors.textStrong} />
-      <View style={{ flex: 1, alignItems: 'center' }}>
+      <Animated.View style={{ flex: 1, alignItems: 'center', opacity: titleOpacity }}>
         {title ? (
           <Text maxFontSizeMultiplier={1.3} accessibilityRole="header" numberOfLines={1} style={[styles.headerTitle, dark && { color: colors.cream }]}>
             {title}
           </Text>
         ) : null}
         {subtitle ? <T v="caption" numberOfLines={1} style={dark && { color: colors.textOnInverseSecondary }}>{subtitle}</T> : null}
-      </View>
+      </Animated.View>
       <View style={{ minWidth: 44, alignItems: 'flex-end' }}>{right}</View>
     </View>
   );
@@ -525,11 +604,14 @@ export function ScreenHeader({ title, subtitle, right, dark, onBack, transparent
 export function EmptyState({ icon = 'inbox', title, body, action, onAction, style }) {
   return (
     <View style={[styles.empty, style]} accessibilityLiveRegion="polite">
-      <View style={styles.emptyIcon}>
-        <Icon name={icon} size={28} color={colors.primary} strokeWidth={1.5} />
+      <View style={styles.emptyHalo}>
+        <View style={styles.emptyIcon}>
+          <Icon name={icon} size={26} color={colors.primary} strokeWidth={1.5} />
+        </View>
       </View>
-      <T v="headline" style={{ textAlign: 'center', marginTop: space.md }}>{title}</T>
-      {body ? <T v="footnote" style={{ textAlign: 'center', marginTop: 4, maxWidth: 280 }}>{body}</T> : null}
+      <T v="title" style={{ textAlign: 'center', marginTop: space.lg, fontSize: 20, lineHeight: 26 }}>{title}</T>
+      <Ornament style={{ marginTop: space.sm, width: 120 }} />
+      {body ? <T v="footnote" style={{ textAlign: 'center', marginTop: space.sm, maxWidth: 290 }}>{body}</T> : null}
       {action ? <Button title={action} variant="secondary" small onPress={onAction} style={{ marginTop: space.md }} /> : null}
     </View>
   );
@@ -605,6 +687,28 @@ export function IconBadge({ name, size = 44, bg = colors.primarySoft, color = co
   return (
     <View style={{ width: size, height: size, borderRadius: radiusV, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
       <Icon name={name} size={iconSize || Math.round(size * 0.48)} color={color} />
+    </View>
+  );
+}
+
+/** Editoryal giriş satırı: kısa altın çizgi + italik serif (ör. "— Kahve notları"). */
+export function Kicker({ children, light, style }) {
+  return (
+    <View style={[styles.kicker, style]}>
+      <View style={[styles.kickerRule, light && { backgroundColor: colors.accentOnInverse }]} />
+      <T v="kicker" style={light && { color: colors.accentOnInverse }}>{children}</T>
+    </View>
+  );
+}
+
+/** Süs ayracı: altın ince çizgi — ✦ — altın ince çizgi. Bölüm sonları ve boş durumlar için. */
+export function Ornament({ style, light, glyph = '✦' }) {
+  const c = light ? colors.accentOnInverse : colors.accent;
+  return (
+    <View style={[styles.ornament, { width: '100%' }, style]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <View style={[styles.ornamentRule, light && { backgroundColor: colors.hairlineInverse }]} />
+      <Text style={{ color: c, fontSize: 10, lineHeight: 12 }}>{glyph}</Text>
+      <View style={[styles.ornamentRule, light && { backgroundColor: colors.hairlineInverse }]} />
     </View>
   );
 }
@@ -778,11 +882,11 @@ const styles = StyleSheet.create({
   btn: { minHeight: 52, borderRadius: radius.md, borderWidth: 1, paddingHorizontal: space.lg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.xs },
   btnSmall: { minHeight: 44, paddingHorizontal: space.md },
   btnText: { fontFamily: fonts.bold, fontSize: 16, letterSpacing: 0.1 },
-  card: { backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.hairline, padding: space.md },
+  card: { backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.hairline, padding: space.md, ...elevation.card },
   sectionHeader: { flexDirection: 'row', alignItems: 'flex-end', marginBottom: space.sm },
   sectionAction: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 32 },
   sectionActionText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.primary },
-  group: { backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.hairline, overflow: 'hidden' },
+  group: { backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.hairline, overflow: 'hidden', ...elevation.card },
   groupTitle: { marginBottom: space.xs, marginLeft: space.xxs },
   groupFooter: { marginTop: space.xs, marginHorizontal: space.xxs },
   row: { minHeight: 56, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.md, gap: space.sm },
@@ -805,7 +909,16 @@ const styles = StyleSheet.create({
   grabber: { position: 'absolute', top: 6, left: '50%', marginLeft: -18, width: 36, height: 5, borderRadius: 3, backgroundColor: colors.border },
   headerTitle: { fontFamily: fonts.bold, fontSize: 17, lineHeight: 22, color: colors.textStrong },
   empty: { alignItems: 'center', paddingVertical: space.xxxl, paddingHorizontal: space.xl },
+  emptyHalo: { width: 84, height: 84, borderRadius: 42, borderWidth: 1, borderColor: colors.gilt, alignItems: 'center', justifyContent: 'center' },
   emptyIcon: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
+  sticky: { backgroundColor: colors.bg, marginHorizontal: -layout.gutter, paddingHorizontal: layout.gutter },
+  stickyLine: { borderBottomWidth: StyleSheet.hairlineWidth * 2, borderBottomColor: colors.hairline },
+  largeTitle: { flexDirection: 'row', alignItems: 'flex-start', paddingTop: space.xxs, paddingBottom: space.lg },
+  headerLine: { position: 'absolute', left: 0, right: 0, bottom: 0, height: StyleSheet.hairlineWidth * 2, backgroundColor: colors.hairline },
+  kicker: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
+  kickerRule: { width: 18, height: StyleSheet.hairlineWidth * 2, backgroundColor: colors.gilt },
+  ornament: { flexDirection: 'row', alignItems: 'center', gap: 10, alignSelf: 'center' },
+  ornamentRule: { flex: 1, height: StyleSheet.hairlineWidth * 2, backgroundColor: colors.gilt },
   tag: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', height: 22, paddingHorizontal: 8, borderRadius: radius.xs },
   tagText: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.3 },
   photo: { overflow: 'hidden', backgroundColor: colors.surfaceOat },

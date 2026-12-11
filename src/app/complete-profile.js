@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Checkbox, ErrorNote, LegalLink, isoToTr, maskDate, trToIso } from '../components/AuthParts';
 import { Button, Screen, T, TextField, Wordmark, haptic } from '../components/ui';
@@ -9,6 +9,7 @@ import { toast } from '../lib/toast';
 import { useAppStore } from '../state/AppState';
 import { useCatalogStore } from '../state/catalog';
 import { colors, space } from '../theme';
+import { confirm } from '../lib/confirm';
 
 /**
  * Apple/Google ile ilk girişte ya da sözleşme sürümü değiştiğinde açılır: ad, isteğe bağlı doğum tarihi
@@ -65,11 +66,16 @@ export default function CompleteProfile() {
     }
   };
 
-  const cancel = () =>
-    Alert.alert('Vazgeçilsin mi?', 'Sözleşmeyi onaylamadan devam edemezsin. Oturumun kapatılacak.', [
-      { text: 'Kal', style: 'cancel' },
-      { text: 'Çıkış yap', style: 'destructive', onPress: () => signOut() },
-    ]);
+  const cancel = async () => {
+    const ok = await confirm({
+      title: 'Vazgeçilsin mi?',
+      message: 'Sözleşmeyi onaylamadan devam edemezsin. Oturumun kapatılacak.',
+      confirmText: 'Çıkış yap',
+      cancelText: 'Kal',
+      icon: 'log-out',
+    });
+    if (ok) signOut();
+  };
 
   return (
     <Screen keyboard>

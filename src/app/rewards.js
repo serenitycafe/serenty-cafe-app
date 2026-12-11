@@ -39,7 +39,7 @@ export default function Rewards() {
 
   return (
     <View style={styles.root}>
-      <Screen keyboard header={<ScreenHeader title="Ödüllerim" />}>
+      <Screen keyboard title="Ödüllerim" kicker="Huzur Kartın" header={<ScreenHeader title="Ödüllerim" />}>
         {/* Hero: ekrandaki tek koyu yüzey */}
         <View style={styles.hero} accessible accessibilityLabel={`${freeCoffees} ücretsiz ${item.name} hakkın var. Kartında ${stamps} / ${goal} yaprak; ${left} ${item.name} sonra yeni hak.`}>
           <LaurelSprig size={140} color={colors.accent} opacity={0.14} style={styles.sprig} />
@@ -136,6 +136,6 @@ const styles = StyleSheet.create({
   use: { marginLeft: 'auto', alignSelf: 'center' },
   section: { marginTop: space.xxl },
   sectionLead: { marginTop: -space.xxs },
-  note: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm, marginTop: space.lg, padding: space.md, borderRadius: radius.lg, backgroundColor: colors.surfaceMuted },
+  note: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm, marginTop: space.sm, padding: space.md, borderRadius: radius.lg, backgroundColor: colors.surfaceMuted },
   noteText: { flex: 1 },
 });

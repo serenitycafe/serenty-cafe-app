@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef } from 'react';
-import { View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Animated, Platform, StyleSheet, View } from 'react-native';
 import ScreenStatusBar from '../../components/ScreenStatusBar';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,8 +11,30 @@ import { toast } from '../../lib/toast';
 import { noteGameRound, useGameSession } from '../../lib/gameSession';
 import { submitScore, useApp, useAppStore } from '../../state/AppState';
 import { useCatalog } from '../../state/catalog';
-import { colors, space } from '../../theme';
-import { Button, T, haptic } from '../../components/ui';
+import { colors, fonts, space } from '../../theme';
+import { Button, Ornament, T, haptic } from '../../components/ui';
+
+const ND = Platform.OS !== 'web';
+
+// Oyun motoru hazır olana kadar (WebView 'ready' mesajı) markalı bir kapak gösterilir;
+// düz yeşil ekran yerine oyunun adı ve sakin bir yükleniyor durumu görünür.
+function LoadingCover({ title, visible }) {
+  const op = useRef(new Animated.Value(1)).current;
+  const [gone, setGone] = useState(false);
+  useEffect(() => {
+    if (visible) return;
+    Animated.timing(op, { toValue: 0, duration: 220, useNativeDriver: ND }).start(() => setGone(true));
+  }, [visible, op]);
+  if (gone) return null;
+  return (
+    <Animated.View pointerEvents={visible ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, styles.cover, { opacity: op }]} accessibilityLabel={`${title || 'Oyun'} yükleniyor`} accessibilityLiveRegion="polite">
+      <T v="caption" style={styles.coverEyebrow}>SERENITY ARCADE</T>
+      <T v="title" style={styles.coverTitle} numberOfLines={2}>{title || 'Oyun'}</T>
+      <Ornament light style={{ marginVertical: space.md }} />
+      <ActivityIndicator color={colors.gilt} />
+    </Animated.View>
+  );
+}
 
 const escapeHtml = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -22,7 +44,13 @@ export default function GameScreen() {
   const { best, muted, haptics } = useApp();
   const { games } = useCatalog();
   // Panelden kapatılan oyun açılmaz.
-  const active = games.some((g) => g.id === id);
+  const meta = games.find((g) => g.id === id);
+  const active = !!meta;
+  const [ready, setReady] = useState(false);
+  const markReady = useCallback(() => setReady(true), []);
+  // Yedek: 'ready' mesajı bir sebeple gelmezse, sayfa yüklendikten kısa süre sonra kapak kalkar.
+  const fallback = useRef(null);
+  useEffect(() => () => clearTimeout(fallback.current), []);
   const raw = active ? GAME_HTML[id] : null;
 
   // Uygulama Sağlığı: oyun oturumu (yükleme süresi/hatası, süre, skor sonucu).
@@ -69,6 +97,10 @@ export default function GameScreen() {
 
   const onMessage = (m) => {
     if (!m) return;
+    if (m.type === 'ready') {
+      markReady();
+      return;
+    }
     if (m.type === 'exit') {
       if (router.canGoBack()) router.back();
       else router.replace('/games');
@@ -96,9 +128,20 @@ export default function GameScreen() {
       <GameView
         html={html}
         onMessage={onMessage}
-        onLoad={() => session.current?.loaded(true)}
+        onLoad={() => {
+          session.current?.loaded(true);
+          clearTimeout(fallback.current);
+          fallback.current = setTimeout(markReady, 1200);
+        }}
         onLoadError={(reason) => session.current?.loaded(false, reason)}
       />
+      <LoadingCover title={meta?.title || meta?.name} visible={!ready} />
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  cover: { backgroundColor: colors.forest, alignItems: 'center', justifyContent: 'center', padding: space.xl },
+  coverEyebrow: { color: colors.gilt, letterSpacing: 2.4, marginBottom: space.xs },
+  coverTitle: { color: colors.textOnInverse, fontFamily: fonts.serif, textAlign: 'center' },
+});

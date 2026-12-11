@@ -34,15 +34,9 @@
       S.img[k] = im;
     });
   })();
-  // yazı tipi de beklenir: canvas metni Playfair yüklenmeden çizilirse Georgia'ya düşer
-  try {
-    if (document.fonts && document.fonts.load) {
-      imgPending++;
-      var fontDone = false, doneFont = function () { if (fontDone) return; fontDone = true; imgPending--; if (!imgPending) { imgWaiters.splice(0).forEach(function (f) { f(); }); } };
-      document.fonts.load('800 32px "Playfair Display"').then(doneFont, doneFont);
-      setTimeout(doneFont, 1500);
-    }
-  } catch (e) {}
+  // Yazı tipi açılışı BEKLETMEZ: gömülü Playfair hemen yüklenmeye başlar, oyun döngüsü her
+  // karede yeniden çizdiği için font hazır olunca canvas metni kendiliğinden ona geçer.
+  try { if (document.fonts && document.fonts.load) document.fonts.load('800 32px "Playfair Display"').catch(function () {}); } catch (e) {}
   function whenImages(f) { if (!imgPending) f(); else imgWaiters.push(f); }
   // sprite çizimi: S.draw(ad, x, y, w, h, {rot, flip, alpha, sx, sy, sw, sh}) — x,y merkez
   S.draw = function (name, x, y, w, h, o) {

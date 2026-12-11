@@ -6,7 +6,7 @@ import { router } from 'expo-router';
 import { colors, fonts, layout, motion, radius, space } from '../../theme';
 import { useCatalog } from '../../state/catalog';
 import { useLoyaltyItem } from '../../lib/loyaltyItem';
-import { Chip, EmptyState, Icon, IconButton, PageTitle, PressableScale, Screen, T, Tag, TextField, useResponsive } from '../../components/ui';
+import { Chip, EmptyState, Icon, IconButton, PageTitle, PressableScale, Screen, Sticky, T, Tag, TextField, useResponsive } from '../../components/ui';
 import ProductImage from '../../components/ProductImage';
 
 const THUMB = 72;
@@ -119,7 +119,7 @@ export default function Menu() {
     // Tablette iki sütunlu liste için içerik alanı genişler (telefon: standart 640)
     <Screen tabBar keyboard contentStyle={isTablet ? styles.wide : null}>
       <PageTitle
-        overline={`${business.name} · ${business.region?.split(',')[0] || 'Harbiye'}`}
+        kicker={`${business.name} · ${business.region?.split(",")[0] || "Harbiye"}`}
         title="Menü"
         subtitle="Her gün taze demlenir, taze pişer."
         right={<Image source={LOGO} style={styles.logo} accessibilityLabel="Serenity Cafe logosu" accessibilityIgnoresInvertColors />}
@@ -137,17 +137,20 @@ export default function Menu() {
         right={q ? <IconButton name="circle-x" label="Aramayı temizle" iconSize={18} color={colors.textTertiary} onPress={() => setQ('')} style={{ marginRight: -space.sm }} /> : null}
       />
 
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        accessibilityRole="tablist"
-        style={styles.chips}
-        contentContainerStyle={styles.chipsInner}
-      >
-        {categories.map((c) => (
-          <Chip key={c.id} label={c.name} active={cat === c.id} onPress={() => setCat(c.id)} />
-        ))}
-      </ScrollView>
+      {/* Kategori şeridi aşağı kaydırınca üste yapışır */}
+      <Sticky line style={styles.chipsDock}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          accessibilityRole="tablist"
+          style={styles.chips}
+          contentContainerStyle={styles.chipsInner}
+        >
+          {categories.map((c) => (
+            <Chip key={c.id} label={c.name} active={cat === c.id} onPress={() => setCat(c.id)} />
+          ))}
+        </ScrollView>
+      </Sticky>
 
       {total === 0 ? (
         <EmptyState
@@ -182,7 +185,8 @@ export default function Menu() {
 const styles = StyleSheet.create({
   logo: { width: 52, height: 52, borderRadius: 26 },
   wide: { maxWidth: layout.maxWidth * 1.5 + layout.gutter * 2 },
-  chips: { marginHorizontal: -layout.gutter, marginTop: space.sm, flexGrow: 0 },
+  chipsDock: { paddingTop: space.sm, paddingBottom: space.xs },
+  chips: { marginHorizontal: -layout.gutter, flexGrow: 0 },
   chipsInner: { paddingHorizontal: layout.gutter, gap: space.xs, paddingVertical: space.xxs },
   resultCount: { marginTop: space.lg },
   section: { marginTop: space.xl },

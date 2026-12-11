@@ -543,7 +543,7 @@ const styles = StyleSheet.create({
   greet: { paddingTop: space.lg, paddingBottom: space.lg },
   status: { flexDirection: 'row', alignItems: 'center', gap: space.xs, marginTop: space.xxs },
   dot: { width: 8, height: 8, borderRadius: 4 },
-  section: { marginTop: space.huge - space.xs },
+  section: { marginTop: space.xxxl },
   dots: { marginTop: space.md, alignSelf: 'center' },
 
   free: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.sm, paddingVertical: space.sm, paddingHorizontal: space.md, minHeight: 56, backgroundColor: colors.accentSoft, borderRadius: radius.lg },
@@ -571,13 +571,13 @@ const styles = StyleSheet.create({
   tryMeta: { flexDirection: 'row', alignItems: 'center', marginTop: space.xxs },
   tryPrice: { fontFamily: fonts.bold, fontSize: 14, lineHeight: 18, color: colors.textOnPhoto },
 
-  band: { marginTop: space.huge, paddingTop: space.xxl, paddingBottom: space.xxl, backgroundColor: colors.surfaceOat },
+  band: { marginTop: space.xxxl, paddingTop: space.xl, paddingBottom: space.xl, backgroundColor: colors.surfaceOat },
   story: { borderRadius: radius.lg, overflow: 'hidden', backgroundColor: colors.bg },
   storyText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: space.sm },
   storyEyebrow: { fontFamily: fonts.bold, fontSize: 10, lineHeight: 14, letterSpacing: 1, color: colors.accentOnInverse },
   storyTitle: { fontFamily: fonts.serif, fontSize: 17, lineHeight: 22, color: colors.textOnPhoto, marginTop: 2 },
 
-  arcade: { marginTop: space.huge, borderRadius: radius.xl, overflow: 'hidden', backgroundColor: colors.surfaceInverse, minHeight: 200, justifyContent: 'flex-end' },
+  arcade: { marginTop: space.xxxl, borderRadius: radius.xl, overflow: 'hidden', backgroundColor: colors.surfaceInverse, minHeight: 200, justifyContent: 'flex-end' },
   arcadeInner: { flexDirection: 'row', alignItems: 'flex-end', gap: space.md, padding: space.lg, paddingTop: space.huge },
   arcadeTitle: { fontFamily: fonts.bold, fontSize: 18, lineHeight: 24, color: colors.textOnPhoto, marginTop: space.xxs, marginBottom: 2 },
   play: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', paddingLeft: 3 },
@@ -589,7 +589,7 @@ const styles = StyleSheet.create({
   postTitle: { fontFamily: fonts.semibold, color: colors.textStrong, marginTop: 2 },
   postThumb: { width: 84, height: 72 },
 
-  tier: { marginTop: space.huge - space.xs, padding: space.lg, borderRadius: radius.lg, backgroundColor: colors.surfaceOat },
+  tier: { marginTop: space.xxxl, padding: space.lg, borderRadius: radius.lg, backgroundColor: colors.surfaceOat },
   tierRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   tierLink: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 44, paddingLeft: space.sm },
 

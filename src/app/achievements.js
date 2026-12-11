@@ -100,7 +100,7 @@ export default function Achievements() {
   const locked = list.filter((a) => !a.done).sort((a, b) => (b.progress || 0) - (a.progress || 0));
 
   return (
-    <Screen header={<ScreenHeader title="Rozetler & seviyeler" />}>
+    <Screen title="Rozetler & seviyeler" kicker="Yolculuğun" header={<ScreenHeader title="Rozetler & seviyeler" />}>
       {/* Mevcut seviye özeti */}
       <View style={styles.current}>
         <T v="overline">Seviyen</T>
@@ -159,7 +159,7 @@ export default function Achievements() {
       ) : (
         <>
           <Grid items={earned} cols={cols} cellW={cellW} />
-          <T v="overline" accessibilityRole="header" style={styles.subTitle}>Sıradakiler</T>
+          <T v="overline" accessibilityRole="header" style={[styles.subTitle, !earned.length && { marginTop: space.xs }]}>Sıradakiler</T>
           <Grid items={locked} cols={cols} cellW={cellW} />
         </>
       )}

@@ -51,7 +51,11 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "build:games": "node scripts/build-games.js",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "update:production": "npx eas-cli@latest update --channel production --environment production",
+    "update:preview": "npx eas-cli@latest update --channel preview --environment preview",
+    "build:production": "npx eas-cli@latest build --profile production --platform all",
+    "build:preview": "npx eas-cli@latest build --profile preview --platform all"
   },
   "private": true,
   "devDependencies": {

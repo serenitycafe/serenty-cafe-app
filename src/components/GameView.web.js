@@ -25,3 +25,8 @@ export default function GameView({ html, onMessage, onLoad }) {
     />
   );
 }
+
+// Web'de ısındırılacak bir motor yok.
+export function WebViewWarmup() {
+  return null;
+}

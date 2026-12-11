@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Platform, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Linking, Platform, StyleSheet, View } from 'react-native';
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { router, useFocusEffect } from 'expo-router';
@@ -14,6 +14,7 @@ import { deleteAccount } from '../services/account';
 import { setMarketingConsent, updateProfile, useApp, useAppStore } from '../state/AppState';
 import { useCatalog } from '../state/catalog';
 import { Icon, ListGroup, ListRow, Screen, ScreenHeader, Switch, T } from '../components/ui';
+import { confirm } from '../lib/confirm';
 
 const APP_VERSION = Constants.expoConfig?.version ?? '1.0.0';
 
@@ -35,18 +36,7 @@ const PREFS = [
 
 const External = <Icon name="arrow-up-right" size={18} color={colors.textTertiary} />;
 
-function confirm(title, message, okText, destructive = true) {
-  return new Promise((resolve) => {
-    if (Platform.OS === 'web') {
-      resolve(!!globalThis.confirm?.(`${title}\n\n${message}`));
-      return;
-    }
-    Alert.alert(title, message, [
-      { text: 'Vazgeç', style: 'cancel', onPress: () => resolve(false) },
-      { text: okText, style: destructive ? 'destructive' : 'default', onPress: () => resolve(true) },
-    ]);
-  });
-}
+const ask = (title, message, confirmText, icon, destructive = true) => confirm({ title, message, confirmText, destructive, icon });
 
 /** Ayarlar: bildirim tercihleri, pazarlama izni, liderlik görünürlüğü, cihaz tercihleri, yasal metinler, çıkış, hesap silme. */
 export default function Settings() {
@@ -80,7 +70,7 @@ export default function Settings() {
 
   const setMarketing = async (v) => {
     if (!v) {
-      const ok = await confirm('Kampanya izni kapatılsın mı?', 'Kampanya ve fırsat bildirimleri artık gönderilmez. Yaprak, ödül ve hesap bildirimlerin devam eder.', 'Kapat');
+      const ok = await ask('Kampanya izni kapatılsın mı?', 'Kampanya ve fırsat bildirimleri artık gönderilmez. Yaprak, ödül ve hesap bildirimlerin devam eder.', 'Kapat', 'bell-off', false);
       if (!ok) return;
     }
     save('marketing', async () => {
@@ -108,27 +98,28 @@ export default function Settings() {
   };
 
   const logout = async () => {
-    const ok = await confirm('Çıkış yap', 'Yaprakların ve ödüllerin hesabında kayıtlı kalır.', 'Çıkış yap');
+    const ok = await ask('Çıkış yapılsın mı?', 'Yaprakların ve ödüllerin hesabında kayıtlı kalır; tekrar giriş yaptığında hepsi seni bekliyor olacak.', 'Çıkış yap', 'log-out', false);
     if (!ok) return;
     await signOut();
     toast.info('Çıkış yapıldı', 'Görüşmek üzere!');
   };
 
   const removeAccount = async () => {
-    const step1 = await confirm(
+    const step1 = await ask(
       'Hesabını silmek istiyor musun?',
       fillItem('Huzur Kartın, yaprakların, ücretsiz {urun} hakların, kuponların, oyun skorların ve görüşlerin kalıcı olarak silinir. Bu işlem geri alınamaz.'),
       'Devam et',
+      'user-x',
     );
     if (!step1) return;
-    const step2 = await confirm('Son onay', 'Hesabın ve tüm verilerin şimdi kalıcı olarak silinecek. Emin misin?', 'Hesabımı sil');
+    const step2 = await ask('Son onay', 'Hesabın ve tüm verilerin şimdi kalıcı olarak silinecek. Emin misin?', 'Hesabımı kalıcı olarak sil', 'trash-2');
     if (!step2) return;
     setDeleting(true);
     try {
       await deleteAccount();
       toast.success('Hesabın silindi', 'Serenity’de seni yine görmek isteriz.');
     } catch (e) {
-      Alert.alert('Hesap silinemedi', e?.message || 'Birazdan tekrar dener misin?');
+      toast.error('Hesap silinemedi', e?.message || 'Birazdan tekrar dener misin?');
     } finally {
       setDeleting(false);
     }
@@ -137,7 +128,7 @@ export default function Settings() {
   const spin = (key) => (saving === key ? <ActivityIndicator color={colors.primary} /> : null);
 
   return (
-    <Screen header={<ScreenHeader title="Ayarlar" />}>
+    <Screen title="Ayarlar" kicker="Hesabın ve tercihlerin" header={<ScreenHeader title="Ayarlar" />}>
       <ListGroup title="Profil" style={styles.first}>
         <ListRow icon="user" title={user.fullName || 'Ad soyad'} subtitle={user.email || undefined} onPress={() => router.push('/edit-profile')} accessibilityHint="Profil bilgilerini düzenle" />
       </ListGroup>

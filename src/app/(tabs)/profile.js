@@ -41,7 +41,7 @@ export default function Profile() {
 
   return (
     <Screen tabBar>
-      <PageTitle title="Profil" />
+      <PageTitle kicker="Huzur Kartı üyeliğin" title="Profil" />
 
       {/* Kimlik */}
       <View
