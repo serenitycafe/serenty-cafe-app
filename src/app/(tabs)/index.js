@@ -464,11 +464,25 @@ export default function Home() {
 
       {/* Ziyaret: kısa ve net */}
       <SectionHeader title={t('Bizi ziyaret et')} style={styles.section} />
+      {!catalogReady ? (
+        <SkeletonGroup style={styles.visit}>
+          {[0, 1, 2].map((i) => (
+            <View key={i} style={[styles.visitRow, { alignItems: 'center' }]}>
+              <Skeleton width={22} height={22} radius={11} />
+              <View style={{ flex: 1, gap: 8 }}>
+                <Skeleton width="70%" height={15} />
+                <Skeleton width="40%" height={12} />
+              </View>
+            </View>
+          ))}
+        </SkeletonGroup>
+      ) : (
       <View style={styles.visit}>
         <VisitRow icon="clock" title={hoursSummary(business.hours)} subtitle={status.text} />
         <VisitRow icon="map-pin" title={business.address} subtitle={t('Yol tarifi al')} onPress={() => Linking.openURL(business.mapsUrl).catch(() => {})} label={t('{address}, yol tarifi al', { address: business.address })} hint={t('Haritalarda açılır')} />
         <VisitRow icon="phone" title={business.phone} subtitle={t('Rezervasyon ve bilgi')} onPress={() => Linking.openURL(business.phoneTel).catch(() => {})} label={t('Ara: {phone}', { phone: business.phone })} hint={t('Telefon uygulamasında arama başlatır')} />
       </View>
+      )}
       </>
       ) : null}
     </Screen>

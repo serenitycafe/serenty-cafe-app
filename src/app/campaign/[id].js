@@ -23,7 +23,7 @@ export default function Campaign() {
 
   if (!c) {
     return (
-      <Screen header={<ScreenHeader />}>
+      <Screen header={<ScreenHeader title={t('Kampanya')} />}>
         {!ready ? (
           <SkeletonDetail imageHeight={220} />
         ) : (

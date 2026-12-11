@@ -5,13 +5,15 @@
 import { useEffect, useRef } from 'react';
 import { Animated, Image, Platform, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import Svg, { Circle, Defs, Ellipse, LinearGradient as SvgGradient, RadialGradient, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, LinearGradient as SvgGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { elevation, fonts, isDark, radius, space } from '../theme';
 import { useApp, useUserReady } from '../state/AppState';
 import { useCatalogStore } from '../state/catalog';
 import { useLoyaltyItem } from '../lib/loyaltyItem';
+import { usePresence } from '../lib/presence';
+import { router } from 'expo-router';
 import { Icon, MAX_FONT_SCALE, PressableScale, Skeleton, SkeletonGroup } from './ui';
-import { isEN, t } from '../i18n';
+import { isEN, t, tp } from '../i18n';
 
 const ND = Platform.OS !== 'web';
 const logo = require('../../assets/images/logo.jpg');
@@ -79,23 +81,29 @@ function Ring({ value, max, size = 92 }) {
 // Yumuşak ışık lekeleri: radyal degrade (her platformda aynı; Android'de bulanıklığa bağlı değil).
 // Ara duraklar (ease-out) keskin halka/bant oluşmasını engeller. Light mode'da kart krem zemin üzerinde
 // durduğu için sarı ışık kirli görünüyordu: orada sarı yok, yeşil ve pembe çok daha hafif.
+// cx/cy/r: kartın kendi kutusuna göre oran (objectBoundingBox). Her ışık kartla AYNI boyutta bir Rect'i
+// boyar: tuval dışına taşan şekil yok. (iOS'ta react-native-svg dışarı taşan elipsin degradesini
+// görünen alana göre kesip dikdörtgen kenar bırakıyordu.)
 const AURA = isDark
   ? [
-      { id: 'auG', color: '#93CB70', o: 0.5, cx: '8%', cy: '2%', rx: 210, ry: 180 },
-      { id: 'auY', color: '#FFCB51', o: 0.26, cx: '100%', cy: '105%', rx: 220, ry: 170 },
-      { id: 'auB', color: '#E9ACA9', o: 0.16, cx: '70%', cy: '28%', rx: 120, ry: 100 },
+      { id: 'auG', color: '#93CB70', o: 0.5, cx: 0.08, cy: 0.02, r: 0.62 },
+      // Altın: kartın altında geniş, alçak ufuk ışığı; kenarlara varmadan söner.
+      { id: 'auY', color: '#FFCB51', o: 0.16, cx: 0.62, cy: 1.0, r: 0.6 },
+      { id: 'auB', color: '#E9ACA9', o: 0.16, cx: 0.7, cy: 0.28, r: 0.34 },
     ]
   : [
-      { id: 'auG', color: '#93CB70', o: 0.34, cx: '6%', cy: '0%', rx: 230, ry: 190 },
-      { id: 'auB', color: '#E9ACA9', o: 0.1, cx: '78%', cy: '30%', rx: 140, ry: 110 },
+      { id: 'auG', color: '#93CB70', o: 0.34, cx: 0.06, cy: 0, r: 0.66 },
+      { id: 'auB', color: '#E9ACA9', o: 0.1, cx: 0.78, cy: 0.3, r: 0.38 },
     ];
 
 function Aura() {
   return (
-    <Svg pointerEvents="none" width="100%" height="100%" style={StyleSheet.absoluteFill} aria-hidden>
+    // Boyut YALNIZ absoluteFill ile: width="100%" iOS'ta kartın dolgusu düşülmüş alana göre çözülüyor,
+    // tuval kartı tam kaplamıyor ve ışık sağ/alt kenarda dikdörtgen kesiliyordu.
+    <Svg pointerEvents="none" style={StyleSheet.absoluteFill} aria-hidden>
       <Defs>
         {AURA.map((a) => (
-          <RadialGradient key={a.id} id={a.id} cx="50%" cy="50%" r="50%">
+          <RadialGradient key={a.id} id={a.id} cx={a.cx} cy={a.cy} fx={a.cx} fy={a.cy} r={a.r} gradientUnits="objectBoundingBox">
             <Stop offset="0" stopColor={a.color} stopOpacity={a.o} />
             <Stop offset="0.35" stopColor={a.color} stopOpacity={a.o * 0.55} />
             <Stop offset="0.7" stopColor={a.color} stopOpacity={a.o * 0.15} />
@@ -104,14 +112,14 @@ function Aura() {
         ))}
       </Defs>
       {AURA.map((a) => (
-        <Ellipse key={a.id} cx={a.cx} cy={a.cy} rx={a.rx} ry={a.ry} fill={`url(#${a.id})`} />
+        <Rect key={a.id} x="0" y="0" width="100%" height="100%" fill={`url(#${a.id})`} />
       ))}
     </Svg>
   );
 }
 
 /** Kartın kendi koyu zemininde iskeleti: aynı yükseklik, gerçek kart gelince yerinden oynamaz. */
-function LoyaltyCardSkeleton() {
+export function LoyaltyCardSkeleton() {
   return (
     <SkeletonGroup style={styles.card}>
       <LinearGradient pointerEvents="none" colors={['#1D2C23', '#121A15']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
@@ -191,6 +199,7 @@ function LoyaltyCardContent({ onPress, compact }) {
           <Text maxFontSizeMultiplier={1.3} style={styles.tierText}>{tier.name}</Text>
         </View>
       </View>
+      <PresencePill />
 
       <View style={styles.mid}>
         <View style={{ flex: 1 }}>
@@ -226,6 +235,33 @@ function LoyaltyCardContent({ onPress, compact }) {
   );
 }
 
+// Mekânda kimler var — kompakt canlı rozet ("12 aktif"). Kimse yoksa hiç çizilmez.
+// Sen de mekândaysan hap parlaklaşır. Dokununca liste açılır (kartın kendi dokunuşu QR'ı açar).
+function PresencePill() {
+  const { people, active } = usePresence();
+  if (people <= 0) return null;
+  const n = people > 99 ? '99+' : String(people);
+  return (
+    <PressableScale
+      onPress={() => router.push('/presence')}
+      hapticKind="select"
+      hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
+      accessibilityLabel={
+        active
+          ? tp(people, "{n} kişi şu an Serenity'de, sen de buradasın. Kimlerin olduğunu gör", "{n} person at Serenity right now, including you. See who's here", "{n} people at Serenity right now, including you. See who's here")
+          : tp(people, "{n} kişi şu an Serenity'de. Kimlerin olduğunu gör", "{n} person at Serenity right now. See who's here", "{n} people at Serenity right now. See who's here")
+      }
+      containerStyle={styles.liveWrap}
+      style={[styles.live, active && styles.liveActive]}
+    >
+      <View style={styles.liveDot} />
+      <Text maxFontSizeMultiplier={1.2} style={styles.liveNum}>{n}</Text>
+      <Text maxFontSizeMultiplier={1.2} style={styles.liveLbl}>{t(' aktif')}</Text>
+      <Icon name="chevron-right" size={12} color={INK_2} />
+    </PressableScale>
+  );
+}
+
 const styles = StyleSheet.create({
   card: { borderRadius: radius.xl, padding: space.lg, overflow: 'hidden', backgroundColor: '#141D17', borderWidth: 1, borderColor: GLASS_EDGE, ...elevation.soft },
   topEdge: { position: 'absolute', top: 0, left: 0, right: 0, height: 1 },
@@ -236,6 +272,14 @@ const styles = StyleSheet.create({
   brandSub: { fontFamily: fonts.medium, fontSize: 11, lineHeight: 14, letterSpacing: 1.4, color: INK_2, textTransform: 'uppercase' },
   tier: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 30, paddingHorizontal: 12, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: 'rgba(255,203,81,0.35)' },
   tierText: { fontFamily: fonts.semibold, fontSize: 12, color: GOLD },
+
+  liveWrap: { alignSelf: 'flex-start', marginTop: space.sm },
+  live: { flexDirection: 'row', alignItems: 'center', height: 26, paddingHorizontal: 10, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.08)' },
+  liveActive: { backgroundColor: 'rgba(255,255,255,0.18)' },
+  // "Çevrimiçi" evrensel olarak yeşil okunur: bilerek palet dışı canlı yeşil.
+  liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#22C55E', marginRight: 6 },
+  liveNum: { fontFamily: fonts.extrabold, fontSize: 12.5, color: INK },
+  liveLbl: { fontFamily: fonts.semibold, fontSize: 12.5, color: INK_2, marginRight: 2 },
 
   mid: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginTop: space.lg },
   leftBig: { fontFamily: fonts.serif, fontSize: 30, lineHeight: 36, color: INK, letterSpacing: -0.3 },

@@ -13,7 +13,7 @@ import { flushScoreQueue, useAppStore } from '../state/AppState';
 import { useCatalogStore } from '../state/catalog';
 import { flushAnalytics, setAnalyticsUser, track } from './analytics';
 import { rpc, setAuthErrorHandler } from './api';
-import { registerPush, unregisterPush } from './push';
+import { registerPush, unlinkPushUser } from './push';
 import { ChunkedSecureStore, isSupabaseConfigured, supabase } from './supabase';
 import { toast } from './toast';
 import { t } from '../i18n';
@@ -187,14 +187,16 @@ export function initSession() {
   });
 }
 
-/** Çıkış: push token kaldırılır, oturum kapatılır, cihazdaki kullanıcı önbelleği silinir. */
-export async function signOut({ remote = true, keepDisabled = false } = {}) {
-  if (remote) await unregisterPush();
+/** Çıkış: oturum kapatılır, push cihaz bağı çözülür, cihazdaki kullanıcı önbelleği silinir. */
+export async function signOut({ keepDisabled = false } = {}) {
   await flushAnalytics();
   unsubscribe();
   lastSync = 0;
   // Yalnızca bu cihazın oturumu kapanır.
   await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+  // Oturum silindikten SONRA: kayıt anonim yapılır → bu cihaza o hesabın bildirimi gitmez
+  // (Koordinat unlinkPushUser). Hesap silindiyse satır zaten bağsız kalır (on delete set null).
+  unlinkPushUser();
   signOutGoogle();
   setAnalyticsUser(null);
   useAppStore.getState().wipe();

@@ -494,8 +494,8 @@ function LargeTitle({ kicker, title, lead, right }) {
     <View style={styles.largeTitle}>
       <View style={{ flex: 1 }}>
         {kicker ? <Kicker>{kicker}</Kicker> : null}
-        <T v="largeTitle" accessibilityRole="header">{title}</T>
-        <TitleRule />
+        {title ? <T v="largeTitle" accessibilityRole="header">{title}</T> : null}
+        {title ? <TitleRule /> : null}
         {lead ? <T v="callout" style={{ color: colors.textSecondary, marginTop: space.sm }}>{lead}</T> : null}
       </View>
       {right ? <View style={{ marginTop: 4 }}>{right}</View> : null}
@@ -504,7 +504,9 @@ function LargeTitle({ kicker, title, lead, right }) {
 }
 
 // Ekran iskeleti: güvenli alan, tablet için ortalanmış içerik genişliği, klavye uyumu.
-// title/kicker/lead: içerikte büyük serif başlık; ScreenHeader küçük başlığı ancak bu başlık kayınca gösterir.
+// title/kicker/lead: içerikte büyük serif başlık (sekme ekranları). Geri düğmeli (header'lı) ekranda
+// başlık geri düğmesinin yanında, ScreenHeader'da HEP görünür; kicker alt başlık olur, içerikte yalnız
+// lead/titleRight kalır.
 // <Sticky> çocukları kaydırırken üste yapışır.
 // statusBar: durum çubuğu simgeleri ('light' | 'dark'); verilmezse ekranın zeminine göre otomatik
 // (koyu zemin → açık simgeler). Fotoğrafla başlayan ekranlar 'light' verir. Yalnız odaktaki ekran uygular.
@@ -515,7 +517,17 @@ export function Screen({ children, header, scroll = true, tabBar, keyboard, cont
   const inner = [{ width: '100%', maxWidth: layout.maxWidth + layout.gutter * 2, alignSelf: 'center', paddingHorizontal: layout.gutter }, contentStyle];
   const items = Children.toArray(children);
   const hasSticky = items.some((c) => isValidElement(c) && c.type === Sticky);
-  const head = title ? <LargeTitle key="__title" kicker={kicker} title={title} lead={lead} right={titleRight} /> : null;
+  const inHeader = !!title && isValidElement(header) && header.type === ScreenHeader;
+  if (inHeader) {
+    header = cloneElement(header, { title: header.props.title ?? title, subtitle: header.props.subtitle ?? kicker });
+  }
+  const head = inHeader
+    ? lead || titleRight
+      ? <LargeTitle key="__title" lead={lead} right={titleRight} />
+      : null
+    : title
+      ? <LargeTitle key="__title" kicker={kicker} title={title} lead={lead} right={titleRight} />
+      : null;
   const onScrollEvt = Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: ND, listener: onScroll });
 
   let content;
@@ -565,7 +577,7 @@ export function Screen({ children, header, scroll = true, tabBar, keyboard, cont
     </View>
   );
   const main = (
-    <ScrollCtx.Provider value={scroll ? { scrollY, largeTitle: !!title } : null}>
+    <ScrollCtx.Provider value={scroll ? { scrollY, largeTitle: !!title && !inHeader } : null}>
       <View style={{ flex: 1, backgroundColor: bg }}>
         <ScreenStatusBar style={statusBar || statusBarFor(bg)} />
         {header}

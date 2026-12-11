@@ -99,9 +99,11 @@ export default function Register() {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={[styles.scroll, { paddingTop: insets.top + space.xxs, paddingBottom: insets.bottom + space.xl }]}
         >
-          <IconButton name="chevron-left" label={t('Geri')} onPress={goLogin} iconSize={26} color={colors.textStrong} style={styles.back} />
-
-          <T v="largeTitle" accessibilityRole="header" style={styles.title}>{t('Hesabını oluştur')}</T>
+          {/* Başlık geri düğmesinin yanında (diğer geri düğmeli ekranlarla aynı) */}
+          <View style={styles.topBar}>
+            <IconButton name="chevron-left" label={t('Geri')} onPress={goLogin} iconSize={26} color={colors.textStrong} style={styles.back} />
+            <T v="headline" accessibilityRole="header" numberOfLines={1} style={styles.title}>{t('Hesabını oluştur')}</T>
+          </View>
           <T v="body" style={styles.lead}>{t('Bir dakikada Huzur Kartın hazır.')}</T>
 
           <View style={styles.row}>
@@ -239,8 +241,9 @@ export default function Register() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   scroll: { flexGrow: 1, width: '100%', maxWidth: FORM_WIDTH + layout.gutter * 2, alignSelf: 'center', paddingHorizontal: layout.gutter },
-  back: { marginLeft: -space.sm, marginBottom: space.sm },
-  title: { marginTop: space.xs },
+  topBar: { flexDirection: 'row', alignItems: 'center', gap: space.xs, marginBottom: space.sm },
+  back: { marginLeft: -space.sm },
+  title: { flex: 1 },
   lead: { color: colors.textSecondary, marginTop: space.xs, marginBottom: space.xl },
   row: { flexDirection: 'row', gap: space.sm },
   flex: { flex: 1 },

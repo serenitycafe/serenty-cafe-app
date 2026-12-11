@@ -200,7 +200,7 @@ export default function Product() {
   const ready = useCatalogReady();
   if (!p) {
     return (
-      <Screen header={<ScreenHeader close sheet />}>
+      <Screen header={<ScreenHeader title={t('Ürün')} close sheet />}>
         {Platform.OS === 'ios' ? <ScreenStatusBar style="light" /> : null}
         {/* Bildirim/bağlantıdan açılış: katalog henüz gelmediyse "bulunamadı" demeden önce bekle */}
         {!ready ? <SkeletonDetail /> : <EmptyState icon="coffee" title={t('Ürün bulunamadı')} body={t('Bu ürün menüden kaldırılmış olabilir.')} action={t('Menüye dön')} onAction={() => router.replace('/menu')} />}

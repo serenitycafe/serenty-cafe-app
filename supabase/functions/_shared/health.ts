@@ -63,6 +63,26 @@ export function reportServerFailure(fn: string, message: string, req: Request, s
   report(fn, message, undefined, req.headers.get('x-request-id')?.slice(0, 64) ?? null, status);
 }
 
+// Push sağlayıcısının (Expo) yanıtı → public.push_deliveries (Uygulama Sağlığı > Bildirimler).
+// "accepted" = Expo kabul etti; cihaza teslim DEĞİL (makbuzlar push_campaigns'te).
+export function recordPushDelivery(source: string, d: {
+  provider_id?: string | null; recipients?: number | null; status: 'accepted' | 'failed';
+  error?: string | null; ref?: Record<string, unknown>;
+}) {
+  try {
+    const p = adminClient()
+      .from('push_deliveries')
+      .insert({
+        source, provider_id: d.provider_id ?? null, recipients: d.recipients ?? null, status: d.status,
+        error: d.error ? String(d.error).slice(0, 500) : null, ref: d.ref ?? {},
+      })
+      .then(() => {}, () => {});
+    (globalThis as any).EdgeRuntime?.waitUntil?.(p);
+  } catch {
+    // yut
+  }
+}
+
 export function withHealth(fn: string, handler: Handler): Handler {
   return async (req: Request) => {
     const requestId = req.headers.get('x-request-id')?.slice(0, 64) ?? null;

@@ -4,8 +4,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 
 import Markdown from '../../components/Markdown';
 import ScreenStatusBar from '../../components/ScreenStatusBar';
-import { Button, EmptyState, Screen, ScreenHeader, Skeleton, SkeletonGroup, SkeletonText, T } from '../../components/ui';
-import { isSupabaseConfigured, supabase } from '../../lib/supabase';
+import { EmptyState, Screen, ScreenHeader, Skeleton, SkeletonGroup, SkeletonText, T } from '../../components/ui';
+import { cachedLegalDoc, loadLegalDoc } from '../../lib/legal';
 import { space } from '../../theme';
 import { LOCALE, t } from '../../i18n';
 
@@ -19,34 +19,33 @@ const LEGAL_TITLES = {
   'hesap-silme': t('Hesap Silme'),
 };
 
-const SITE = (process.env.EXPO_PUBLIC_SITE_URL || 'https://serenitycafetr.com').replace(/\/$/, '');
-
-/** Yasal metin: sunucudaki güncel sürüm (legal_documents); erişilemezse web sitesindeki sayfa. */
+/** Yasal metin: Supabase'deki güncel sürüm (legal_documents), uygulama içinde gösterilir.
+ *  Önbellekte varsa anında çizilir, arkada tazelenir. Web sitesine yönlendirme yoktur. */
 export default function LegalDoc() {
   const { slug } = useLocalSearchParams();
   const key = typeof slug === 'string' ? slug : '';
   const [state, setState] = useState({ loading: true, doc: null, error: false });
 
+  const [attempt, setAttempt] = useState(0);
+
   useEffect(() => {
     let alive = true;
-    if (!isSupabaseConfigured || !LEGAL_TITLES[key]) {
+    if (!LEGAL_TITLES[key]) {
       setState({ loading: false, doc: null, error: true });
       return undefined;
     }
-    // RPC: şirket bilgileri (unvan, adres, e-posta…) panelden gelir ve metne yerleştirilmiş döner.
-    supabase
-      .rpc('legal_documents_public', { p_slug: key })
-      .then(({ data, error }) => {
-        const doc = Array.isArray(data) ? data[0] || null : null;
-        if (alive) setState({ loading: false, doc, error: !!error || !doc });
-      })
-      .catch(() => alive && setState({ loading: false, doc: null, error: true }));
+    setState((s) => ({ ...s, loading: !s.doc, error: false }));
+    cachedLegalDoc(key).then((doc) => {
+      if (alive && doc) setState((s) => (s.doc ? s : { loading: false, doc, error: false }));
+    });
+    loadLegalDoc(key)
+      .then((doc) => alive && setState({ loading: false, doc, error: false }))
+      .catch(() => alive && setState((s) => (s.doc ? { ...s, loading: false } : { loading: false, doc: null, error: true })));
     return () => {
       alive = false;
     };
-  }, [key]);
+  }, [key, attempt]);
 
-  const webUrl = `${SITE}/${key}/`;
   const title = state.doc?.title || LEGAL_TITLES[key] || t('Yasal metin');
 
   return (
@@ -72,8 +71,7 @@ export default function LegalDoc() {
             onLink={(href) => {
               const m = /^\/([a-z0-9-]+)\/?$/.exec(href);
               if (m && LEGAL_TITLES[m[1]]) router.push(`/legal/${m[1]}`);
-              else if (/^(https?:|mailto:|tel:)/.test(href)) Linking.openURL(href).catch(() => {});
-              else if (href.startsWith('/')) Linking.openURL(`${SITE}${href}`).catch(() => {});
+              else if (/^(https:|mailto:|tel:)/.test(href)) Linking.openURL(href).catch(() => {});
             }}
           />
         </View>
@@ -81,12 +79,14 @@ export default function LegalDoc() {
         <EmptyState
           icon="file-text"
           title={t('Metin şu an yüklenemedi')}
-          body={t('İnternet bağlantını kontrol et ya da metnin güncel hâlini web sitemizde oku.')}
-          action={t('Web sitesinde aç')}
-          onAction={() => Linking.openURL(webUrl).catch(() => {})}
+          body={t('İnternet bağlantını kontrol edip tekrar dene.')}
+          action={t('Tekrar dene')}
+          onAction={() => {
+            setState({ loading: true, doc: null, error: false });
+            setAttempt((n) => n + 1);
+          }}
         />
       )}
-      {state.doc ? <Button title={t('Web sitesinde aç')} variant="tertiary" icon="external-link" onPress={() => Linking.openURL(webUrl).catch(() => {})} style={{ marginTop: space.lg }} /> : null}
     </Screen>
   );
 }

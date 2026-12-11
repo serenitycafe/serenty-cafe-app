@@ -54,3 +54,9 @@ supabase/**/.env*
 
 # Claude Code yerel ayarları
 .claude/settings.local.json
+
+# Firebase (EAS dosya ortam değişkeni GOOGLE_SERVICES_JSON ile verilir; depoya girmez)
+google-services.json
+GoogleService-Info.plist
+# Firebase hizmet hesabı anahtarı (gizli; EAS credentials ile yüklenir, depoya ve derleme arşivine girmez)
+*firebase-adminsdk*.json

@@ -2,28 +2,24 @@
  * Ana sayfada panel ayarlarına bağlı kartlar (Koordinat ana sayfa kartlarının Serenity uyarlaması):
  *  - Saatli kampanya   (Ayarlar → Sadakat & Kampanya → Kampanya · app_settings campaign.timed)
  *  - Doğum günü ikramı (Ayarlar → Doğum Günü · get_my_birthday_reward)
- *  - Mekânda           (Ayarlar → Sadakat → Mekânda sayılma süresi · my_presence / qr_presence)
  * Her kart koşulu sağlanmazsa hiç çizilmez.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { router, useFocusEffect } from 'expo-router';
+import { router } from 'expo-router';
 
 import { Icon, PressableScale, T } from './ui';
-import { rpc } from '../lib/api';
 import { hourLabel, isCampaignLive, usePublicSetting } from '../lib/appConfig';
 import { useBirthdayReward } from '../lib/birthday';
 import { fillItem, useLoyaltyItem } from '../lib/loyaltyItem';
-import { useSession } from '../lib/session';
 import { colors, fonts, radius, space } from '../theme';
-import { LOCALE, t, tp } from '../i18n';
+import { t } from '../i18n';
 
 export default function HomeSettingsCards() {
   return (
     <>
       <BirthdayCard />
       <TimedCampaignCard />
-      <PresenceCard />
     </>
   );
 }
@@ -90,78 +86,11 @@ function BirthdayCard() {
   );
 }
 
-const timeOf = (iso) => {
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
-};
-
-// Son N dakikada kasada QR okutanlar "mekânda" sayılır (N panelden). Adlar maskeli gelir.
-function PresenceCard() {
-  const signedIn = useSession((s) => s.status === 'signedIn');
-  const [me, setMe] = useState(null);
-  const [people, setPeople] = useState(null);
-  const [open, setOpen] = useState(false);
-
-  const load = useCallback(() => {
-    if (!signedIn) return;
-    rpc('my_presence')
-      .then((r) => setMe(r && typeof r === 'object' ? r : null))
-      .catch(() => {});
-  }, [signedIn]);
-  useFocusEffect(load);
-
-  const toggle = () => {
-    const next = !open;
-    setOpen(next);
-    if (next) {
-      rpc('qr_presence')
-        .then((rows) => setPeople(Array.isArray(rows) ? rows : []))
-        .catch(() => setPeople([]));
-    }
-  };
-
-  const count = Number(me?.people) || 0;
-  if (!signedIn || count <= 0) return null;
-  const others = Math.max(0, count - (me?.active ? 1 : 0));
-  const title = me?.active
-    ? others > 0
-      ? tp(count, 'Mekândasın · seninle birlikte {n} kişi', "You're here · {n} person including you", "You're here · {n} people including you")
-      : t('Mekândasın')
-    : tp(count, 'Şu an mekânda {n} kişi var', '{n} person here right now', '{n} people here right now');
-  const sub = me?.active && me?.expires_at ? t("Listede {time}'e kadar görünürsün", { time: timeOf(me.expires_at) }) : t('Kasada QR okutanlar burada görünür');
-
-  return (
-    <PressableScale onPress={toggle} accessibilityLabel={`${title}. ${sub}`} accessibilityState={{ expanded: open }} scaleTo={0.99} style={[styles.row, styles.presence, open && { flexWrap: 'wrap' }]}>
-      <Icon name="users" size={20} color={colors.primary} />
-      <View style={{ flex: 1 }}>
-        <T v="subhead">{title}</T>
-        <T v="footnote">{sub}</T>
-      </View>
-      <Icon name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.primary} />
-      {open ? (
-        <View style={styles.people}>
-          {(people || []).slice(0, 30).map((p, i) => (
-            <View key={i} style={[styles.person, p.is_me && styles.personMe]}>
-              <T v="caption" style={{ color: p.is_me ? colors.textOnPrimary : colors.text }}>
-                {p.is_me ? t('Sen') : p.initials}
-              </T>
-            </View>
-          ))}
-        </View>
-      ) : null}
-    </PressableScale>
-  );
-}
-
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.sm, paddingVertical: space.sm, paddingHorizontal: space.md, minHeight: 56, borderRadius: radius.lg },
   campaign: { backgroundColor: colors.primarySoft },
   birthday: { backgroundColor: colors.accentSoft },
-  presence: { backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
   badge: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   emoji: { fontFamily: fonts.regular, fontSize: 18, lineHeight: 22 },
   pill: { paddingHorizontal: space.xs, paddingVertical: 3, borderRadius: radius.pill, backgroundColor: colors.primary },
-  people: { width: '100%', flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, paddingTop: space.xs },
-  person: { paddingHorizontal: space.sm, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: colors.surfaceMuted },
-  personMe: { backgroundColor: colors.primary },
 });

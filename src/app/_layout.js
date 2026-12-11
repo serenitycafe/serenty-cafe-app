@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { ActivityIndicator, Linking, Platform, View } from 'react-native';
+import { Linking, Platform } from 'react-native';
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { router, Stack } from 'expo-router';
@@ -21,11 +21,13 @@ import { configureNotifications } from '../lib/notify';
 import { initSession, signOut, syncUser, useSession } from '../lib/session';
 import { initInstallTracking } from '../lib/installs';
 import { useAppStore } from '../state/AppState';
+import { prefetchLegalDocs } from '../lib/legal';
 import { useCatalogStore } from '../state/catalog';
 import { compareVersions, profileNeedsCompletion } from '../lib/entry';
 import { colors } from '../theme';
 import { useSystemThemeWatch } from '../lib/themeWatch';
 import { t } from '../i18n';
+import BootSkeleton from '../components/BootSkeleton';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 configureNotifications();
@@ -83,6 +85,8 @@ export default function RootLayout() {
 
   useEffect(() => {
     useCatalogStore.getState().refresh({ force: true });
+    // Yasal metinler Supabase'den önceden alınıp cihazda saklanır (çevrimdışı da açılır).
+    prefetchLegalDocs();
   }, []);
 
   // EAS Update: sessiz güncelleme + panelden "Kritik OTA" (Ayarlar → Sürüm).
@@ -145,9 +149,7 @@ export default function RootLayout() {
             onSecondary={() => signOut()}
           />
         ) : (
-          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg }}>
-            <ActivityIndicator color={colors.primary} />
-          </View>
+          <BootSkeleton />
         )}
       </SafeAreaProvider>
     );
@@ -169,6 +171,7 @@ export default function RootLayout() {
           <Stack.Screen name="game/[id]" options={{ animation: 'fade', gestureEnabled: false, contentStyle: { backgroundColor: colors.forest } }} />
           <Stack.Screen name="product/[id]" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
           <Stack.Screen name="profile" />
+          <Stack.Screen name="presence" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
           <Stack.Screen name="menu" />
           <Stack.Screen name="achievements" />
           <Stack.Screen name="feedback" />

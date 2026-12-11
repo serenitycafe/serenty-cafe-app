@@ -10,7 +10,7 @@ const fs = require('fs');
 const path = require('path');
 
 /**
- * Firebase Cloud Messaging (Android push): google-services.json.
+ * Firebase Cloud Messaging (Android push — Expo Push Service FCM v1 ile teslim eder): google-services.json.
  * - EAS Build: dosyayı "file" türünde ortam değişkeni olarak yükleyin →
  *   `npx eas-cli@latest env:create --name GOOGLE_SERVICES_JSON --type file --value ./google-services.json --visibility secret`
  * - Yerel derleme: proje köküne google-services.json koymanız yeterli.

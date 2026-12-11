@@ -11,10 +11,17 @@ export function configureNotifications() {
   if (configured || Platform.OS === 'web') return;
   configured = true;
   Notifications.setNotificationHandler({
-    handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }),
+    handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
   });
   if (Platform.OS === 'android') {
-    Notifications.setNotificationChannelAsync('default', { name: 'Serenity Cafe', importance: 5 /* AndroidImportance.DEFAULT */ }).catch(() => {});
+    // Kanal kimliği sunucuyla AYNI (supabase/functions/_shared/push.ts → ANDROID_CHANNEL).
+    Notifications.setNotificationChannelAsync('default', {
+      name: 'Serenity Cafe',
+      importance: 6, // AndroidImportance.HIGH (heads-up)
+      vibrationPattern: [0, 200, 120, 200],
+      lightColor: '#2D5925',
+      lockscreenVisibility: 1, // AndroidNotificationVisibility.PUBLIC
+    }).catch(() => {});
   }
 }
 

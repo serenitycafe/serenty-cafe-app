@@ -75,6 +75,14 @@ verify_jwt = false
 # Zamanlayıcı (pg_cron → pg_net) yalnız x-cron-secret gönderir, JWT göndermez: ağ geçidi doğrulaması
 # kapalı, kimlik fonksiyon içinde (isServiceCall / panel yetkisi) doğrulanır.
 
+[functions.push-worker]
+# pg_cron (x-cron-secret) ve kickWorker (servis anahtarı) çağırır; yetki fonksiyon içinde.
+verify_jwt = false
+
+[functions.send-user-notification]
+# Panel JWT'si ya da x-cron-secret; yetki fonksiyon içinde (has_panel_perm / isServiceCall).
+verify_jwt = false
+
 [functions.ai-campaigns]
 verify_jwt = false
 

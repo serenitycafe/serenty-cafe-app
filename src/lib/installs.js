@@ -31,7 +31,8 @@ let lastSent = 0;
 let lastUser;
 let started = false;
 
-async function ensureId() {
+/** Kurulum kimliği (push cihaz kaydı push_register da aynı kimliği kullanır — Koordinat installation_id). */
+export async function ensureId() {
   if (installId) return installId;
   const [id, first] = await Promise.all([AsyncStorage.getItem(ID_KEY), AsyncStorage.getItem(FIRST_KEY)]);
   if (id && /^[0-9a-f-]{36}$/i.test(id)) {

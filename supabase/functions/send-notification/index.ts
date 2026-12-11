@@ -6,138 +6,67 @@
 //            { testSelf: true, compose: {…}, testEmail? } → "Önce kendine dene" (yalnız deneme alıcısı)
 //   Cron:    { mode: 'dispatch' } — Authorization: servis anahtarı (dispatch_due_notifications, pg_net)
 //            Vadesi gelen planları (notification_schedules, tekrarlayanlar dahil) da gönderir.
-//   Panel:   { health: true } → { fcm: kurulu mu, project } (panelde "Firebase bağlı" göstergesi)
-// Bildirimi yayımlar (hedef kitleyi yazar) ve gönderir. Kişisel bildirim kuyruğunu da boşaltır.
-// Sağlayıcı token'a göre seçilir: Android (provider='fcm') → Firebase Cloud Messaging HTTP v1 (_shared/fcm.ts),
-// iOS ve eski uygulama sürümleri (provider='expo') → Expo Push Service (APNs).
+//   Panel:   { health: true } → { provider: 'expo', expo_access_token } (panel push altyapı göstergesi)
+// Bildirimi yayımlar (hedef kitleyi yazar) ve Koordinat'taki gibi kampanya kuyruğuna yazar
+// (_shared/push.ts → Expo Push Service; Android'de FCM v1, iOS'ta APNs üzerinden teslim).
+// Küçük kitle bu istekte gider; büyük kitle push-worker ile. Kişisel bildirim kuyruğu
+// (push_queue) push_dispatch_tick (pg_cron) ile kampanyalara çevrilir.
 import { adminClient, corsHeaders, isServiceCall, json, log, readJson, userClient } from '../_shared/common.ts';
-import { fcmConfigured, fcmProjectId, sendFcm } from '../_shared/fcm.ts';
+import { createCampaign, enqueueCampaign, type PushMessage, validateMessage } from '../_shared/push.ts';
 
-const EXPO_URL = 'https://exp.host/--/api/v2/push/send';
-const BATCH = 100;
+type Stats = { devices: number; sent: number | null; batches: number; campaign_id: string | null; provider: 'expo'; duplicate?: boolean };
+type Admin = ReturnType<typeof adminClient>;
 
-type PushMessage = { to: string; title: string; subtitle?: string; body: string; sound: 'default'; data: Record<string, unknown>; channelId?: string; richContent?: { image: string } };
-type Sub = { devices: number; sent: number; failed: number };
-type Stats = { devices: number; sent: number; failed: number; deactivated: number; fcm: Sub; expo: Sub; fcm_error?: string };
-type Target = { token: string; provider?: string | null };
-
-const newStats = (): Stats => ({ devices: 0, sent: 0, failed: 0, deactivated: 0, fcm: { devices: 0, sent: 0, failed: 0 }, expo: { devices: 0, sent: 0, failed: 0 } });
-
-async function sendBatch(messages: PushMessage[], stats: Stats, admin: ReturnType<typeof adminClient>) {
-  if (!messages.length) return;
-  const before = { sent: stats.sent, failed: stats.failed };
-  await sendExpoBatch(messages, stats, admin);
-  stats.expo.devices += messages.length;
-  stats.expo.sent += stats.sent - before.sent;
-  stats.expo.failed += stats.failed - before.failed;
+/** Bildirim satırından Expo mesajı (SQL push_payload_for ile AYNI biçim — tek kaynak SQL). */
+async function pushMessage(admin: Admin, id: string): Promise<{ type: string; message: PushMessage; sendPush: boolean }> {
+  const [{ data: n, error }, { data: payload, error: pErr }] = await Promise.all([
+    admin.from('notifications').select('type, send_push').eq('id', id).single(),
+    admin.rpc('push_payload_for', { p_notification: id }),
+  ]);
+  if (error || !n || pErr || !payload) throw new Error('not_found');
+  const message = payload as PushMessage;
+  const invalid = validateMessage(message);
+  if (invalid) throw new Error(invalid);
+  return { type: n.type, message, sendPush: n.send_push !== false };
 }
 
-async function sendExpoBatch(messages: PushMessage[], stats: Stats, admin: ReturnType<typeof adminClient>) {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json', Accept: 'application/json', 'Accept-Encoding': 'gzip, deflate' };
-  const accessToken = Deno.env.get('EXPO_ACCESS_TOKEN');
-  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
-  stats.devices += messages.length;
-  try {
-    const res = await fetch(EXPO_URL, { method: 'POST', headers, body: JSON.stringify(messages), signal: AbortSignal.timeout(20_000) });
-    const body = await res.json().catch(() => null);
-    const tickets: Array<{ status: string; details?: { error?: string } }> = Array.isArray(body?.data) ? body.data : [];
-    if (!res.ok || tickets.length !== messages.length) {
-      stats.failed += messages.length;
-      log('push_batch', { status: res.status, size: messages.length });
-      return;
-    }
-    const dead: string[] = [];
-    tickets.forEach((t, i) => {
-      if (t.status === 'ok') stats.sent += 1;
-      else {
-        stats.failed += 1;
-        if (t.details?.error === 'DeviceNotRegistered') dead.push(messages[i].to);
-      }
-    });
-    if (dead.length) {
-      await admin.rpc('deactivate_push_tokens', { p_tokens: dead });
-      stats.deactivated += dead.length;
-    }
-  } catch {
-    stats.failed += messages.length;
-  }
-}
-
-type NotifRow = { id: string; type: string; title: string; subtitle?: string | null; body: string; href: string | null; image_url: string | null; in_app?: boolean };
-
-function message(token: string, n: NotifRow): PushMessage {
-  const m: PushMessage = {
-    to: token,
-    title: n.title,
-    body: n.body,
-    sound: 'default',
-    channelId: 'default',
-    // Uygulama içine yazılmayan (in_app=false) bildirimde "detay" ekranı yok → ana sayfa.
-    data: { notification_id: n.id, href: n.href ?? (n.in_app === false ? '/' : '/notifications'), type: n.type },
-  };
-  // iOS alt başlık (Android yok sayar).
-  if (n.subtitle) m.subtitle = n.subtitle;
-  if (n.image_url && /^https:\/\//.test(n.image_url)) m.richContent = { image: n.image_url };
-  return m;
-}
-
-const NOTIF_COLS = 'id, type, title, subtitle, body, href, image_url, send_push, in_app';
-
-/** Hedefleri sağlayıcıya göre ayırıp gönderir: FCM (Android) doğrudan Firebase'e, Expo (iOS) Expo Push'a. */
-async function deliver(targets: Target[], n: NotifRow, stats: Stats, admin: ReturnType<typeof adminClient>) {
-  const expo = targets.filter((t) => t.provider !== 'fcm');
-  const fcm = targets.filter((t) => t.provider === 'fcm').map((t) => t.token);
-  for (let i = 0; i < expo.length; i += BATCH) {
-    await sendBatch(expo.slice(i, i + BATCH).map((t) => message(t.token, n)), stats, admin);
-  }
-  if (!fcm.length) return;
-  const m = message('', n);
-  const r = await sendFcm(fcm, { title: n.title, body: n.body, subtitle: n.subtitle, data: m.data, tag: n.id });
-  stats.devices += fcm.length;
-  stats.sent += r.sent;
-  stats.failed += r.failed;
-  stats.fcm.devices += fcm.length;
-  stats.fcm.sent += r.sent;
-  stats.fcm.failed += r.failed;
-  if (r.error) {
-    stats.fcm_error = r.error;
-    log('fcm_error', { error: r.error, size: fcm.length });
-  }
-  if (r.dead.length) {
-    await admin.rpc('deactivate_push_tokens', { p_tokens: r.dead });
-    stats.deactivated += r.dead.length;
-  }
-}
-
-/** Yayımlanmış (status = sending) bir bildirimi tüm hedef cihazlara gönderir. */
-async function pushNotification(admin: ReturnType<typeof adminClient>, id: string) {
-  const { data: n, error } = await admin.from('notifications').select(NOTIF_COLS).eq('id', id).single();
-  if (error || !n) throw new Error('not_found');
-  const stats = newStats();
-  if (n.send_push) {
-    let after = '';
-    for (let page = 0; page < 500; page++) {
-      const { data: targets, error: tErr } = await admin.rpc('notification_push_targets', { p_id: id, p_after: after, p_limit: 1000 });
-      if (tErr) throw new Error('targets');
-      if (!targets?.length) break;
-      await deliver(targets as Target[], n, stats, admin);
-      after = targets[targets.length - 1].token;
-      if (targets.length < 1000) break;
+/**
+ * Yayımlanmış (status = sending) bir bildirimi kampanya kuyruğuna yazar (Koordinat deliver()):
+ * küçük kitle bu istekte hemen gider, büyük kitle push-worker ile partiler hâlinde.
+ * Kitle, tercih ve pazarlama izni SQL'de (push_campaign_enqueue) çözülür.
+ * Kampanya bitince push_complete_batch notifications.push_stats'ı kesinleştirir.
+ */
+async function pushNotification(admin: Admin, id: string, senderId: string | null = null): Promise<Stats> {
+  const { type, message, sendPush } = await pushMessage(admin, id);
+  const stats: Stats = { devices: 0, sent: 0, batches: 0, campaign_id: null, provider: 'expo' };
+  if (sendPush) {
+    const audience = { notificationId: id, pref: type };
+    const camp = await createCampaign(admin, { key: `notif:${id}`, source: 'send-notification', type, message, audience, createdBy: senderId });
+    stats.campaign_id = camp.id;
+    if (camp.duplicate) {
+      stats.duplicate = true;
+      stats.devices = camp.targeted ?? 0;
+      stats.sent = camp.sent ?? null;
+    } else {
+      const r = await enqueueCampaign(admin, camp.id, { audience, message, source: 'send-notification', adminNotificationId: id });
+      stats.devices = r.tokens;
+      stats.sent = r.sent;
+      stats.batches = r.batches;
     }
   }
-  await admin.rpc('notification_finish', { p_id: id, p_stats: stats, p_failed: false });
+  // Durum 'sent' (yayımlandı); push_stats birleştirilir — kampanya sonucu ayrıca yazılır.
+  await admin.rpc('notification_finish', { p_id: id, p_stats: { campaign_id: stats.campaign_id, provider: 'expo', devices: stats.devices }, p_failed: false });
   return stats;
 }
 
-/** "Kendime dene": yalnız deneme alıcısının etkin cihazlarına (tercih/ETK filtresi uygulanmaz). */
-async function pushTest(admin: ReturnType<typeof adminClient>, id: string, userId: string) {
-  const { data: n, error } = await admin.from('notifications').select(NOTIF_COLS).eq('id', id).single();
-  if (error || !n) throw new Error('not_found');
-  const { data: tokens } = await admin.from('push_tokens').select('token, provider').eq('user_id', userId).eq('is_active', true).limit(20);
-  const stats = newStats();
-  await deliver((tokens ?? []) as Target[], n, stats, admin);
-  await admin.rpc('notification_finish', { p_id: id, p_stats: stats, p_failed: false });
-  return stats;
+/** "Kendime dene": yalnız deneme alıcısının cihazlarına (tercih/ETK filtresi uygulanmaz). */
+async function pushTest(admin: Admin, id: string, userId: string, senderId: string | null): Promise<Stats> {
+  const { type, message } = await pushMessage(admin, id);
+  const audience = { userIds: [userId] };
+  const camp = await createCampaign(admin, { key: `test:${id}`, source: 'send-notification', type, message, audience, createdBy: senderId });
+  const r = await enqueueCampaign(admin, camp.id, { audience, message, source: 'send-notification', adminNotificationId: id });
+  await admin.rpc('notification_finish', { p_id: id, p_stats: { campaign_id: camp.id, provider: 'expo', devices: r.tokens }, p_failed: false });
+  return { devices: r.tokens, sent: r.sent, batches: r.batches, campaign_id: camp.id, provider: 'expo' };
 }
 
 /** Vadesi gelen planlar: her tur yeni bir bildirim satırı üretir, yayımlar ve gönderir. */
@@ -177,24 +106,6 @@ async function runSchedules(admin: ReturnType<typeof adminClient>) {
   return out;
 }
 
-async function drainQueue(admin: ReturnType<typeof adminClient>) {
-  const stats = newStats();
-  type QRow = { token: string; provider: string | null; notification_id: string; type: string; title: string; body: string; href: string | null; image_url: string | null };
-  for (let round = 0; round < 10; round++) {
-    const { data: rows, error } = await admin.rpc('push_queue_claim', { p_limit: 300 });
-    if (error || !rows?.length) break;
-    // Aynı bildirimin alıcıları birlikte gönderilir (FCM tek tek, Expo 100'lük paketler).
-    const groups = new Map<string, QRow[]>();
-    for (const r of rows as QRow[]) groups.set(r.notification_id, [...(groups.get(r.notification_id) ?? []), r]);
-    for (const [nid, list] of groups) {
-      const r0 = list[0];
-      await deliver(list, { id: nid, type: r0.type, title: r0.title, body: r0.body, href: r0.href, image_url: r0.image_url }, stats, admin);
-    }
-    if (rows.length < 300) break;
-  }
-  return stats;
-}
-
 Deno.serve(async (req) => {
   const cors = corsHeaders(req);
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
@@ -221,9 +132,8 @@ Deno.serve(async (req) => {
     // 2 dakikadan uzun "sending"de kalanlar (yarıda kesilen gönderim) başarısız işaretlenir; tekrar gönderim panelden yapılır.
     await admin.from('notifications').update({ status: 'failed' }).eq('status', 'sending').lt('sent_at', new Date(Date.now() - 120_000).toISOString());
     const plans = await runSchedules(admin);
-    const queue = await drainQueue(admin);
-    log('push_dispatch', { scheduled: results.length, plans: plans.length, queue_sent: queue.sent });
-    return json(200, { ok: true, scheduled: results, plans, queue }, cors);
+    log('push_dispatch', { scheduled: results.length, plans: plans.length });
+    return json(200, { ok: true, scheduled: results, plans }, cors);
   }
 
   const user = userClient(req);
@@ -231,7 +141,8 @@ Deno.serve(async (req) => {
   if (permErr || allowed !== true) return json(403, { ok: false, code: 'forbidden' }, cors);
 
   if (body.health === true) {
-    return json(200, { ok: true, fcm: fcmConfigured(), project: fcmProjectId(), expo: true }, cors);
+    // Teslim Expo üzerinden (Android: FCM v1, iOS: APNs — kimlik bilgileri EAS'ta).
+    return json(200, { ok: true, provider: 'expo', expo_access_token: !!Deno.env.get('EXPO_ACCESS_TOKEN') }, cors);
   }
 
   const uuidOrNull = (v: unknown) => (typeof v === 'string' && /^[0-9a-f-]{36}$/.test(v) ? v : null);
@@ -247,9 +158,10 @@ Deno.serve(async (req) => {
     if (tErr) return json(400, { ok: false, code: 'rejected', message: tErr.message }, cors);
     if (!t?.ok) return json(404, { ok: false, code: t?.code ?? 'invalid' }, cors);
     try {
-      const push = await pushTest(admin, t.id, t.user_id);
+      const { data: me } = await user.auth.getUser();
+      const push = await pushTest(admin, t.id, t.user_id, me?.user?.id ?? null);
       log('push_test', { devices: push.devices, sent: push.sent });
-      return json(200, { ok: true, devices: push.devices, sent: push.sent, failed: push.failed, test_email: t.test_email ?? null }, cors);
+      return json(200, { ok: true, devices: push.devices, sent: push.sent ?? 0, queued: push.sent == null, test_email: t.test_email ?? null }, cors);
     } catch {
       await admin.rpc('notification_finish', { p_id: t.id, p_stats: {}, p_failed: true });
       return json(500, { ok: false, code: 'push_failed' }, cors);
@@ -282,10 +194,9 @@ Deno.serve(async (req) => {
   const { data: pub, error: pubErr } = await admin.rpc('notification_publish', { p_id: id });
   if (pubErr || !pub?.ok) return json(409, { ok: false, code: pub?.code ?? 'publish_failed' }, cors);
   try {
-    const push = await pushNotification(admin, id);
-    // Bu sırada kuyruğa düşen kişisel bildirimleri de gönder.
-    await drainQueue(admin);
-    log('push_send', { recipients: pub.recipients, sent: push.sent, failed: push.failed });
+    const { data: me } = await user.auth.getUser();
+    const push = await pushNotification(admin, id, me?.user?.id ?? null);
+    log('push_send', { recipients: pub.recipients, devices: push.devices, sent: push.sent });
     return json(200, { ok: true, recipients: pub.recipients, push }, cors);
   } catch {
     await admin.rpc('notification_finish', { p_id: id, p_stats: {}, p_failed: true });

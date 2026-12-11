@@ -1,89 +1,144 @@
 /**
- * Uzak bildirimler: izin + token alınır, register_push_token RPC ile sunucuya kaydedilir.
- * - Android: Firebase Cloud Messaging cihaz token'ı (getDevicePushTokenAsync) → provider 'fcm'.
- *   Sunucu (send-notification) bu cihazlara doğrudan FCM HTTP v1 ile gönderir. google-services.json gerekir.
- * - iOS: Expo push token'ı (APNs, Expo Push Service) → provider 'expo'.
- * İzin bağlam içinde istenir (ilk yaprak, bildirim ayarı), açılışta değil. Çıkışta token kaldırılır.
- * Token yenilenirse (FCM zaman zaman döndürür) addPushTokenListener ile yeniden kaydedilir.
+ * Push bildirimleri — Expo Push Service (Koordinat config/push.js ile aynı yapı).
+ * Gönderim sunucuda: supabase/functions/_shared/push.ts (kampanya + kuyruk + push-worker).
+ * Teslim: Android → Expo → Firebase Cloud Messaging (FCM v1), iOS → Expo → APNs.
+ *
+ * CİHAZ KAYDI: her kurulumun rastgele bir kurulum kimliği var (src/lib/installs.js, analitikle aynı);
+ * push_register RPC'si bu kimlikle TEK satır tutar. Oturum varsa satır o kullanıcıya bağlanır,
+ * oturum yokken yapılan kayıt bağı çözer — çıkışta (oturum silindikten sonra) güvenli çalışır.
+ * İzin durumu da yazılır: sunucu izni olmayan cihaza göndermez. Token / izin / kullanıcı / sürüm
+ * değişmedikçe ağa çıkılmaz (yerel önbellek; haftada bir "hâlâ buradayım" tazelemesi).
+ * İzin bağlam içinde istenir (ilk yaprak, bildirim ayarı), açılışta değil.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Application from 'expo-application';
 import Constants from 'expo-constants';
+import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
-import { rpc } from './api';
+import { ensureId } from './installs';
 import { ensureNotificationPermission } from './notify';
+import { isSupabaseConfigured, supabase } from './supabase';
 
-const TOKEN_KEY = '@serenity/push-token';
+const TOKEN_KEY = '@serenity/push-token'; // installs.js da okur (kurulum ↔ token eşleşmesi)
+const REG_KEY = '@serenity/push-reg-v2';
+const REFRESH_MS = 7 * 24 * 3600 * 1000;
 
-const appVersion = () => String(Constants.expoConfig?.version ?? '').slice(0, 20) || null;
+const projectId = () => Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId ?? null;
+const appVersion = () => String(Application.nativeApplicationVersion ?? Constants.expoConfig?.version ?? '').slice(0, 20) || null;
 
-/** Android: FCM kayıt token'ı. google-services.json olmayan derlemede null (Expo token'ına düşülür). */
-async function fcmToken() {
-  try {
-    const t = await Notifications.getDevicePushTokenAsync();
-    return t?.type === 'android' && typeof t.data === 'string' && t.data.length >= 20 ? t.data : null;
-  } catch {
-    return null;
-  }
+function permissionState(p) {
+  if (!p) return 'undetermined';
+  if (p.granted) return 'granted';
+  if (p.ios?.status === 3 /* IosAuthorizationStatus.PROVISIONAL */) return 'provisional';
+  return p.status === 'denied' ? 'denied' : 'undetermined';
 }
 
-async function saveToken(token, provider) {
-  const res = await rpc('register_push_token', { p_token: token, p_platform: Platform.OS, p_app_version: appVersion(), p_provider: provider });
-  if (res && res.ok === false) return false;
-  const prev = await AsyncStorage.getItem(TOKEN_KEY).catch(() => null);
-  if (prev && prev !== token) await rpc('unregister_push_token', { p_token: prev }, { timeout: 6000 }).catch(() => {});
-  await AsyncStorage.setItem(TOKEN_KEY, token).catch(() => {});
+// Kayıtlar sıraya dizilir: login → logout arka arkaya gelirse son durum kazanır.
+let chain = Promise.resolve(false);
+function register(reason, { force = false } = {}) {
+  const run = chain.then(() => doRegister(reason, force));
+  chain = run.catch(() => false);
+  return run;
+}
+
+async function doRegister(reason, force) {
+  if (Platform.OS === 'web' || !isSupabaseConfigured || !Device.isDevice) return false;
+  const pid = projectId();
+  if (!pid) return false;
+  const [instId, perm, sessionRes] = await Promise.all([
+    ensureId().catch(() => null),
+    Notifications.getPermissionsAsync().catch(() => null),
+    supabase.auth.getSession().catch(() => null),
+  ]);
+  if (!instId) return false;
+  const base = { userId: sessionRes?.data?.session?.user?.id ?? null, permission: permissionState(perm), appVersion: appVersion() };
+
+  // Değişiklik yoksa token bile istenmez (getExpoPushTokenAsync Expo sunucusuna gider).
+  let prev = null;
+  try {
+    prev = JSON.parse((await AsyncStorage.getItem(REG_KEY)) || 'null');
+  } catch {
+    prev = null;
+  }
+  const fresh = prev && prev.userId === base.userId && prev.permission === base.permission &&
+    prev.appVersion === base.appVersion && Date.now() - (prev.at || 0) < REFRESH_MS;
+  if (fresh && !force) return true;
+
+  let token;
+  try {
+    // İzin olmadan da token alınır (Android FCM, iOS APNs kaydı); bildirim yalnız izin verilince görünür.
+    token = (await Notifications.getExpoPushTokenAsync({ projectId: pid })).data;
+  } catch {
+    // Ağ yok / Play Services yok / google-services.json'suz derleme: sonraki açılışta tekrar denenir.
+    return false;
+  }
+  const { error } = await supabase.rpc('push_register', {
+    p_installation_id: instId,
+    p_token: token,
+    p_platform: Platform.OS === 'ios' ? 'ios' : 'android',
+    p_permission: base.permission,
+    p_app_version: base.appVersion,
+    p_os_version: String(Device.osVersion || Platform.Version || '').slice(0, 32) || null,
+    p_device_model: Device.modelName || null,
+    p_locale: Intl.DateTimeFormat().resolvedOptions().locale || null,
+  });
+  if (error) {
+    if (__DEV__) console.warn(`push_register (${reason}) error:`, error.message);
+    return false;
+  }
+  await AsyncStorage.multiSet([
+    [REG_KEY, JSON.stringify({ ...base, token, at: Date.now() })],
+    [TOKEN_KEY, token],
+  ]).catch(() => {});
   return true;
 }
 
-let rotationSub = null;
-/** FCM token'ı yenilendiğinde yeni token'ı kaydeder (yalnız Android/FCM; Expo token'ı sabittir). */
-function watchTokenRotation() {
-  if (rotationSub || Platform.OS !== 'android') return;
-  rotationSub = Notifications.addPushTokenListener((t) => {
-    if (t?.type === 'android' && typeof t.data === 'string' && t.data.length >= 20) saveToken(t.data, 'fcm').catch(() => {});
-  });
+let watching = false;
+/** Token değişimi (FCM yenilemesi, geri yükleme) ve ayarlardan izin değişimi yakalanır. */
+function watch() {
+  if (watching || Platform.OS === 'web') return;
+  watching = true;
+  try {
+    Notifications.addPushTokenListener(() => {
+      AsyncStorage.removeItem(REG_KEY).catch(() => {}).finally(() => register('token_changed'));
+    });
+    AppState.addEventListener('change', (s) => {
+      if (s === 'active') register('foreground');
+    });
+  } catch {
+    // yok say
+  }
 }
 
-const projectId = () => Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId ?? null;
-
 /**
- * @param {{ ask?: boolean }} opts ask=true ise izin yoksa istenir; aksi halde yalnızca izin zaten verildiyse kaydedilir.
- * @returns {Promise<boolean>}
+ * Cihazı kaydeder / oturumdaki kullanıcıya bağlar (kimlik RPC'de auth.uid()'den alınır).
+ * @param {{ ask?: boolean }} opts ask=true ise izin yoksa istenir (bağlamsal).
+ * @returns {Promise<boolean>} izin verildi ve cihaz kaydı tamam mı
  */
 export async function registerPush({ ask = false } = {}) {
   if (Platform.OS === 'web') return false;
-  const pid = projectId();
-  if (!pid) return false;
+  watch();
   try {
     const granted = ask ? await ensureNotificationPermission() : (await Notifications.getPermissionsAsync()).granted;
-    if (!granted) return false;
-    if (Platform.OS === 'android') {
-      await Notifications.setNotificationChannelAsync('default', { name: 'Serenity Cafe', importance: 5 /* AndroidImportance.DEFAULT */ }).catch(() => {});
-    }
-    const fcm = Platform.OS === 'android' ? await fcmToken() : null;
-    const token = fcm ?? (await Notifications.getExpoPushTokenAsync({ projectId: pid })).data;
-    if (!token) return false;
-    const ok = await saveToken(token, fcm ? 'fcm' : 'expo');
-    if (ok) watchTokenRotation();
-    return ok;
+    // İzin yoksa da kaydedilir (permission='denied'/'undetermined'): sunucu göndermez, panel sayar.
+    const ok = await register(ask ? 'permission' : 'login', { force: ask });
+    return !!granted && ok;
   } catch {
     // Simülatör, ağ ya da izin sorunu: sessizce geç.
     return false;
   }
 }
 
-/** Çıkış/hesap silme öncesi: bu cihaza push gönderilmesin. */
-export async function unregisterPush() {
-  try {
-    rotationSub?.remove();
-    rotationSub = null;
-    const token = await AsyncStorage.getItem(TOKEN_KEY);
-    if (!token) return;
-    await rpc('unregister_push_token', { p_token: token }, { timeout: 6000 }).catch(() => {});
-    await AsyncStorage.removeItem(TOKEN_KEY);
-  } catch {
-    // yok say
-  }
+/**
+ * Çıkışta bağı çöz: oturum silindikten SONRA çağrılır → kayıt user_id = null.
+ * Başka biri aynı cihazda giriş yaparsa önceki kullanıcının bildirimlerini almaz.
+ */
+export function unlinkPushUser() {
+  if (Platform.OS === 'web') return Promise.resolve(false);
+  return register('logout').catch(() => false);
 }
+
+/** Eski ad (geriye uyumluluk): bağı çöz. */
+export const unregisterPush = unlinkPushUser;
