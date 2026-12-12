@@ -19,7 +19,7 @@ import { t, tp, upper } from '../../i18n';
 
 export default function TarotFal() {
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const { data: status } = useFalStatus();
   const persona = { ...DEFAULT_PERSONA, ...(status?.persona || {}) };
   const [deck, setDeck] = useState(shuffledDeck);
@@ -31,8 +31,9 @@ export default function TarotFal() {
 
   const inner = Math.min(width, 600) - space.lg * 2;
   const cols = width >= 700 ? 7 : 5;
-  const cardW = Math.floor((inner - space.xs * (cols - 1)) / cols);
-  const slotW = Math.floor((inner - space.sm * 2) / 3);
+  // Yatay/kısa ekranda (iPad yatay) açılım + deste ilk bakışta sığsın diye kart boyu yüksekliğe göre de sınırlanır.
+  const cardW = Math.min(Math.floor((inner - space.xs * (cols - 1)) / cols), Math.floor((height * 0.13) / TAROT_RATIO));
+  const slotW = Math.min(Math.floor((inner - space.sm * 2) / 3), Math.floor((height * 0.24) / TAROT_RATIO));
   const chosen = useMemo(() => picked.map((k) => deck.find((c) => c.key === k)).filter(Boolean), [picked, deck]);
   const done = chosen.length === 3;
 
@@ -161,9 +162,9 @@ const styles = StyleSheet.create({
   scroll: { paddingHorizontal: space.lg, paddingTop: space.md, width: '100%', maxWidth: 600, alignSelf: 'center' },
   title: { color: colors.textOnInverse, textAlign: 'center' },
   sub: { color: colors.textOnInverseSecondary, textAlign: 'center', marginTop: space.xxs },
-  slots: { flexDirection: 'row', justifyContent: 'space-between', marginTop: space.xl },
+  slots: { flexDirection: 'row', justifyContent: 'space-evenly', marginTop: space.xl },
   slot: { borderRadius: 12, borderWidth: 1, borderStyle: 'dashed', borderColor: 'rgba(227,203,154,0.5)', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(247,243,234,0.04)' },
   slotLabel: { color: colors.accentOnInverse, marginTop: space.xs, letterSpacing: 0.6 },
   slotDesc: { color: colors.textOnInverseSecondary, textAlign: 'center', marginTop: 2 },
-  deck: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, marginTop: space.xl },
+  deck: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.xs, marginTop: space.xl },
 });

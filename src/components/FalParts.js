@@ -2,7 +2,7 @@
 // tarot kartı (Rider–Waite–Smith görselleri), kart sırtı, dönen kart, ay evresi, Günün Kartı, niyet seçici,
 // puan yıldızları, "falın hazırlanıyor" ekranı ve ana sayfa / oyunlar girişi (FalPromo).
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Image, Platform, Share, StyleSheet, Switch as RNSwitch, Text, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Image, Platform, Share, StyleSheet, Switch as RNSwitch, Text, View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useKeepAwake } from 'expo-keep-awake';
@@ -370,6 +370,7 @@ function ThinkingLine({ text, state }) {
 export function FalAnalyzing({ type = 'coffee', persona, readyAt, ready = false }) {
   useKeepAwake();
   const insets = useSafeAreaInsets();
+  const { width: winW, height: winH } = useWindowDimensions();
   const [videoReady, setVideoReady] = useState(false);
   const player = useVideoPlayer(FAL_VIDEO, (p) => {
     p.loop = true;
@@ -416,13 +417,17 @@ export function FalAnalyzing({ type = 'coffee', persona, readyAt, ready = false 
   }, [ready, pop]);
 
   const name = persona?.name || DEFAULT_PERSONA.name;
+  // Yatay/geniş ekranda (iPad yatay) dikey video kırpılınca baykuş kesiliyor: video tam görünür (contain),
+  // kenarlar aynı karenin bulanık hâliyle dolar.
+  const wide = winW > winH * 0.9;
   return (
     <View style={styles.anRoot}>
-      <Image source={FAL_POSTER} style={StyleSheet.absoluteFill} resizeMode="cover" />
+      <Image source={FAL_POSTER} style={StyleSheet.absoluteFill} resizeMode="cover" blurRadius={wide ? 24 : 0} />
+      {wide ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: `${INK}0.35)` }]} /> : null}
       <VideoView
         player={player}
         style={[StyleSheet.absoluteFill, { opacity: videoReady ? 1 : 0 }]}
-        contentFit="cover"
+        contentFit={wide ? 'contain' : 'cover'}
         nativeControls={false}
         allowsPictureInPicture={false}
         pointerEvents="none"

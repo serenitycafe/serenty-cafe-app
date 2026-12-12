@@ -21,6 +21,7 @@ const FAB = 60; // yeşil daire + zemin rengi yaka (dış çap)
 const COLLAR = 4;
 const LIFT = 20; // düğmenin kapsülden taşan kısmı (etiket düğmenin altında kalır)
 const SIDE = 16; // kapsülün ekran kenarına uzaklığı
+const BAR_MAX = 520; // geniş ekranda (iPad) kapsülün en fazla genişliği
 const LABEL_H = 15;
 const LABEL_PAD = 1; // etiketlerin alt boşluğu (satır içinde)
 
@@ -172,6 +173,11 @@ function QrTip({ visible, bottom, onDismiss, reduce }) {
 // Ortadaki "QR Okut" sekme değil, Kartım alt sayfasını (CardSheet) açan eylemdir; (tabs)/qr asla açılmaz.
 export default function TabBar({ state, descriptors, navigation }) {
   const insets = useSafeAreaInsets();
+  // Kapsül genişliği pencereden hesaplanır (iPad/yatay/döndürme): telefonda kenarlardan SIDE kadar içeride,
+  // geniş ekranda BAR_MAX'ta kalıp ortalanır. (left+right+maxWidth birlikte Yoga'da sola yaslanıyordu.)
+  const { width: winW } = useWindowDimensions();
+  const barW = Math.min(winW - (SIDE + Math.max(insets.left, insets.right)) * 2, BAR_MAX);
+  const barLeft = (winW - barW) / 2;
   const bottom = Math.max(insets.bottom, 8);
   const reduce = useReduceMotion();
   const { loaded, onboarded, tipsSeen, freeCoffees, markTipSeen, unreadFeedback } = useApp();
@@ -198,7 +204,7 @@ export default function TabBar({ state, descriptors, navigation }) {
       <QrTip visible={tipVisible} reduce={reduce} bottom={bottom + BAR + LIFT + space.sm - 2} onDismiss={() => markTipSeen('qr')} />
 
       {/* Yüzen cam kapsül (backdrop blur). Taşan QR düğmesi Android'de de dokunma alsın diye kapsayıcı LIFT kadar yüksek. */}
-      <View pointerEvents="box-none" style={[styles.wrap, { bottom }]}>
+      <View pointerEvents="box-none" style={[styles.wrap, { bottom, left: barLeft, width: barW }]}>
         <View pointerEvents="none" style={[styles.bg, { top: LIFT }]}>
           <BlurView intensity={40} tint={colors.blurTint} style={StyleSheet.absoluteFill} />
           <View style={[StyleSheet.absoluteFill, styles.bgTint]} />
@@ -229,7 +235,7 @@ export default function TabBar({ state, descriptors, navigation }) {
 const ICON_H = 30;
 
 const styles = StyleSheet.create({
-  wrap: { position: 'absolute', left: SIDE, right: SIDE, paddingTop: LIFT, maxWidth: 520, alignSelf: 'center' },
+  wrap: { position: 'absolute', paddingTop: LIFT },
   bg: { position: 'absolute', left: 0, right: 0, bottom: 0, borderRadius: BAR / 2, overflow: 'hidden', borderWidth: 1, borderColor: colors.glassBorder, boxShadow: isDark ? '0px 16px 36px -10px rgba(0,0,0,0.7)' : '0px 16px 36px -14px rgba(23,34,27,0.28)' },
   bgTint: { backgroundColor: colors.bar },
   row: { flexDirection: 'row', height: BAR, width: '100%', paddingHorizontal: space.xxs },

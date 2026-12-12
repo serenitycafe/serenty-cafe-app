@@ -173,6 +173,12 @@ export default function Onboarding() {
     [width, reduce],
   );
 
+  // Döndürmede (iPad) sayfa genişliği değişir: geçerli sayfaya yeniden hizala, yarım kalmasın.
+  useEffect(() => {
+    listRef.current?.scrollToOffset({ offset: index * width, animated: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- yalnız genişlik değişince
+  }, [width]);
+
   const next = useCallback(() => {
     if (last) finish(false);
     else goTo(index + 1);
@@ -273,7 +279,8 @@ function SlideImage({ item, width, height, active, near, reduce }) {
       {remote ? (
         <FocusPhoto uri={item.uri} focus={item.focus} width={width} height={height} onError={() => setFailed(true)} />
       ) : item.bundled ? (
-        <Image source={item.bundled} resizeMode="cover" style={StyleSheet.absoluteFill} accessible={false} />
+        // Ölçü açıkça verilir: absoluteFill iPad yatayda görseli yarı genişlikte bırakıyordu.
+        <Image key={`${Math.round(width)}x${Math.round(height)}`} source={item.bundled} resizeMode="cover" style={{ position: 'absolute', top: 0, left: 0, width, height }} accessible={false} />
       ) : (
         <View style={{ marginBottom: height * OB.fadeRatio * 0.5, marginTop: height * 0.08 }}>
           <Wordmark size="lg" align="center" />
