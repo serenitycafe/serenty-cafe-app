@@ -63,3 +63,7 @@ GoogleService-Info.plist
 
 # Yerel EAS derleme çıktıları
 /build
+
+# Google OAuth istemci dosyaları (iOS plist / web client_secret) — depoya girmez
+client_*.apps.googleusercontent.com.plist
+client_secret_*.json
