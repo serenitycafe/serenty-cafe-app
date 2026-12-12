@@ -135,6 +135,12 @@ export default function Leaderboard() {
           {prize?.title}
         </T>
       </View>
+      <T v="caption" style={styles.prizeNote}>
+        {t('Katılım ücretsizdir; satın alma gerekmez. Ödülleri Serenity Cafe verir. Apple Inc. ve Google LLC bu yarışmanın sponsoru değildir ve yarışmayla hiçbir şekilde ilişkili değildir.')}{' '}
+        <T v="caption" style={styles.prizeLink} onPress={() => router.push('/legal/kullanim-kosullari')} accessibilityRole="link">
+          {t('Kurallar')}
+        </T>
+      </T>
 
       {loading && !rows.length ? (
         <LoadingBoard />
@@ -168,6 +174,8 @@ const styles = StyleSheet.create({
   chipsDock: { paddingVertical: space.xs },
   chips: { marginHorizontal: -layout.gutter, flexGrow: 0 },
   chipsInner: { paddingHorizontal: layout.gutter, gap: space.xs, paddingVertical: space.xxs },
+  prizeNote: { marginTop: space.xxs, paddingHorizontal: space.xxs, color: colors.textTertiary },
+  prizeLink: { fontFamily: fonts.bold, color: colors.primary, textDecorationLine: 'underline' },
   prize: { flexDirection: 'row', alignItems: 'center', gap: space.xs, marginTop: space.md, paddingHorizontal: space.xxs },
   podium: { marginTop: space.xl, marginBottom: space.xl },
   podiumSkel: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: space.sm, marginTop: space.xl, marginBottom: space.xl },

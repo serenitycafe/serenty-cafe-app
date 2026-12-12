@@ -230,6 +230,12 @@ export default function WheelScreen() {
           <Text maxFontSizeMultiplier={1.4} style={styles.rules}>
             {tp(wheelCfg.couponDays, 'Kuponlar {n} gün geçerlidir, tek kullanımlıktır, nakde çevrilemez ve başka kampanyalarla birleştirilemez. Kupon kasadaki QR okutularak kullanılır.', 'Coupons are valid for {n} day, single-use, have no cash value and cannot be combined with other offers. Redeem by scanning the QR at the till.', 'Coupons are valid for {n} days, single-use, have no cash value and cannot be combined with other offers. Redeem by scanning the QR at the till.')}
           </Text>
+          <Text maxFontSizeMultiplier={1.4} style={[styles.rules, { marginTop: space.xs }]}>
+            {t('Çark ücretsizdir; katılmak için satın alma gerekmez. Ödülleri Serenity Cafe verir. Apple Inc. ve Google LLC bu etkinliğin sponsoru değildir ve etkinlikle hiçbir şekilde ilişkili değildir.')}{' '}
+            <Text style={styles.rulesLink} onPress={() => router.push('/legal/kullanim-kosullari')} accessibilityRole="link">
+              {t('Kurallar')}
+            </Text>
+          </Text>
         </View>
       </Screen>
       {won ? <Result coupon={won} onClose={() => setWon(null)} /> : null}
@@ -255,6 +261,7 @@ const styles = StyleSheet.create({
   empty: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.sm, padding: space.md, borderRadius: radius.lg, backgroundColor: 'rgba(247,243,234,0.06)' },
   emptyText: { flex: 1, fontFamily: fonts.medium, fontSize: 14, lineHeight: 20, color: colors.textOnInverseSecondary },
   rules: { fontFamily: fonts.medium, fontSize: 12, lineHeight: 17, color: colors.textOnInverseSecondary, opacity: 0.8, marginTop: space.lg },
+  rulesLink: { fontFamily: fonts.bold, color: colors.accentOnInverse, textDecorationLine: 'underline' },
 
   back: { ...StyleSheet.absoluteFill, zIndex: 50, elevation: 50, backgroundColor: 'rgba(10,22,14,0.72)', alignItems: 'center', justifyContent: 'center' },
   card: { backgroundColor: colors.surface, borderRadius: radius.xl, overflow: 'hidden', ...elevation.float },

@@ -34,7 +34,7 @@ export default function ConfirmHost() {
   useEffect(() => {
     if (!current) return undefined;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      settleConfirm(false);
+      settleConfirm(null);
       return true;
     });
     return () => sub.remove();
@@ -45,9 +45,9 @@ export default function ConfirmHost() {
   const tone = shown.destructive ? colors.danger : colors.primary;
 
   return (
-    <Modal transparent visible animationType="none" statusBarTranslucent onRequestClose={() => settleConfirm(false)}>
+    <Modal transparent visible animationType="none" statusBarTranslucent onRequestClose={() => settleConfirm(null)}>
       <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, { opacity: a }]}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={() => settleConfirm(false)} accessibilityRole="button" accessibilityLabel={shown.cancelText} />
+        <Pressable style={StyleSheet.absoluteFill} onPress={() => settleConfirm(null)} accessibilityRole="button" accessibilityLabel={shown.cancelText} />
       </Animated.View>
       <View pointerEvents="box-none" style={styles.dock}>
         <Animated.View
@@ -65,15 +65,31 @@ export default function ConfirmHost() {
           <T v="title" accessibilityRole="header" style={styles.title}>{shown.title}</T>
           {shown.message ? <T v="callout" style={styles.message}>{shown.message}</T> : null}
           <Ornament style={{ marginVertical: space.lg, width: 140 }} />
-          <Button
-            title={shown.confirmText}
-            variant={shown.destructive ? 'destructive' : 'primary'}
-            onPress={() => {
-              haptic(shown.destructive ? 'heavy' : 'select');
-              settleConfirm(true);
-            }}
-          />
-          <Button title={shown.cancelText} variant="tertiary" onPress={() => settleConfirm(false)} style={{ marginTop: space.xs }} />
+          {shown.options ? (
+            <View style={{ gap: space.xs }}>
+              {shown.options.map((o) => (
+                <Button
+                  key={o.key}
+                  title={o.label}
+                  variant="secondary"
+                  onPress={() => {
+                    haptic('select');
+                    settleConfirm(o.key);
+                  }}
+                />
+              ))}
+            </View>
+          ) : (
+            <Button
+              title={shown.confirmText}
+              variant={shown.destructive ? 'destructive' : 'primary'}
+              onPress={() => {
+                haptic(shown.destructive ? 'heavy' : 'select');
+                settleConfirm(true);
+              }}
+            />
+          )}
+          <Button title={shown.cancelText} variant="tertiary" onPress={() => settleConfirm(null)} style={{ marginTop: space.xs }} />
         </Animated.View>
       </View>
     </Modal>

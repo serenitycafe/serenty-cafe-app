@@ -4,6 +4,7 @@
  *
  * Sunucu: supabase/migrations/20261212100700_content_analytics_parity.sql
  *   post_comments_list / post_comment_add / post_comment_update / post_comment_delete
+ * Şikayet ve engelleme: supabase/migrations/20261213120000_comment_reports_blocks.sql
  * Olaylar app_events'e gider (src/lib/analytics.js) ve panelde Analiz → Journal'ı besler:
  *   blog_list_viewed, blog_post_viewed, blog_scroll_depth, blog_post_read, blog_post_exit, blog_commented
  */
@@ -66,6 +67,57 @@ export async function deleteComment(id) {
   try {
     const res = await rpc('post_comment_delete', { p_id: id });
     return !!res?.deleted;
+  } catch {
+    return false;
+  }
+}
+
+/** Şikayet sebepleri (sunucu anahtarları). */
+export const REPORT_REASONS = [
+  { key: 'harassment', label: t('Hakaret veya taciz') },
+  { key: 'hate', label: t('Nefret söylemi') },
+  { key: 'sexual', label: t('Cinsel veya uygunsuz içerik') },
+  { key: 'spam', label: t('Spam veya reklam') },
+  { key: 'other', label: t('Başka bir sebep') },
+];
+
+/** Yorumu şikayet et. Dönüş: { ok:true } ya da { error }. */
+export async function reportComment(id, reason) {
+  try {
+    const res = await rpc('post_comment_report', { p_comment: id, p_reason: reason });
+    if (!res?.ok) return { error: res?.message || t('Şikayet gönderilemedi.') };
+    return { ok: true };
+  } catch (e) {
+    return { error: errorMessage(e, t('Şikayet gönderilemedi. Bağlantını kontrol et.')) };
+  }
+}
+
+/** Yorumun yazarını engelle. Dönüş: { ok:true } ya da { error }. */
+export async function blockCommentAuthor(id) {
+  try {
+    const res = await rpc('user_block_by_comment', { p_comment: id });
+    if (!res?.ok) return { error: res?.message || t('Engellenemedi.') };
+    return { ok: true };
+  } catch (e) {
+    return { error: errorMessage(e, t('Engellenemedi. Bağlantını kontrol et.')) };
+  }
+}
+
+/** Engellediğin kişiler: [{ id, name, created_at }]. Hata → null. */
+export async function fetchBlockedUsers() {
+  try {
+    const res = await rpc('my_blocked_users');
+    return Array.isArray(res) ? res : [];
+  } catch {
+    return null;
+  }
+}
+
+/** Engeli kaldır. Başarılıysa true. */
+export async function unblockUser(userId) {
+  try {
+    const res = await rpc('user_unblock', { p_user: userId });
+    return !!res?.ok;
   } catch {
     return false;
   }

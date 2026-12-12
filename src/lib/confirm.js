@@ -24,10 +24,27 @@ export function confirm(opts) {
   });
 }
 
-/** ConfirmHost çağırır. */
+/**
+ * Seçenekli pencere: kullanıcı bir seçeneğe dokunursa onun key'i, vazgeçerse null döner.
+ *
+ *   const reason = await choose({ title: 'Neden?', options: [{ key: 'spam', label: 'Spam' }] });
+ *
+ * @param {{ title: string, message?: string, cancelText?: string, icon?: string, options: { key: string, label: string }[] }} opts
+ * @returns {Promise<string|null>}
+ */
+export function choose(opts) {
+  if (resolver) resolver(null);
+  return new Promise((resolve) => {
+    resolver = resolve;
+    useConfirm.setState({ current: { id: Date.now(), cancelText: t('Vazgeç'), ...opts } });
+  });
+}
+
+/** ConfirmHost çağırır. Onay penceresinde true/false, seçenekli pencerede seçilen key ya da null. */
 export function settleConfirm(value) {
   const r = resolver;
+  const isChoice = !!useConfirm.getState().current?.options;
   resolver = null;
   useConfirm.setState({ current: null });
-  r?.(!!value);
+  r?.(isChoice ? (typeof value === 'string' ? value : null) : !!value);
 }

@@ -188,6 +188,7 @@ export default function Settings() {
           subtitle={user.showOnLeaderboard ? t('Adın kısaltılarak görünür (ör. Elif Y.)') : t('“Serenity üyesi” olarak görünürsün')}
           right={spin('leaderboard') || <Switch value={user.showOnLeaderboard} onValueChange={(v) => save('leaderboard', () => updateProfile({ show_on_leaderboard: v }))} label={t('Liderlik tablosunda adım görünsün')} />}
         />
+        <ListRow icon="user-x" title={t('Engellenen kişiler')} subtitle={t('Yorumlarda engellediklerin')} onPress={() => router.push('/blocked')} />
       </ListGroup>
 
       <ListGroup tint="sage" title={t('Cihaz')} style={styles.group}>

@@ -181,6 +181,7 @@ export default function RootLayout() {
           <Stack.Screen name="notifications" />
           <Stack.Screen name="rewards" />
           <Stack.Screen name="settings" />
+          <Stack.Screen name="blocked" />
           <Stack.Screen name="student" />
           <Stack.Screen name="edit-profile" />
           <Stack.Screen name="blog/[id]" />

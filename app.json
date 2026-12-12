@@ -67,7 +67,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Serenity Cafe, kasadaki QR kodu okutup Huzur Kartına yaprak eklemek, ücretsiz kahveni ve kuponlarını kullanmak için kameranı kullanır. Görüntü kaydedilmez.",
+          "cameraPermission": "Serenity Cafe kameranı şu amaçlarla kullanır: kasadaki QR kodu okutup Huzur Kartına yaprak eklemek, ücretsiz kahveni ve kuponlarını kullanmak, kahve falı için fincanının fotoğrafını çekmek ve öğrenci belgeni fotoğraflamak. QR ve fal fotoğrafları cihazından çıkmaz; yalnızca öğrenci belgesi, sen gönderdiğinde yüklenir.",
           "microphonePermission": false,
           "recordAudioAndroid": false
         }
@@ -85,7 +85,7 @@
         "expo-image-picker",
         {
           "photosPermission": "Serenity Cafe, öğrenci belgeni galeriden seçebilmen için fotoğraflarına erişir. Yalnız seçtiğin görsel yüklenir.",
-          "cameraPermission": "Serenity Cafe, kasadaki QR kodu okutmak ve öğrenci belgeni fotoğraflamak için kameranı kullanır.",
+          "cameraPermission": "Serenity Cafe kameranı şu amaçlarla kullanır: kasadaki QR kodu okutup Huzur Kartına yaprak eklemek, ücretsiz kahveni ve kuponlarını kullanmak, kahve falı için fincanının fotoğrafını çekmek ve öğrenci belgeni fotoğraflamak. QR ve fal fotoğrafları cihazından çıkmaz; yalnızca öğrenci belgesi, sen gönderdiğinde yüklenir.",
           "microphonePermission": false
         }
       ],

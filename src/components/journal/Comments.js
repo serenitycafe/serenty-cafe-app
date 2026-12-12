@@ -5,14 +5,16 @@
 //   Yanıtlar eskiden yeniye, girintili; 3'ten fazlaysa "N yanıtı gör" ile açılır.
 // • Kişi kendi yorumunu yerinde düzenler ("düzenlendi" etiketi) ve onaylı siler.
 // • İsim "Ad S." biçiminde gelir (sunucu maskeler). Hız sınırı sunucuda; mesajı aynen gösterilir.
+// • Başkasının yorumu: "Şikayet et" (sebep seçilir; yorum şikayet edene bir daha gösterilmez, panele düşer)
+//   ve "Engelle" (yazarın tüm yorumları gizlenir; Profil → Engellenen kişiler'den geri alınır).
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { colors, fonts, radius, space } from '../../theme';
 import { toast } from '../../lib/toast';
 import { track } from '../../lib/analytics';
-import { COMMENT_MAX, EVT, addComment, deleteComment, fetchComments, timeAgo, updateComment } from '../../lib/journal';
+import { COMMENT_MAX, EVT, REPORT_REASONS, addComment, blockCommentAuthor, deleteComment, fetchComments, reportComment, timeAgo, updateComment } from '../../lib/journal';
 import { Avatar, Icon, Skeleton, T, haptic } from '../ui';
-import { confirm } from '../../lib/confirm';
+import { choose, confirm } from '../../lib/confirm';
 import { t, tp } from '../../i18n';
 
 const PAGE = 30;
@@ -136,6 +138,8 @@ const CommentBody = memo(function CommentBody({ c, reply, editing, actions }) {
               <TextAction label={t('Yanıtla')} onPress={() => actions.onReply(c)} />
               {c.mine ? <TextAction label={t('Düzenle')} onPress={() => actions.onEdit(c.id)} /> : null}
               {c.mine ? <TextAction label={t('Sil')} onPress={() => actions.onDelete(c)} /> : null}
+              {!c.mine ? <TextAction label={t('Şikayet et')} onPress={() => actions.onReport(c)} /> : null}
+              {!c.mine ? <TextAction label={t('Engelle')} onPress={() => actions.onBlock(c)} /> : null}
             </View>
           </>
         )}
@@ -284,6 +288,48 @@ export default function Comments({ postId, question }) {
         : (list || []).filter((x) => x.id !== c.id),
     );
     setCount((n) => Math.max(0, n - 1 - (c.parent_id ? 0 : replyCount)));
+  };
+
+  // Listeden bir yorumu (ve ana yorumsa yanıtlarını) çıkarır; sayacı düşürür.
+  const dropComment = (c) => {
+    const gone = 1 + (c.parent_id ? 0 : c.replies?.length || 0);
+    setComments((list) =>
+      c.parent_id
+        ? (list || []).map((x) => (x.id === c.parent_id ? { ...x, replies: x.replies.filter((r) => r.id !== c.id) } : x))
+        : (list || []).filter((x) => x.id !== c.id),
+    );
+    setCount((n) => Math.max(0, n - gone));
+  };
+  actions.onReport = async (c) => {
+    const reason = await choose({
+      title: t('Bu yorumu neden şikayet ediyorsun?'),
+      message: t('Şikayetin ekibimize iletilir; bu yorumu bir daha görmezsin.'),
+      icon: 'shield',
+      options: REPORT_REASONS,
+    });
+    if (!reason) return;
+    const res = await reportComment(c.id, reason);
+    if (res.error) return toast.error(res.error);
+    haptic('success');
+    dropComment(c);
+    toast.success(t('Şikayetin alındı'), t('Teşekkürler, ekibimiz inceleyecek.'));
+  };
+  actions.onBlock = async (c) => {
+    const ok = await confirm({
+      title: t('{name} engellensin mi?', { name: c.author }),
+      message: t('Bu kişinin yorumlarını ve yanıtlarını artık görmezsin. Profil → Engellenen kişiler bölümünden geri alabilirsin.'),
+      confirmText: t('Engelle'),
+      destructive: true,
+      icon: 'user-x',
+    });
+    if (!ok) return;
+    const res = await blockCommentAuthor(c.id);
+    if (res.error) return toast.error(res.error);
+    haptic('success');
+    toast.success(t('{name} engellendi', { name: c.author }));
+    setEditingId(null);
+    setReplyTo(null);
+    load();
   };
 
   return (
