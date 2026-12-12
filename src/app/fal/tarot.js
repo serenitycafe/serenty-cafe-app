@@ -8,7 +8,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors, gradients, space } from '../../theme';
-import { DEFAULT_PERSONA, FAL_WAIT_MS, TAROT_POSITIONS, analyzeFal, loadFalPrefs, shuffledDeck, useFalStatus } from '../../lib/fal';
+import { DEFAULT_PERSONA, TAROT_POSITIONS, analyzeFal, ensureAiConsent, falWaitMs, loadFalPrefs, shuffledDeck, useFalStatus } from '../../lib/fal';
 import { TAROT_RATIO } from '../../lib/tarotDeck';
 import { useRitualStore } from '../../lib/dailyRitual';
 import { errorMessage } from '../../lib/api';
@@ -55,7 +55,9 @@ export default function TarotFal() {
   }
 
   async function read() {
-    const until = Date.now() + FAL_WAIT_MS;
+    // App Store 5.1.2(i): kişisel bilgiler yapay zekâya gitmeden önce izin (ilk falda bir kez).
+    if (!(await ensureAiConsent())) return;
+    const until = Date.now() + (await falWaitMs());
     setReadyAt(until);
     setReady(false);
     setAnalyzing(true);

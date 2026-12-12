@@ -265,4 +265,7 @@ export default {
   'Falın hazırlanıyor. Yaklaşık {n} dakika sürecek.': 'Your reading is being prepared. It will take about {n} minutes.',
   'Kalan süre {t}': 'Time left {t}',
   'Falın hazırlanıyor': 'Preparing your reading',
+  'Fal yorumun yapay zekâ ile hazırlanır. Bunun için şu bilgiler OpenAI\'ye (ABD) gönderilir: adın, doğum tarihinden hesaplanan burcun ve yaşın, ilişki durumun, merak ettiğin konu ve seçtiğin kartlar.\n\nFincan fotoğrafın, e-postan ve telefon numaran gönderilmez. Bu bilgiler yalnızca falını yorumlamak için kullanılır.\n\nİznini istediğin zaman Ayarlar → Fal için yapay zekâ izni bölümünden geri alabilirsin.': 'Your reading is written with AI. To do this, the following is sent to OpenAI (USA): your first name, the zodiac sign and age worked out from your date of birth, your relationship status, the topic you’re curious about and the cards you picked.\n\nYour cup photo, email address and phone number are never sent. This information is used only to write your reading.\n\nYou can withdraw your permission at any time in Settings → AI permission for readings.',
+  'Falın yapay zekâ ile yorumlanır': 'Your reading is written by AI',
+  'Kabul ediyorum': 'I agree',
 };

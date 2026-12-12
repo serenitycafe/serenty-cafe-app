@@ -16,6 +16,7 @@ import { useFocusEffect } from 'expo-router';
 import { ApiError, MESSAGES, rpc, run, toApiError } from './api';
 import { isSupabaseConfigured, supabase } from './supabase';
 import { fillItem } from './loyaltyItem';
+import { confirm } from './confirm';
 import { isEN, LANG, LOCALE, t } from '../i18n';
 
 export const FAL_TYPES = {
@@ -157,6 +158,75 @@ export const FOCUS_OPTIONS = [
 export const FAL_THINK_MS = 23 * 1000;
 export const FAL_COUNTDOWN_MS = (5 * 60 + 37) * 1000;
 export const FAL_WAIT_MS = FAL_THINK_MS + FAL_COUNTDOWN_MS;
+
+/**
+ * App Store incelemesi için demo hesap(lar)ı: falı 6 dakika beklemeden kısa sürede görsünler
+ * (inceleme ekibi uzun geri sayımı "uygulama takıldı" sanmasın). Diğer herkes için süre aynen kalır.
+ */
+const REVIEW_EMAILS = ['playreview@serenitycafetr.com'];
+const REVIEW_WAIT_MS = 15 * 1000;
+
+/** Bu kullanıcı için toplam fal bekleme süresi (ms). */
+export async function falWaitMs() {
+  try {
+    const { data } = await supabase.auth.getSession();
+    const email = String(data?.session?.user?.email || '').toLowerCase();
+    if (REVIEW_EMAILS.includes(email)) return REVIEW_WAIT_MS;
+  } catch {
+    // oturum okunamadı → normal süre
+  }
+  return FAL_WAIT_MS;
+}
+
+/* ---------------------------------------------------------------------------
+ * Yapay zekâ izni (App Store 5.1.2(i)): fal yorumu için kişisel bilgiler OpenAI'ye gider.
+ * İlk faldan önce ne gönderildiği ve kime gittiği açıkça söylenir, izin alınır; izin hesaba kaydedilir
+ * (profiles.ai_consent_at) ve Ayarlar → "Fal için yapay zekâ izni"nden geri alınabilir.
+ * ------------------------------------------------------------------------- */
+
+/** Kayıtlı izin var mı? (sunucudan; ağ hatasında false) */
+export async function getAiConsent() {
+  try {
+    const res = await rpc('my_ai_consent');
+    return !!res?.ai_consent_at;
+  } catch {
+    return false;
+  }
+}
+
+/** İzni ver (true) ya da geri al (false). Başarılıysa true. */
+export async function setAiConsent(accept) {
+  try {
+    const res = await rpc('set_ai_consent', { p_accept: !!accept });
+    return !!res?.ok;
+  } catch {
+    return false;
+  }
+}
+
+/** İzin penceresinin metni (Ayarlar'da da aynısı gösterilir). */
+export function aiConsentText() {
+  return t(
+    'Fal yorumun yapay zekâ ile hazırlanır. Bunun için şu bilgiler OpenAI\'ye (ABD) gönderilir: adın, doğum tarihinden hesaplanan burcun ve yaşın, ilişki durumun, merak ettiğin konu ve seçtiğin kartlar.\n\nFincan fotoğrafın, e-postan ve telefon numaran gönderilmez. Bu bilgiler yalnızca falını yorumlamak için kullanılır.\n\nİznini istediğin zaman Ayarlar → Fal için yapay zekâ izni bölümünden geri alabilirsin.'
+  );
+}
+
+/**
+ * Fal göndermeden önce çağrılır: izin yoksa pencereyi gösterir. Devam edilebilirse true.
+ * Vazgeçilirse ya da izin kaydedilemezse false (veri gönderilmez).
+ */
+export async function ensureAiConsent() {
+  if (await getAiConsent()) return true;
+  const ok = await confirm({
+    title: t('Falın yapay zekâ ile yorumlanır'),
+    message: aiConsentText(),
+    confirmText: t('Kabul ediyorum'),
+    cancelText: t('Vazgeç'),
+    icon: 'shield',
+  });
+  if (!ok) return false;
+  return setAiConsent(true);
+}
 
 /** Duvar saatine göre bekler: uygulama arka plana atılıp dönülse de readyAt'te biter (setTimeout askıya alınabilir). */
 export function waitUntil(readyAt) {

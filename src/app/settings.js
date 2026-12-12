@@ -15,6 +15,7 @@ import { setMarketingConsent, updateProfile, useApp, useAppStore } from '../stat
 import { useCatalog } from '../state/catalog';
 import { Icon, ListGroup, ListRow, Screen, ScreenHeader, Switch, T } from '../components/ui';
 import { confirm } from '../lib/confirm';
+import { aiConsentText, getAiConsent, setAiConsent } from '../lib/fal';
 import PrefPickers from '../components/PrefPickers';
 import { isEN, t } from '../i18n';
 
@@ -55,6 +56,34 @@ export default function Settings() {
       .catch(() => {});
   }, []);
   useFocusEffect(readPerm);
+
+  // Fal için yapay zekâ izni (App Store 5.1.2(i)) — null: yükleniyor
+  const [aiConsent, setAiConsentState] = useState(null);
+  useFocusEffect(
+    useCallback(() => {
+      let alive = true;
+      getAiConsent().then((v) => alive && setAiConsentState(v));
+      return () => {
+        alive = false;
+      };
+    }, [])
+  );
+  const toggleAiConsent = async (v) => {
+    if (saving) return;
+    if (v) {
+      const ok = await confirm({ title: t('Falın yapay zekâ ile yorumlanır'), message: aiConsentText(), confirmText: t('Kabul ediyorum'), icon: 'shield' });
+      if (!ok) return;
+    }
+    setSaving('ai');
+    const done = await setAiConsent(v);
+    setSaving(null);
+    if (!done) {
+      toast.error(t('Kaydedilemedi'), t('Bağlantını kontrol edip tekrar dener misin?'));
+      return;
+    }
+    setAiConsentState(v);
+    if (!v) toast.info(t('Yapay zekâ izni geri alındı'), t('Fal baktırmak istediğinde izin yeniden sorulur.'));
+  };
 
   const save = async (key, fn) => {
     if (saving) return;
@@ -187,6 +216,12 @@ export default function Settings() {
           title={t('Liderlik tablosunda adım görünsün')}
           subtitle={user.showOnLeaderboard ? t('Adın kısaltılarak görünür (ör. Elif Y.)') : t('“Serenity üyesi” olarak görünürsün')}
           right={spin('leaderboard') || <Switch value={user.showOnLeaderboard} onValueChange={(v) => save('leaderboard', () => updateProfile({ show_on_leaderboard: v }))} label={t('Liderlik tablosunda adım görünsün')} />}
+        />
+        <ListRow
+          icon="shield"
+          title={t('Fal için yapay zekâ izni')}
+          subtitle={t('Fal yorumu için adın, burcun ve tercihlerin OpenAI\'ye gönderilir')}
+          right={spin('ai') || (aiConsent === null ? <ActivityIndicator color={colors.textTertiary} /> : <Switch value={aiConsent} onValueChange={toggleAiConsent} label={t('Fal için yapay zekâ izni')} />)}
         />
         <ListRow icon="user-x" title={t('Engellenen kişiler')} subtitle={t('Yorumlarda engellediklerin')} onPress={() => router.push('/blocked')} />
       </ListGroup>

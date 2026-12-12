@@ -10,7 +10,7 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors, fonts, gradients, radius, space } from '../../theme';
-import { DEFAULT_PERSONA, FAL_WAIT_MS, analyzeFal, loadFalPrefs, useFalStatus } from '../../lib/fal';
+import { DEFAULT_PERSONA, analyzeFal, ensureAiConsent, falWaitMs, loadFalPrefs, useFalStatus } from '../../lib/fal';
 import { useRitualStore } from '../../lib/dailyRitual';
 import { errorMessage } from '../../lib/api';
 import { toast } from '../../lib/toast';
@@ -68,7 +68,9 @@ export default function CoffeeFal() {
   }
 
   async function read() {
-    const until = Date.now() + FAL_WAIT_MS;
+    // App Store 5.1.2(i): kişisel bilgiler yapay zekâya gitmeden önce izin (ilk falda bir kez).
+    if (!(await ensureAiConsent())) return;
+    const until = Date.now() + (await falWaitMs());
     setReadyAt(until);
     setReady(false);
     setStep('analyzing');

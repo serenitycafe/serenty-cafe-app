@@ -41,10 +41,13 @@ export async function fetchComments(postId, before = null) {
 }
 
 /** Yorum ya da yanıt yaz. Dönüş: { comment } ya da { error: 'gösterilecek metin' }. */
+/** Sunucu filtresi (App Store 1.2) uygunsuz ifade bulduğunda gösterilen metin. */
+const OFFENSIVE = () => t('Yorumun Topluluk Kuralları\'na uymayan ifadeler içeriyor. Lütfen düzenleyip tekrar dene.');
+
 export async function addComment(postId, body, parentId = null) {
   try {
     const res = await rpc('post_comment_add', { p_post: postId, p_body: body, p_parent: parentId });
-    if (!res?.ok) return { error: res?.message || t('Yorum gönderilemedi.') };
+    if (!res?.ok) return { error: res?.code === 'offensive' ? OFFENSIVE() : res?.message || t('Yorum gönderilemedi.') };
     return { comment: res.comment };
   } catch (e) {
     return { error: errorMessage(e, t('Yorum gönderilemedi. Bağlantını kontrol et.')) };
@@ -55,7 +58,7 @@ export async function addComment(postId, body, parentId = null) {
 export async function updateComment(id, body) {
   try {
     const res = await rpc('post_comment_update', { p_id: id, p_body: body });
-    if (!res?.ok) return { error: res?.message || t('Yorum kaydedilemedi.') };
+    if (!res?.ok) return { error: res?.code === 'offensive' ? OFFENSIVE() : res?.message || t('Yorum kaydedilemedi.') };
     return { comment: res.comment };
   } catch (e) {
     return { error: errorMessage(e, t('Yorum kaydedilemedi. Bağlantını kontrol et.')) };

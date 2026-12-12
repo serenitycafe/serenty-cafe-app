@@ -267,4 +267,7 @@ export default {
   'Çark ücretsizdir; katılmak için satın alma gerekmez. Ödülleri Serenity Cafe verir. Apple Inc. ve Google LLC bu etkinliğin sponsoru değildir ve etkinlikle hiçbir şekilde ilişkili değildir.': 'The wheel is free; no purchase is necessary. Prizes are provided by Serenity Cafe. Apple Inc. and Google LLC are not sponsors of, and are not involved in, this promotion in any way.',
   'Katılım ücretsizdir; satın alma gerekmez. Ödülleri Serenity Cafe verir. Apple Inc. ve Google LLC bu yarışmanın sponsoru değildir ve yarışmayla hiçbir şekilde ilişkili değildir.': 'Entry is free; no purchase is necessary. Prizes are provided by Serenity Cafe. Apple Inc. and Google LLC are not sponsors of, and are not involved in, this contest in any way.',
   'Kurallar': 'Rules',
+  'Yorumun Topluluk Kuralları\'na uymayan ifadeler içeriyor. Lütfen düzenleyip tekrar dene.': 'Your comment contains language that breaks our Community Guidelines. Please edit it and try again.',
+  'Yorum yazarak Topluluk Kuralları\'nı kabul edersin. Hakaret, taciz ve uygunsuz içeriğe izin verilmez; şikâyet edilen yorumlar 24 saat içinde incelenir.': 'By commenting you agree to our Community Guidelines. Insults, harassment and objectionable content are not allowed; reported comments are reviewed within 24 hours.',
+  'Kuralları oku': 'Read the rules',
 };

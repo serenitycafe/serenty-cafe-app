@@ -419,4 +419,9 @@ export default {
   'Kimseyi engellemedin': 'You haven’t blocked anyone',
   'Yorumlarda bir kişiyi engellediğinde burada görünür; engeli buradan kaldırabilirsin.': 'When you block someone in comments, they appear here and you can unblock them.',
   'Engellediğin kişilerin yorumları ve yanıtları sana gösterilmez. Onlar engellendiklerini görmez.': 'You won’t see comments or replies from people you block. They aren’t told they’re blocked.',
+  'Fal için yapay zekâ izni': 'AI permission for readings',
+  'Fal yorumu için adın, burcun ve tercihlerin OpenAI\'ye gönderilir': 'Your name, zodiac sign and preferences are sent to OpenAI to write your reading',
+  'Yapay zekâ izni geri alındı': 'AI permission withdrawn',
+  'Fal baktırmak istediğinde izin yeniden sorulur.': 'We’ll ask again the next time you want a reading.',
+  'Bağlantını kontrol edip tekrar dener misin?': 'Please check your connection and try again.',
 };

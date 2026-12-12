@@ -8,6 +8,7 @@
 // • Başkasının yorumu: "Şikayet et" (sebep seçilir; yorum şikayet edene bir daha gösterilmez, panele düşer)
 //   ve "Engelle" (yazarın tüm yorumları gizlenir; Profil → Engellenen kişiler'den geri alınır).
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { router } from 'expo-router';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { colors, fonts, radius, space } from '../../theme';
 import { toast } from '../../lib/toast';
@@ -339,6 +340,13 @@ export default function Comments({ postId, question }) {
       <View style={{ marginTop: space.md }}>
         <Composer placeholder={t('Yorumunu yaz…')} onSend={sendComment} />
       </View>
+      {/* App Store 1.2: kurallar görünür; uygunsuz içeriğe ve tacize sıfır tolerans */}
+      <T v="footnote" style={styles.rules}>
+        {t('Yorum yazarak Topluluk Kuralları\'nı kabul edersin. Hakaret, taciz ve uygunsuz içeriğe izin verilmez; şikâyet edilen yorumlar 24 saat içinde incelenir.')}{' '}
+        <Text style={styles.rulesLink} onPress={() => router.push('/legal/topluluk-kurallari')} accessibilityRole="link">
+          {t('Kuralları oku')}
+        </Text>
+      </T>
 
       <T v="overline" style={{ marginTop: space.xl }}>{count > 0 ? t('Yorumlar ({n})', { n: count }) : t('Yorumlar')}</T>
       {comments === null ? (
@@ -375,6 +383,8 @@ export default function Comments({ postId, question }) {
 }
 
 const styles = StyleSheet.create({
+  rules: { marginTop: space.xs, color: colors.textTertiary },
+  rulesLink: { color: colors.primary, fontFamily: fonts.bold, textDecorationLine: 'underline' },
   composer: { flexDirection: 'row', alignItems: 'flex-end', backgroundColor: colors.surfaceMuted, borderRadius: radius.lg, paddingLeft: space.md, paddingRight: 4 },
   input: { flex: 1, maxHeight: 140, color: colors.text, fontFamily: fonts.medium, includeFontPadding: false, textAlignVertical: 'center' },
   editInput: { flex: 0, maxHeight: 160, backgroundColor: colors.surfaceMuted, borderRadius: radius.md, paddingHorizontal: space.sm, paddingVertical: 10, minHeight: 40, fontSize: 15 },
